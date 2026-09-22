@@ -9,6 +9,9 @@ export * from './storage/migration';
 export * from './storage/eventRepository';
 export * from './skin/sandbox';
 export * from './skin/stateMachine';
+export * from './export/calendarExporter';
+export * from './export/dataPrivacy';
+export * from './config/remoteConfig';
 export type {
   QueryOptions,
   IStorageDriver,
@@ -18,4 +21,3 @@ export type {
   WindowMode,
   IWindowService
 } from '@blocko/pal';
-
