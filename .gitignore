@@ -1,0 +1,94 @@
+# ==========================================
+# Blocko Monorepo .gitignore Configuration
+# ==========================================
+
+# 1. 依赖与包管理器缓存 (Dependencies & Package Managers)
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 2. 构建产物与临时输出 (Build Outputs)
+dist/
+dist-ssr/
+build/
+out/
+.output/
+*.tsbuildinfo
+temp/
+.temp/
+.cache/
+.vite/
+.turbo/
+.parcel-cache/
+
+# 3. Rust & Tauri 编译产物 (Desktop / Tauri v2)
+target/
+src-tauri/target/
+apps/desktop/src-tauri/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# 4. 移动端本地 SDK 与编译缓存 (Mobile / Capacitor - Android & iOS)
+# Android
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/android/.idea/
+*.apk
+*.aab
+
+# iOS
+apps/mobile/ios/App/Pods/
+apps/mobile/ios/App/App.xcworkspace/xcuserdata/
+apps/mobile/ios/App/App.xcodeproj/xcuserdata/
+apps/mobile/ios/App/build/
+apps/mobile/ios/App/DerivedData/
+*.ipa
+
+# 5. 本地环境配置与隐私密钥 (Environment & Secrets)
+.env
+.env.local
+.env.*.local
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# 6. 本地数据库与日志 (Runtime Databases & Logs)
+*.db
+*.sqlite
+*.sqlite3
+*-journal
+logs/
+*.log
+
+# 7. IDE 与操作系统生成文件 (IDE & OS Junk)
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS Generated
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
