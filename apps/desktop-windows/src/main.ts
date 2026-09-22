@@ -78,76 +78,82 @@ function initDesktopApp() {
   const style = document.createElement('style');
   style.textContent = `
     :root {
-      --bg: #090d16;
-      --card-bg: rgba(17, 24, 39, 0.85);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --text: #f3f4f6;
-      --text-sub: #9ca3af;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: rgba(15, 23, 42, 0.07);
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+      --text: #0f172a;
+      --text-sub: #64748b;
       --primary: #2563eb;
-      --accent: #7c3aed;
+      --primary-hover: #1d4ed8;
+      --accent: #4f46e5;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at 50% 0%, #172554 0%, var(--bg) 100%);
+      background: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI Variable Text", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Microsoft YaHei", sans-serif;
       min-height: 100vh;
       user-select: none;
+      -webkit-font-smoothing: antialiased;
     }
-    .desktop-container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .desktop-container { max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
     .desktop-header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--card-border);
+      margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--card-border);
     }
     .desktop-brand { display: flex; align-items: center; gap: 14px; }
-    .desktop-logo { font-size: 30px; }
-    .desktop-title { font-size: 22px; font-weight: 700; }
-    .desktop-subtitle { font-size: 12px; color: var(--text-sub); }
+    .desktop-logo { font-size: 28px; }
+    .desktop-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+    .desktop-subtitle { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
     .desktop-controls { display: flex; align-items: center; gap: 8px; }
-    .month-indicator { font-weight: 700; font-size: 16px; min-width: 120px; text-align: center; }
+    .month-indicator { font-weight: 700; font-size: 16px; min-width: 120px; text-align: center; color: var(--text); }
     .btn {
-      padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);
-      cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;
+      padding: 7px 14px; border-radius: 8px; border: 1px solid var(--card-border);
+      cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .btn-ghost { background: rgba(255,255,255,0.05); color: #e5e7eb; }
-    .btn-ghost:hover { background: rgba(255,255,255,0.12); }
-    .btn-primary { background: var(--primary); color: #fff; border: none; }
-    .btn-primary:hover { filter: brightness(1.1); }
-    .btn-accent { background: var(--accent); color: #fff; border: none; }
+    .btn-ghost { background: #ffffff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .btn-ghost:hover { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.12); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-accent { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; font-weight: 600; }
+    .btn-accent:hover { background: #dbeafe; }
     .desktop-main { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
     .desktop-card {
       background: var(--card-bg); border: 1px solid var(--card-border);
-      border-radius: 12px; padding: 18px; backdrop-filter: blur(8px);
+      border-radius: 14px; padding: 20px; box-shadow: var(--card-shadow);
     }
     .weekdays-bar {
       display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
-      font-weight: 600; font-size: 13px; color: var(--text-sub); margin-bottom: 10px;
+      font-weight: 600; font-size: 13px; color: var(--text-sub); margin-bottom: 12px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--card-border);
     }
-    .weekdays-bar .weekend { color: #fbbf24; }
-    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 90px; gap: 6px; }
+    .weekdays-bar .weekend { color: #d97706; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 90px; gap: 8px; }
     .cell {
-      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
-      border-radius: 8px; padding: 8px; display: flex; flex-direction: column;
-      justify-content: space-between; cursor: pointer; transition: 0.15s;
+      background: #ffffff; border: 1px solid var(--card-border);
+      border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column;
+      justify-content: space-between; cursor: pointer; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .cell:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
-    .cell.today { border: 1.5px solid #3b82f6; background: rgba(59, 130, 246, 0.15); }
-    .cell.other { opacity: 0.35; }
+    .cell:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04); }
+    .cell.today { border: 1.5px solid #3b82f6; background: #eff6ff; }
+    .cell.other { opacity: 0.4; }
     .cell-top { display: flex; justify-content: space-between; align-items: center; }
-    .cell-num { font-weight: bold; font-size: 15px; }
-    .cell-badge { font-size: 10px; padding: 1px 4px; border-radius: 3px; }
-    .cell-badge.rest { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .cell-badge.work { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .cell-num { font-weight: 600; font-size: 15px; color: var(--text); }
+    .cell-badge { font-size: 10px; padding: 1px 4px; border-radius: 4px; font-weight: 600; }
+    .cell-badge.rest { background: #dcfce7; color: #15803d; }
+    .cell-badge.work { background: #fee2e2; color: #b91c1c; }
     .cell-lunar { font-size: 11px; color: var(--text-sub); }
-    .cell-lunar.term { color: #38bdf8; font-weight: 600; }
+    .cell-lunar.term { color: #0284c7; font-weight: 600; }
     .desktop-sidebar { display: flex; flex-direction: column; gap: 16px; }
-    .desktop-sidebar h3 { font-size: 15px; margin-bottom: 10px; }
-    .spec-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
-    .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-right: 6px; }
-    .tag.green { background: #065f46; color: #a7f3d0; }
-    .tag.blue { background: #1e40af; color: #bfdbfe; }
-    .tag.purple { background: #581c87; color: #e9d5ff; }
-    .details-content { font-size: 13px; line-height: 1.8; color: #d1d5db; background: rgba(0,0,0,0.3); padding: 12px; border-radius: 8px; }
+    .desktop-sidebar h3 { font-size: 15px; margin-bottom: 12px; font-weight: 600; color: var(--text); }
+    .spec-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; color: var(--text-sub); }
+    .spec-list strong { color: var(--text); }
+    .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-right: 6px; }
+    .tag.green { background: #dcfce7; color: #15803d; }
+    .tag.blue { background: #dbeafe; color: #1d4ed8; }
+    .tag.purple { background: #f3e8ff; color: #7e22ce; }
+    .details-content { font-size: 13px; line-height: 1.8; color: #334155; background: #f8fafc; border: 1px solid var(--card-border); padding: 14px; border-radius: 10px; }
   `;
   document.head.appendChild(style);
 
@@ -180,11 +186,11 @@ function initDesktopApp() {
         const det = document.getElementById('selected-day-details');
         if (det) {
           det.innerHTML = `
-            <div style="font-weight: bold; font-size: 16px; color: #60a5fa; margin-bottom: 6px;">${c.dateKey}</div>
-            <div>农历：${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese}</div>
-            <div>干支：${c.lunar.yearGanZhi}年 【${c.lunar.yearShengXiao}】</div>
-            <div>节气：${c.lunar.solarTerm || '无'}</div>
-            <div>休班：${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '需调休补班' : '休假放假'})` : '正常工作日/周末'}</div>
+            <div style="font-weight: 700; font-size: 16px; color: #0f172a; margin-bottom: 8px; letter-spacing: -0.01em;">${c.dateKey}</div>
+            <div style="margin-bottom: 3px;"><strong>农历：</strong>${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese}</div>
+            <div style="margin-bottom: 3px;"><strong>干支：</strong>${c.lunar.yearGanZhi}年 【${c.lunar.yearShengXiao}】</div>
+            <div style="margin-bottom: 3px;"><strong>节气：</strong>${c.lunar.solarTerm || '无'}</div>
+            <div style="margin-bottom: 3px;"><strong>休班：</strong>${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '需调休补班' : '休假放假'})` : '正常工作日/周末'}</div>
           `;
         }
       });
