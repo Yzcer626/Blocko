@@ -23,22 +23,29 @@ function initMobileApp() {
   app.innerHTML = `
     <div class="mobile-device-wrapper">
       <div class="mobile-status-bar">
-        <span>9:41</span>
-        <div class="mobile-status-icons">📶 5G 🔋 100%</div>
+        <span>09:41</span>
+        <div class="mobile-status-icons">
+          <svg class="status-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          <svg class="status-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="2" ry="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+        </div>
       </div>
 
       <header class="mobile-header">
         <div class="header-main">
-          <div class="mobile-logo">📱</div>
+          <img class="mobile-logo-img" src="/logo.jpg" alt="时块" />
           <div>
-            <h1 class="mobile-title">时块 · Mobile</h1>
-            <p class="mobile-subtitle">Android (Capacitor 6 + Kotlin AlarmManager)</p>
+            <h1 class="mobile-title">时块</h1>
+            <p class="mobile-subtitle">轻量级高自由度模块化离线日历引擎 · 移动端</p>
           </div>
         </div>
         <div class="mobile-month-nav">
-          <button id="m-btn-prev" class="m-btn">◀</button>
+          <button id="m-btn-prev" class="m-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
           <span id="m-month-label" class="m-month-text"></span>
-          <button id="m-btn-next" class="m-btn">▶</button>
+          <button id="m-btn-next" class="m-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
           <button id="m-btn-today" class="m-btn m-btn-primary">今</button>
         </div>
       </header>
@@ -50,14 +57,20 @@ function initMobileApp() {
         <div id="m-calendar-grid" class="m-grid"></div>
 
         <section class="mobile-card m-detail-card">
-          <div class="card-title">📌 选中日期历法 & 调休</div>
+          <div class="card-title">
+            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            选中日期历法 & 调休
+          </div>
           <div id="m-selected-details" class="card-desc">
             轻触上方日期单元格，查看离线农历算法推演。
           </div>
         </section>
 
         <section class="mobile-card m-android-spec">
-          <div class="card-title">⚡ Android 硬件原生唤醒集成</div>
+          <div class="card-title">
+            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Android 硬件原生唤醒集成
+          </div>
           <ul class="m-spec-list">
             <li><strong>RTC_WAKEUP 闹钟：</strong>穿透系统 Doze 低功耗休眠模式</li>
             <li><strong>BOOT_COMPLETED：</strong>开机广播自动恢复已设提醒队列</li>
@@ -82,7 +95,7 @@ function initMobileApp() {
     body {
       background: #f1f5f9;
       color: var(--m-text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Helvetica Neue", sans-serif;
+      font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
       display: flex;
       justify-content: center;
       min-height: 100vh;
@@ -104,18 +117,29 @@ function initMobileApp() {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px 20px 6px; font-size: 12px; font-weight: 600; color: #475569;
     }
-    .mobile-status-icons { font-size: 11px; letter-spacing: 2px; }
+    .mobile-status-icons { display: flex; align-items: center; gap: 6px; }
+    .status-svg { width: 14px; height: 14px; }
     .mobile-header {
       padding: 14px 18px; border-bottom: 1px solid var(--m-border);
     }
     .header-main { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-    .mobile-logo { font-size: 24px; }
-    .mobile-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--m-text); }
-    .mobile-subtitle { font-size: 11.5px; color: var(--m-sub); margin-top: 2px; }
+    .mobile-logo-img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--m-border);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .mobile-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--m-text); line-height: 1.15; }
+    .mobile-subtitle { font-size: 11px; color: var(--m-sub); margin-top: 2px; }
     .mobile-month-nav {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .m-month-text { font-size: 15px; font-weight: 700; color: var(--m-text); }
+    .btn-icon { width: 12px; height: 12px; vertical-align: -1px; }
+    .card-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--m-text); }
+    .section-icon { width: 15px; height: 15px; color: var(--m-accent); }
     .m-btn {
       background: #f8fafc; border: 1px solid var(--m-border); color: var(--m-text);
       padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer;

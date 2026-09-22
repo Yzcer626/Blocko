@@ -73,18 +73,27 @@ function initAppUI() {
     <div class="blocko-container">
       <header class="blocko-header">
         <div class="blocko-brand">
-          <div class="blocko-logo">B</div>
+          <img class="blocko-logo-img" src="/logo.jpg" alt="时块" />
           <div>
-            <h1 class="blocko-title">时块 · Blocko</h1>
+            <h1 class="blocko-title">时块</h1>
             <p class="blocko-subtitle">轻量级高自由度模块化离线日历引擎</p>
           </div>
         </div>
         <div class="blocko-controls">
-          <button id="btn-prev" class="btn btn-ghost">◀ 上个月</button>
+          <button id="btn-prev" class="btn btn-ghost">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            上个月
+          </button>
           <span id="current-month-label" class="month-indicator"></span>
-          <button id="btn-next" class="btn btn-ghost">下个月 ▶</button>
-          <button id="btn-today" class="btn btn-primary">回到今天</button>
-          <button id="btn-test-notif" class="btn btn-accent">🔔 测试通知</button>
+          <button id="btn-next" class="btn btn-ghost">
+            下个月
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button id="btn-today" class="btn btn-primary">今天</button>
+          <button id="btn-test-notif" class="btn btn-accent">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            测试通知
+          </button>
         </div>
       </header>
 
@@ -98,14 +107,20 @@ function initAppUI() {
 
         <aside class="blocko-sidebar">
           <div class="blocko-card status-card">
-            <h3>📅 当日详情与中国历法</h3>
+            <div class="card-header">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <h3>当日详情与中国历法</h3>
+            </div>
             <div id="selected-day-details" class="day-details-content">
               点击左侧任意日期以查看公历、农历、廿四节气与法定节假日调休状态。
             </div>
           </div>
 
           <div class="blocko-card feature-card">
-            <h3>⚡ 内核与模块状态</h3>
+            <div class="card-header">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <h3>内核与模块状态</h3>
+            </div>
             <ul class="feature-list">
               <li><span class="badge ok">✓</span> <strong>@blocko/core</strong>: 农历/节气/调休/几何排版计算</li>
               <li><span class="badge ok">✓</span> <strong>@blocko/ui</strong>: 42格月矩阵与重叠日程染色算法</li>
@@ -144,7 +159,7 @@ function initAppUI() {
     body {
       background: var(--bg);
       color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
     }
@@ -168,23 +183,27 @@ function initAppUI() {
       align-items: center;
       gap: 16px;
     }
-    .blocko-logo {
-      width: 44px;
-      height: 44px;
-      background: linear-gradient(135deg, #2563eb, #3b82f6);
+    .blocko-logo-img {
+      width: 46px;
+      height: 46px;
       border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 22px;
-      color: #fff;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+      object-fit: cover;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      border: 1px solid var(--card-border);
     }
-    .blocko-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-main); }
-    .blocko-subtitle { font-size: 13px; color: var(--text-sub); margin-top: 2px; }
+    .blocko-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+    .blocko-subtitle { font-size: 13px; color: var(--text-sub); margin-top: 3px; }
     .blocko-controls { display: flex; align-items: center; gap: 8px; }
     .month-indicator { font-weight: 700; font-size: 17px; min-width: 130px; text-align: center; color: var(--text-main); }
+    .btn-icon { width: 14px; height: 14px; vertical-align: -2px; }
+    .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .section-icon { width: 18px; height: 18px; color: var(--primary); }
     .btn {
       padding: 8px 16px;
       border-radius: 9px;

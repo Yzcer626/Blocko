@@ -28,19 +28,31 @@ function initDesktopApp() {
     <div class="desktop-container">
       <header class="desktop-header">
         <div class="desktop-brand">
-          <div class="desktop-logo">🪟</div>
+          <img class="desktop-logo-img" src="/logo.jpg" alt="时块" />
           <div>
-            <h1 class="desktop-title">时块 · Blocko Desktop (Windows)</h1>
-            <p class="desktop-subtitle">基于 Tauri 2.0 + Rust 架构 | 零后台硬件常驻 | 计划任务唤醒</p>
+            <h1 class="desktop-title">时块</h1>
+            <p class="desktop-subtitle">轻量级高自由度模块化离线日历引擎 · Windows 原生</p>
           </div>
         </div>
         <div class="desktop-controls">
-          <button id="btn-prev" class="btn btn-ghost">◀ 上个月</button>
+          <button id="btn-prev" class="btn btn-ghost">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            上个月
+          </button>
           <span id="current-month-label" class="month-indicator"></span>
-          <button id="btn-next" class="btn btn-ghost">下个月 ▶</button>
+          <button id="btn-next" class="btn btn-ghost">
+            下个月
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
           <button id="btn-today" class="btn btn-primary">今天</button>
-          <button id="btn-mode-widget" class="btn btn-accent">🗗 迷你小窗 (Win+Alt+C)</button>
-          <button id="btn-mode-standard" class="btn btn-ghost">🗖 标准大窗</button>
+          <button id="btn-mode-widget" class="btn btn-accent">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+            迷你小窗 (Win+Alt+C)
+          </button>
+          <button id="btn-mode-standard" class="btn btn-ghost">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            标准大窗
+          </button>
         </div>
       </header>
 
@@ -54,7 +66,10 @@ function initDesktopApp() {
 
         <aside class="desktop-sidebar">
           <div class="desktop-card info-card">
-            <h3>🖥️ Windows 原生能力就绪</h3>
+            <div class="card-header">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <h3>Windows 原生能力就绪</h3>
+            </div>
             <ul class="spec-list">
               <li><span class="tag green">原生托盘</span> 托盘常驻与右键菜单已就绪 (Cargo.toml + main.rs)</li>
               <li><span class="tag green">零后台调度</span> 接入 Windows Task Scheduler 计划任务唤醒</li>
@@ -64,7 +79,10 @@ function initDesktopApp() {
           </div>
 
           <div class="desktop-card details-card">
-            <h3>📅 选中日期历法详情</h3>
+            <div class="card-header">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <h3>选中日期历法详情</h3>
+            </div>
             <div id="selected-day-details" class="details-content">
               点击左侧日期查看农历、节气与国务院节假日调休状态。
             </div>
@@ -92,7 +110,7 @@ function initDesktopApp() {
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Microsoft YaHei", sans-serif;
+      font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", sans-serif;
       min-height: 100vh;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -103,11 +121,21 @@ function initDesktopApp() {
       margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--card-border);
     }
     .desktop-brand { display: flex; align-items: center; gap: 14px; }
-    .desktop-logo { font-size: 28px; }
-    .desktop-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
-    .desktop-subtitle { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+    .desktop-logo-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: cover;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      border: 1px solid var(--card-border);
+    }
+    .desktop-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); line-height: 1.15; }
+    .desktop-subtitle { font-size: 12px; color: var(--text-sub); margin-top: 3px; }
     .desktop-controls { display: flex; align-items: center; gap: 8px; }
     .month-indicator { font-weight: 700; font-size: 16px; min-width: 120px; text-align: center; color: var(--text); }
+    .btn-icon { width: 13px; height: 13px; vertical-align: -2px; }
+    .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .section-icon { width: 17px; height: 17px; color: var(--primary); }
     .btn {
       padding: 7px 14px; border-radius: 8px; border: 1px solid var(--card-border);
       cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
