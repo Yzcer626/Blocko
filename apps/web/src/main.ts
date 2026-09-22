@@ -122,31 +122,36 @@ function initAppUI() {
   const style = document.createElement('style');
   style.textContent = `
     :root {
-      --bg: #0f172a;
-      --card-bg: rgba(30, 41, 59, 0.7);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --accent: #8b5cf6;
-      --today-bg: rgba(59, 130, 246, 0.2);
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: rgba(15, 23, 42, 0.07);
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #4f46e5;
+      --today-bg: #eff6ff;
       --today-border: #3b82f6;
-      --other-month: rgba(148, 163, 184, 0.3);
-      --holiday-work: #ef4444;
-      --holiday-rest: #10b981;
+      --other-month: rgba(148, 163, 184, 0.45);
+      --cell-bg: #ffffff;
+      --cell-hover: #f8fafc;
+      --holiday-work: #dc2626;
+      --holiday-rest: #16a34a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at 50% 0%, #1e1e38 0%, var(--bg) 100%);
+      background: var(--bg);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
     .blocko-container {
       max-width: 1240px;
       margin: 0 auto;
-      padding: 24px;
+      padding: 32px 24px;
     }
     .blocko-header {
       display: flex;
@@ -154,8 +159,8 @@ function initAppUI() {
       align-items: center;
       flex-wrap: wrap;
       gap: 16px;
-      margin-bottom: 24px;
-      padding-bottom: 20px;
+      margin-bottom: 28px;
+      padding-bottom: 22px;
       border-bottom: 1px solid var(--card-border);
     }
     .blocko-brand {
@@ -166,59 +171,58 @@ function initAppUI() {
     .blocko-logo {
       width: 44px;
       height: 44px;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
       border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 900;
-      font-size: 24px;
+      font-weight: 800;
+      font-size: 22px;
       color: #fff;
-      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
     }
-    .blocko-title { font-size: 24px; font-weight: 700; }
-    .blocko-subtitle { font-size: 13px; color: var(--text-sub); }
+    .blocko-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-main); }
+    .blocko-subtitle { font-size: 13px; color: var(--text-sub); margin-top: 2px; }
     .blocko-controls { display: flex; align-items: center; gap: 8px; }
-    .month-indicator { font-weight: 700; font-size: 18px; min-width: 130px; text-align: center; }
+    .month-indicator { font-weight: 700; font-size: 17px; min-width: 130px; text-align: center; color: var(--text-main); }
     .btn {
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      font-size: 14px;
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--card-border);
+      font-size: 13px;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .btn-ghost { background: rgba(255,255,255,0.06); color: var(--text-main); }
-    .btn-ghost:hover { background: rgba(255,255,255,0.12); }
-    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-ghost { background: #ffffff; color: var(--text-main); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .btn-ghost:hover { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.12); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-accent { background: var(--accent); color: #fff; }
-    .btn-accent:hover { filter: brightness(1.1); }
+    .btn-accent { background: #f8fafc; color: var(--text-main); border-color: #cbd5e1; }
+    .btn-accent:hover { background: #f1f5f9; }
     .blocko-main { display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
     @media (max-width: 860px) {
       .blocko-main { grid-template-columns: 1fr; }
     }
     .blocko-card {
       background: var(--card-bg);
-      backdrop-filter: blur(12px);
       border: 1px solid var(--card-border);
       border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      padding: 22px;
+      box-shadow: var(--card-shadow);
     }
     .weekdays-bar {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       text-align: center;
       font-weight: 600;
-      font-size: 14px;
+      font-size: 13px;
       color: var(--text-sub);
-      padding-bottom: 12px;
+      padding-bottom: 14px;
       margin-bottom: 12px;
       border-bottom: 1px solid var(--card-border);
     }
-    .weekdays-bar .weekend { color: #f59e0b; }
+    .weekdays-bar .weekend { color: #d97706; }
     .calendar-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -226,30 +230,31 @@ function initAppUI() {
       gap: 8px;
     }
     .calendar-cell {
-      background: rgba(255,255,255,0.02);
-      border: 1px solid rgba(255,255,255,0.05);
+      background: var(--cell-bg);
+      border: 1px solid var(--card-border);
       border-radius: 10px;
-      padding: 8px;
+      padding: 9px 10px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       position: relative;
-      transition: all 0.15s ease;
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .calendar-cell:hover {
-      background: rgba(255,255,255,0.08);
-      transform: translateY(-2px);
-      border-color: rgba(255,255,255,0.2);
+      background: var(--cell-hover);
+      border-color: #cbd5e1;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
     }
-    .calendar-cell.other-month { opacity: 0.35; }
+    .calendar-cell.other-month { opacity: 0.4; }
     .calendar-cell.today {
       background: var(--today-bg);
       border: 1.5px solid var(--today-border);
     }
     .calendar-cell.selected {
-      border: 1.5px solid #8b5cf6;
-      box-shadow: 0 0 12px rgba(139, 92, 246, 0.4);
+      border: 1.5px solid var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
     .cell-header {
       display: flex;
@@ -257,17 +262,18 @@ function initAppUI() {
       align-items: center;
     }
     .cell-day {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
     }
     .cell-badge {
       font-size: 10px;
       padding: 1px 4px;
       border-radius: 4px;
-      font-weight: 700;
+      font-weight: 600;
     }
-    .cell-badge.rest { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .cell-badge.work { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .cell-badge.rest { background: #dcfce7; color: #15803d; }
+    .cell-badge.work { background: #fee2e2; color: #b91c1c; }
     .cell-lunar {
       font-size: 11px;
       color: var(--text-sub);
@@ -276,20 +282,22 @@ function initAppUI() {
       text-overflow: ellipsis;
     }
     .cell-lunar.solar-term {
-      color: #38bdf8;
+      color: #0284c7;
       font-weight: 600;
     }
     .blocko-sidebar { display: flex; flex-direction: column; gap: 20px; }
-    .blocko-sidebar h3 { font-size: 16px; margin-bottom: 12px; font-weight: 600; }
+    .blocko-sidebar h3 { font-size: 15px; margin-bottom: 12px; font-weight: 600; color: var(--text-main); }
     .day-details-content {
-      font-size: 14px;
+      font-size: 13.5px;
       line-height: 1.7;
-      color: #cbd5e1;
-      background: rgba(0,0,0,0.2);
-      padding: 14px;
-      border-radius: 10px;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid var(--card-border);
+      padding: 16px;
+      border-radius: 12px;
     }
-    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--text-sub); }
+    .feature-list strong { color: var(--text-main); }
     .badge.ok {
       display: inline-flex;
       align-items: center;
@@ -304,14 +312,14 @@ function initAppUI() {
     }
     .blocko-inapp-banner {
       position: fixed;
-      top: 20px;
-      right: 20px;
-      background: #1e293b;
-      border: 1px solid #3b82f6;
-      color: #fff;
+      top: 24px;
+      right: 24px;
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
       padding: 14px 20px;
-      border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
       z-index: 9999;
       animation: slideIn 0.3s ease;
     }
@@ -378,14 +386,14 @@ function initAppUI() {
       : '无特殊法定节假日';
 
     detailsContainer.innerHTML = `
-      <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px; color: #60a5fa;">
+      <div style="font-size: 17px; font-weight: 700; margin-bottom: 10px; color: #1e293b; letter-spacing: -0.01em;">
         ${cell.dateKey}
       </div>
-      <div><strong>农历：</strong>${cell.lunar.lunarMonthChinese}${cell.lunar.lunarDayChinese}</div>
-      <div><strong>干支生肖：</strong>${cell.lunar.yearGanZhi}年 【${cell.lunar.yearShengXiao}】</div>
-      <div><strong>廿四节气：</strong>${cell.lunar.solarTerm || '无节气'}</div>
-      <div><strong>休假状态：</strong>${holidayDesc}</div>
-      <div style="margin-top: 10px; font-size: 12px; color: #94a3b8;">
+      <div style="margin-bottom: 4px;"><strong>农历：</strong>${cell.lunar.lunarMonthChinese}${cell.lunar.lunarDayChinese}</div>
+      <div style="margin-bottom: 4px;"><strong>干支生肖：</strong>${cell.lunar.yearGanZhi}年 【${cell.lunar.yearShengXiao}】</div>
+      <div style="margin-bottom: 4px;"><strong>廿四节气：</strong>${cell.lunar.solarTerm || '无节气'}</div>
+      <div style="margin-bottom: 4px;"><strong>休假状态：</strong>${holidayDesc}</div>
+      <div style="margin-top: 14px; font-size: 12px; color: #64748b; border-top: 1px dashed rgba(15, 23, 42, 0.08); padding-top: 8px;">
         ✓ 状态由 <code>@blocko/core</code> 本地免网络离线算法计算生成。
       </div>
     `;
