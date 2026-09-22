@@ -1,0 +1,20 @@
+[package]
+name = "blocko-desktop"
+version = "0.1.0"
+description = "Blocko Calendar Windows Desktop Client"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = ["tray-icon"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rusqlite = { version = "0.31", features = ["bundled", "backup"] }
+windows = { version = "0.58", features = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_TaskScheduler",
+    "Win32_Security_Cryptography",
+    "UI_Notifications"
+] }
