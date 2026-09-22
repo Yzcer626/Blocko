@@ -1,0 +1,100 @@
+name: Release & Multi-platform Distribution Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-lint:
+    name: Run Quality Gates & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Monorepo Build & Tests
+        run: |
+          pnpm run build
+          pnpm run test
+
+  build-web:
+    name: Build Web & PWA Edge Artifacts
+    needs: test-and-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build Web
+        run: pnpm --filter @blocko/web build
+      - name: Upload Web Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-pwa-dist
+          path: apps/web/dist/
+
+  build-windows:
+    name: Build Windows Desktop (MSI & NSIS)
+    needs: test-and-lint
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build Desktop Webview Frontend
+        run: pnpm --filter @blocko/desktop-windows build
+      - name: Upload Desktop Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows-dist
+          path: apps/desktop-windows/dist/
+
+  build-mobile:
+    name: Build Mobile (Android & iOS Artifacts)
+    needs: test-and-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build Mobile Frontend
+        run: pnpm --filter @blocko/mobile build
+      - name: Upload Mobile Dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-dist
+          path: apps/mobile/dist/
