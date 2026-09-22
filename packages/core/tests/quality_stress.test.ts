@@ -3,7 +3,6 @@ import { BetterSqliteDriver } from './betterSqliteDriver';
 import { MigrationRunner } from '../src/storage/migration';
 import { ALL_MIGRATIONS } from '../src/storage/schema';
 import { EventRepository } from '../src/storage/eventRepository';
-import type { CalendarEvent } from '../src/models/event';
 
 describe('CP 7.2 Stress & Concurrency Quality Gate', () => {
   let driver: BetterSqliteDriver;

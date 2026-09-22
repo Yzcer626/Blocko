@@ -1,7 +1,6 @@
 import { TauriWindowAdapter } from './adapters/tauri-window.adapter';
 import { TauriNotificationAdapter } from './adapters/tauri-notify.adapter';
 import { generateMonthMatrix } from '@blocko/ui';
-import { getHolidayStatus, getLunarDateInfo } from '@blocko/core';
 
 export const windowAdapter = new TauriWindowAdapter();
 export const notificationAdapter = new TauriNotificationAdapter();
@@ -166,7 +165,7 @@ function initDesktopApp() {
       el.className = `cell ${!c.isCurrentMonth ? 'other' : ''} ${c.isToday ? 'today' : ''}`;
       let bHtml = '';
       if (c.holiday) {
-        bHtml = c.holiday.isWorkday
+        bHtml = c.holiday.isWork
           ? `<span class="cell-badge work">班</span>`
           : `<span class="cell-badge rest">休</span>`;
       }
@@ -182,10 +181,10 @@ function initDesktopApp() {
         if (det) {
           det.innerHTML = `
             <div style="font-weight: bold; font-size: 16px; color: #60a5fa; margin-bottom: 6px;">${c.dateKey}</div>
-            <div>农历：${c.lunar.lunarYearChinese} ${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese}</div>
-            <div>干支：${c.lunar.ganzhiYear}年 【${c.lunar.zodiac}】</div>
+            <div>农历：${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese}</div>
+            <div>干支：${c.lunar.yearGanZhi}年 【${c.lunar.yearShengXiao}】</div>
             <div>节气：${c.lunar.solarTerm || '无'}</div>
-            <div>休班：${c.holiday ? `${c.holiday.name} (${c.holiday.isWorkday ? '需调休补班' : '休假放假'})` : '正常工作日/周末'}</div>
+            <div>休班：${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '需调休补班' : '休假放假'})` : '正常工作日/周末'}</div>
           `;
         }
       });

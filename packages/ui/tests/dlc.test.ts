@@ -1,16 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { DesignTokensInjector, DlcStoreManager } from '../src/index';
 
 describe('DLC Store & Tokens Dynamic Injection (CP 6.2 & 6.3)', () => {
   describe('DesignTokensInjector', () => {
     it('applies CSS tokens to HTMLElement and tracks keys', () => {
+      const stylesRecord: Record<string, string> = {};
       const mockElement = {
         style: {
           setProperty: (k: string, v: string) => {
-            (mockElement as any)[k] = v;
+            stylesRecord[k] = v;
           },
           removeProperty: (k: string) => {
-            delete (mockElement as any)[k];
+            delete stylesRecord[k];
           }
         }
       } as unknown as HTMLElement;
@@ -22,12 +23,12 @@ describe('DLC Store & Tokens Dynamic Injection (CP 6.2 & 6.3)', () => {
       }, mockElement);
 
       expect(injector.getAppliedKeys()).toEqual(['--bg-canvas', '--accent-primary']);
-      expect((mockElement as any)['--bg-canvas']).toBe('#101020');
-      expect((mockElement as any)['--accent-primary']).toBe('#ff007f');
+      expect(stylesRecord['--bg-canvas']).toBe('#101020');
+      expect(stylesRecord['--accent-primary']).toBe('#ff007f');
 
       injector.clearTokens(mockElement);
       expect(injector.getAppliedKeys()).toHaveLength(0);
-      expect((mockElement as any)['--bg-canvas']).toBeUndefined();
+      expect(stylesRecord['--bg-canvas']).toBeUndefined();
     });
   });
 

@@ -1,6 +1,5 @@
 import { MobileSlidingWindowScheduler } from './adapters/mobile-sliding-scheduler';
 import { generateMonthMatrix } from '@blocko/ui';
-import { getHolidayStatus, getLunarDateInfo } from '@blocko/core';
 
 export const mobileScheduler = new MobileSlidingWindowScheduler();
 
@@ -174,7 +173,7 @@ function initMobileApp() {
       
       let badgeHtml = '';
       if (c.holiday) {
-        badgeHtml = c.holiday.isWorkday
+        badgeHtml = c.holiday.isWork
           ? `<span class="m-badge work">班</span>`
           : `<span class="m-badge rest">休</span>`;
       }
@@ -189,9 +188,9 @@ function initMobileApp() {
         const det = document.getElementById('m-selected-details');
         if (det) {
           det.innerHTML = `
-            <strong>${c.dateKey}</strong> (${c.lunar.ganzhiYear}【${c.lunar.zodiac}】年)<br/>
+            <strong>${c.dateKey}</strong> (${c.lunar.yearGanZhi}【${c.lunar.yearShengXiao}】年)<br/>
             农历：${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese} | 节气：${c.lunar.solarTerm || '无'}<br/>
-            休班状态：${c.holiday ? `${c.holiday.name} (${c.holiday.isWorkday ? '调休补班' : '放假'})` : '正常工作日/周末'}
+            休班状态：${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '调休补班' : '放假'})` : '正常工作日/周末'}
           `;
         }
       });

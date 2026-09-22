@@ -1,7 +1,6 @@
 import { WebNotificationAdapter } from './adapters/web-notification.adapter';
 import { WebWindowAdapter } from './adapters/web-window.adapter';
-import { generateMonthMatrix, layoutOverlappingTimeline, CanvasHistoryManager } from '@blocko/ui';
-import { getHolidayStatus, getLunarDateInfo } from '@blocko/core';
+import { generateMonthMatrix, MonthMatrixCell } from '@blocko/ui';
 
 // 1. Service Worker: Register only in production to prevent caching Vite HMR development modules
 if ('serviceWorker' in navigator) {
@@ -39,19 +38,26 @@ export const notificationScheduler = new WebNotificationAdapter({
 export const windowService = new WebWindowAdapter();
 
 // 3. PWA install prompt handler
-let deferredPrompt: any = null;
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let deferredPrompt: BeforeInstallPromptEvent | null = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
-  deferredPrompt = e;
-  (window as any).__promptPwaInstall = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
+  deferredPrompt = e as BeforeInstallPromptEvent;
+  const installBtn = document.getElementById('btn-pwa-install');
+  if (installBtn) {
+    installBtn.style.display = 'inline-block';
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        await deferredPrompt.prompt();
         deferredPrompt = null;
+        installBtn.style.display = 'none';
       }
-    }
-  };
+    });
+  }
 });
 
 // 4. Mount Visual Calendar Experience UI into #app
@@ -339,7 +345,7 @@ function initAppUI() {
       
       let badgeHtml = '';
       if (cell.holiday) {
-        badgeHtml = cell.holiday.isWorkday
+        badgeHtml = cell.holiday.isWork
           ? `<span class="cell-badge work">班</span>`
           : `<span class="cell-badge rest">休</span>`;
       }
@@ -363,20 +369,20 @@ function initAppUI() {
     });
   }
 
-  function showDayDetails(cell: any) {
+  function showDayDetails(cell: MonthMatrixCell) {
     const detailsContainer = document.getElementById('selected-day-details');
     if (!detailsContainer) return;
 
     const holidayDesc = cell.holiday
-      ? `${cell.holiday.name} (${cell.holiday.isWorkday ? '需调休补班' : '法定公休放假'})`
+      ? `${cell.holiday.name} (${cell.holiday.isWork ? '需调休补班' : '法定公休放假'})`
       : '无特殊法定节假日';
 
     detailsContainer.innerHTML = `
       <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px; color: #60a5fa;">
         ${cell.dateKey}
       </div>
-      <div><strong>农历：</strong>${cell.lunar.lunarYearChinese} ${cell.lunar.lunarMonthChinese}${cell.lunar.lunarDayChinese}</div>
-      <div><strong>干支生肖：</strong>${cell.lunar.ganzhiYear}年 【${cell.lunar.zodiac}】</div>
+      <div><strong>农历：</strong>${cell.lunar.lunarMonthChinese}${cell.lunar.lunarDayChinese}</div>
+      <div><strong>干支生肖：</strong>${cell.lunar.yearGanZhi}年 【${cell.lunar.yearShengXiao}】</div>
       <div><strong>廿四节气：</strong>${cell.lunar.solarTerm || '无节气'}</div>
       <div><strong>休假状态：</strong>${holidayDesc}</div>
       <div style="margin-top: 10px; font-size: 12px; color: #94a3b8;">

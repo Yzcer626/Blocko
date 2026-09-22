@@ -12,7 +12,8 @@ export default tseslint.config(
       '**/target/**',
       'apps/desktop-windows/src-tauri/**',
       'apps/mobile/android/**',
-      'apps/mobile/ios/**'
+      'apps/mobile/ios/**',
+      'apps/web/public/**'
     ]
   },
   js.configs.recommended,

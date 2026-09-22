@@ -13,8 +13,11 @@ export class TauriWindowAdapter implements IWindowService {
   constructor(ipc?: TauriWindowIPC) {
     this.ipc = ipc || {
       invoke: async (cmd: string, args?: Record<string, unknown>) => {
-        if (typeof window !== 'undefined' && (window as any).__TAURI_INTERNALS__) {
-          return (window as any).__TAURI_INTERNALS__.invoke(cmd, args);
+        if (typeof window !== 'undefined') {
+          const tauriWin = window as unknown as { __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } };
+          if (tauriWin.__TAURI_INTERNALS__) {
+            return tauriWin.__TAURI_INTERNALS__.invoke(cmd, args);
+          }
         }
         return Promise.resolve();
       }
