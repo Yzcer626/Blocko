@@ -71,90 +71,96 @@ function initMobileApp() {
   const style = document.createElement('style');
   style.textContent = `
     :root {
-      --m-bg: #0b0f19;
-      --m-card: #151d2f;
-      --m-border: rgba(255, 255, 255, 0.08);
-      --m-text: #f9fafb;
-      --m-sub: #9ca3af;
-      --m-accent: #3b82f6;
+      --m-bg: #ffffff;
+      --m-card: #f8fafc;
+      --m-border: rgba(15, 23, 42, 0.08);
+      --m-text: #0f172a;
+      --m-sub: #64748b;
+      --m-accent: #2563eb;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #030712;
+      background: #f1f5f9;
       color: var(--m-text);
-      font-family: -apple-system, Roboto, "PingFang SC", "Helvetica Neue", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Helvetica Neue", sans-serif;
       display: flex;
       justify-content: center;
       min-height: 100vh;
       padding: 16px;
+      -webkit-font-smoothing: antialiased;
     }
     .mobile-device-wrapper {
       width: 100%;
       max-width: 420px;
       background: var(--m-bg);
-      border-radius: 28px;
-      border: 3px solid rgba(255, 255, 255, 0.15);
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+      border-radius: 32px;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      box-shadow: 0 20px 50px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.05);
       overflow: hidden;
       display: flex;
       flex-direction: column;
     }
     .mobile-status-bar {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 18px 6px; font-size: 12px; font-weight: 600; color: #d1d5db;
+      padding: 12px 20px 6px; font-size: 12px; font-weight: 600; color: #475569;
     }
     .mobile-status-icons { font-size: 11px; letter-spacing: 2px; }
     .mobile-header {
-      padding: 14px 16px; border-bottom: 1px solid var(--m-border);
+      padding: 14px 18px; border-bottom: 1px solid var(--m-border);
     }
-    .header-main { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .mobile-logo { font-size: 26px; }
-    .mobile-title { font-size: 18px; font-weight: 700; }
-    .mobile-subtitle { font-size: 11px; color: var(--m-sub); }
+    .header-main { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .mobile-logo { font-size: 24px; }
+    .mobile-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--m-text); }
+    .mobile-subtitle { font-size: 11.5px; color: var(--m-sub); margin-top: 2px; }
     .mobile-month-nav {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .m-month-text { font-size: 15px; font-weight: bold; }
+    .m-month-text { font-size: 15px; font-weight: 700; color: var(--m-text); }
     .m-btn {
-      background: rgba(255,255,255,0.08); border: none; color: #fff;
-      padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      background: #f8fafc; border: 1px solid var(--m-border); color: var(--m-text);
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer;
+      font-weight: 500; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .m-btn-primary { background: var(--m-accent); }
-    .mobile-body { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .m-btn:hover { background: #f1f5f9; }
+    .m-btn-primary { background: var(--m-accent); color: #fff; border-color: var(--m-accent); }
+    .m-btn-primary:hover { background: #1d4ed8; }
+    .mobile-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
     .m-weekdays {
       display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
-      font-size: 12px; color: var(--m-sub); font-weight: bold;
+      font-size: 12px; color: var(--m-sub); font-weight: 600; padding-bottom: 4px;
     }
-    .m-weekdays .we { color: #f59e0b; }
+    .m-weekdays .we { color: #d97706; }
     .m-grid {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
     }
     .m-cell {
       aspect-ratio: 1 / 1.15;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.05);
+      background: #ffffff;
+      border: 1px solid var(--m-border);
       border-radius: 8px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       cursor: pointer; position: relative; font-size: 13px;
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .m-cell.today { border: 1.5px solid var(--m-accent); background: rgba(59, 130, 246, 0.2); }
-    .m-cell.other { opacity: 0.3; }
+    .m-cell:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .m-cell.today { border: 1.5px solid var(--m-accent); background: #eff6ff; }
+    .m-cell.other { opacity: 0.35; }
     .m-badge {
       position: absolute; top: 2px; right: 2px; font-size: 9px;
-      padding: 0 2px; border-radius: 2px; transform: scale(0.85);
+      padding: 0 2px; border-radius: 2px; transform: scale(0.85); font-weight: 600;
     }
-    .m-badge.work { background: #ef4444; color: #fff; }
-    .m-badge.rest { background: #10b981; color: #fff; }
+    .m-badge.work { background: #fee2e2; color: #b91c1c; }
+    .m-badge.rest { background: #dcfce7; color: #15803d; }
     .m-lunar { font-size: 9px; color: var(--m-sub); transform: scale(0.9); margin-top: 2px; }
-    .m-lunar.term { color: #38bdf8; font-weight: bold; }
+    .m-lunar.term { color: #0284c7; font-weight: 600; }
     .mobile-card {
       background: var(--m-card); border: 1px solid var(--m-border);
-      border-radius: 12px; padding: 12px;
+      border-radius: 12px; padding: 14px;
     }
-    .card-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #93c5fd; }
-    .card-desc { font-size: 12px; line-height: 1.6; color: #d1d5db; }
-    .m-spec-list { list-style: none; font-size: 11px; line-height: 1.7; color: #9ca3af; }
-    .m-spec-list strong { color: #e5e7eb; }
+    .card-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--m-text); }
+    .card-desc { font-size: 12px; line-height: 1.6; color: #334155; }
+    .m-spec-list { list-style: none; font-size: 11.5px; line-height: 1.8; color: var(--m-sub); }
+    .m-spec-list strong { color: var(--m-text); }
   `;
   document.head.appendChild(style);
 
@@ -188,9 +194,9 @@ function initMobileApp() {
         const det = document.getElementById('m-selected-details');
         if (det) {
           det.innerHTML = `
-            <strong>${c.dateKey}</strong> (${c.lunar.yearGanZhi}【${c.lunar.yearShengXiao}】年)<br/>
-            农历：${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese} | 节气：${c.lunar.solarTerm || '无'}<br/>
-            休班状态：${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '调休补班' : '放假'})` : '正常工作日/周末'}
+            <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">${c.dateKey} (${c.lunar.yearGanZhi}【${c.lunar.yearShengXiao}】年)</div>
+            <div>农历：${c.lunar.lunarMonthChinese}${c.lunar.lunarDayChinese} | 节气：${c.lunar.solarTerm || '无'}</div>
+            <div>休班状态：${c.holiday ? `${c.holiday.name} (${c.holiday.isWork ? '调休补班' : '放假'})` : '正常工作日/周末'}</div>
           `;
         }
       });
