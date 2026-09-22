@@ -79,6 +79,22 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/ui:
+    dependencies:
+      '@blocko/core':
+        specifier: workspace:*
+        version: link:../core
+      '@blocko/pal':
+        specifier: workspace:*
+        version: link:../pal
+    devDependencies:
+      tsup:
+        specifier: ^8.3.6
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.28)(supports-color@7.2.0)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
 packages:
 
   '@babel/code-frame@7.29.7':
