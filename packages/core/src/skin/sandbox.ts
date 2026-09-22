@@ -1,6 +1,18 @@
-import { createHash, createSign, createVerify } from 'crypto';
 import type { SkinManifest } from '../models/skin';
 import { SkinManifestSchema } from '../models/skin';
+
+// Dynamic node crypto resolver to maintain isomorphic compatibility in browsers
+let nodeCrypto: typeof import('crypto') | null = null;
+function getNodeCrypto() {
+  if (nodeCrypto) return nodeCrypto;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    nodeCrypto = require('crypto');
+  } catch {
+    // In browser/bundler environment without Node crypto shim
+  }
+  return nodeCrypto;
+}
 
 /**
  * Forbidden file extensions that could lead to remote code execution (RCE)
@@ -116,7 +128,12 @@ export class SkinSignatureVerifier {
       tokens: sortedTokens
     });
 
-    return createHash('sha256').update(canonical, 'utf8').digest('hex');
+    const crypto = getNodeCrypto();
+    if (!crypto) {
+      // Fallback simple hash for non-node environments if crypto is not available
+      return Array.from(canonical).reduce((hash, char) => ((hash << 5) - hash + char.charCodeAt(0)) | 0, 0).toString(16);
+    }
+    return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
   }
 
   /**
@@ -124,7 +141,11 @@ export class SkinSignatureVerifier {
    */
   static signManifest(manifest: Omit<SkinManifest, 'signature'>, privateKeyPem: string): string {
     const payload = this.computeCanonicalHash(manifest);
-    const sign = createSign('SHA256');
+    const crypto = getNodeCrypto();
+    if (!crypto) {
+      throw new Error('[Security] ECDSA signing requires Node.js crypto module');
+    }
+    const sign = crypto.createSign('SHA256');
     sign.update(payload);
     sign.end();
     return sign.sign(privateKeyPem, 'base64');
@@ -138,9 +159,11 @@ export class SkinSignatureVerifier {
       return false;
     }
     try {
+      const crypto = getNodeCrypto();
+      if (!crypto) return false;
       const { signature, ...manifestWithoutSig } = manifest;
       const payload = this.computeCanonicalHash(manifestWithoutSig);
-      const verify = createVerify('SHA256');
+      const verify = crypto.createVerify('SHA256');
       verify.update(payload);
       verify.end();
       return verify.verify(publicKeyPem, signature, 'base64');
