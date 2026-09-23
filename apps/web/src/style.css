@@ -243,10 +243,18 @@
       line-height: 1.35;
     }
     .month-event-more {
-      font-size: 9.5px;
-      color: var(--text-muted);
-      line-height: 1.2;
-      padding-left: 2px;
+      font-size: 10px;
+      color: var(--primary);
+      font-weight: 500;
+      line-height: 1.25;
+      padding: 1px 4px;
+      background: #eff6ff;
+      border-radius: 3px;
+      width: fit-content;
+      cursor: pointer;
+    }
+    .calendar-cell .part-action-toggle {
+      display: none !important;
     }
     .cell-lunar {
       font-size: 10px;
@@ -325,10 +333,14 @@
       position: relative;
       border: 1px solid var(--card-border);
       border-radius: 10px;
-      background: #fafafa;
+      background: #fff;
     }
     .timeline-hours-col {
       width: 56px;
+      height: 1468px;
+      padding-top: 12px;
+      padding-bottom: 16px;
+      box-sizing: border-box;
       flex-shrink: 0;
       border-right: 1px solid var(--timeline-border);
       background: #fff;
@@ -342,17 +354,24 @@
       transform: translateY(-8px);
       box-sizing: border-box;
     }
+    .timeline-hour-label.h24-label {
+      height: 0;
+      transform: translateY(-8px);
+    }
     .week-columns-grid {
       display: flex;
       flex: 1;
       position: relative;
       background: #fff;
+      height: 1468px;
       min-width: 0;
     }
     .week-col {
       border-right: 1px solid var(--timeline-border);
       position: relative;
-      height: 1440px; /* 24 hours * 60px */
+      height: 1468px; /* 24 hours * 60px + 28px padding */
+      padding-top: 12px;
+      padding-bottom: 16px;
       box-sizing: border-box;
       transition: flex-basis 0.25s cubic-bezier(0.16, 1, 0.3, 1), min-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -360,7 +379,10 @@
     .day-column-area {
       flex: 1;
       position: relative;
-      height: 1440px; /* 24 hours * 60px */
+      height: 1468px; /* 24 hours * 60px + 28px padding */
+      padding-top: 12px;
+      padding-bottom: 16px;
+      box-sizing: border-box;
       background: #fff;
     }
     .timeline-hour-slot {
@@ -368,6 +390,9 @@
       border-bottom: 1px dashed rgba(226, 232, 240, 0.8);
       box-sizing: border-box;
       pointer-events: none;
+    }
+    .timeline-hour-slot:first-child {
+      border-top: 1px dashed rgba(226, 232, 240, 0.8);
     }
     .timeline-now-line {
       position: absolute;
@@ -389,7 +414,7 @@
       background: #ef4444;
     }
     .timeline-event-block {
-      position: absolute;
+      position: absolute !important;
       border-radius: 6px;
       padding: 4px 6px;
       font-size: 11px;
@@ -401,6 +426,16 @@
       color: var(--text-main);
       transition: transform 0.1s ease, width 0.2s ease, left 0.2s ease;
       z-index: 10;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .timeline-event-block.blocko-slice {
+      position: absolute !important;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
     }
     .timeline-event-block:hover {
       transform: translateY(-1px);
@@ -418,11 +453,32 @@
       filter: brightness(0.97);
     }
     .timeline-event-block.compressed .evt-title,
-    .timeline-event-block.compressed .evt-time {
+    .timeline-event-block.compressed .evt-time,
+    .timeline-event-block.compressed .part-title,
+    .timeline-event-block.compressed .part-time {
       display: none;
     }
-    .timeline-event-block .evt-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
-    .timeline-event-block .evt-time { font-size: 9.5px; opacity: 0.8; margin-top: 2px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .timeline-event-block .evt-title,
+    .timeline-event-block .part-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+      width: 100%;
+    }
+    .timeline-event-block .evt-time,
+    .timeline-event-block .part-time {
+      display: block !important;
+      font-size: 9.5px;
+      opacity: 0.8;
+      margin-top: 2px;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
 
     /* Year View */
     .year-months-grid {

@@ -17,7 +17,6 @@ import {
   getCategoryColor,
   getWeekRange
 } from './calendar-state';
-import { saveStoredEvents } from './event-store';
 
 export interface DesktopViewHandlers {
   onSelectDate: (dateKey: string, y: number, m: number, d: number) => void;
@@ -65,9 +64,13 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
     let eventsHtml = '';
     if (dayEvts.length > 0) {
       eventsHtml = `<div class="cell-events-indicator">`;
-      const firstEvt = dayEvts[0]!;
-      eventsHtml += `<div class="month-event-pill" title="${firstEvt.title}">${firstEvt.title}</div>`;
-      if (dayEvts.length > 1) {
+      if (dayEvts.length <= 2) {
+        dayEvts.forEach((evt) => {
+          eventsHtml += `<div class="month-event-pill" title="${evt.title}">${evt.title}</div>`;
+        });
+      } else {
+        const firstEvt = dayEvts[0]!;
+        eventsHtml += `<div class="month-event-pill" title="${firstEvt.title}">${firstEvt.title}</div>`;
         eventsHtml += `<div class="month-event-more">+${dayEvts.length - 1}项</div>`;
       }
       eventsHtml += `</div>`;
@@ -96,6 +99,8 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
   });
 }
 
+export const TIMELINE_PAD_TOP = 12;
+
 export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHandlers) {
   const headerBar = document.getElementById('week-header-bar');
   const hoursCol = document.getElementById('week-hours-col');
@@ -113,6 +118,12 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
     hLabel.textContent = `${String(h).padStart(2, '0')}:00`;
     hoursCol.appendChild(hLabel);
   }
+
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'timeline-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
 
   const [monday] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
   const weekDays: Date[] = [];
@@ -186,13 +197,13 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
       const minutes = now.getHours() * 60 + now.getMinutes();
       const nowLine = document.createElement('div');
       nowLine.className = 'timeline-now-line';
-      nowLine.style.top = `${minutes}px`;
+      nowLine.style.top = `${TIMELINE_PAD_TOP + minutes}px`;
       colEl.appendChild(nowLine);
     }
 
     allocated.forEach((item) => {
       const evtRaw = dayEvts.find((x) => x.id === item.id);
-      const top = item.startMinute;
+      const top = TIMELINE_PAD_TOP + item.startMinute;
       const height = Math.max(20, item.endMinute - item.startMinute);
 
       const isClusterCrowded = item.totalColumns >= 3;
@@ -248,7 +259,8 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
     colEl.addEventListener('dblclick', (e) => {
       const rect = colEl.getBoundingClientRect();
       const offsetY = e.clientY - rect.top;
-      handlers.onOpenCreateModal(dKey, Math.floor(offsetY));
+      const minute = Math.max(0, Math.min(1439, Math.floor(offsetY - TIMELINE_PAD_TOP)));
+      handlers.onOpenCreateModal(dKey, minute);
     });
 
     columnsGrid.appendChild(colEl);
@@ -256,7 +268,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
 
   const scrollContainer = document.getElementById('week-timeline-scroll');
   if (scrollContainer) {
-    scrollContainer.scrollTop = 480;
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
   }
 }
 
@@ -300,12 +312,18 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
     colArea.appendChild(slot);
   }
 
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'timeline-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
+
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (ctx.selectedDateKey === todayStr) {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const nowLine = document.createElement('div');
     nowLine.className = 'timeline-now-line';
-    nowLine.style.top = `${minutes}px`;
+    nowLine.style.top = `${TIMELINE_PAD_TOP + minutes}px`;
     colArea.appendChild(nowLine);
   }
 
@@ -328,7 +346,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
 
   allocated.forEach((item) => {
     const evtRaw = dayEvts.find((x) => x.id === item.id);
-    const top = item.startMinute;
+    const top = TIMELINE_PAD_TOP + item.startMinute;
     const height = Math.max(24, item.endMinute - item.startMinute);
     const widthPercent = 100 / item.totalColumns;
     const leftPercent = item.columnIndex * widthPercent;
@@ -362,12 +380,13 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
   colArea.addEventListener('dblclick', (e) => {
     const rect = colArea.getBoundingClientRect();
     const offsetY = e.clientY - rect.top;
-    handlers.onOpenCreateModal(ctx.selectedDateKey, Math.floor(offsetY));
+    const minute = Math.max(0, Math.min(1439, Math.floor(offsetY - TIMELINE_PAD_TOP)));
+    handlers.onOpenCreateModal(ctx.selectedDateKey, minute);
   });
 
   const scrollContainer = document.getElementById('day-timeline-scroll');
   if (scrollContainer) {
-    scrollContainer.scrollTop = 480;
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
   }
 }
 

@@ -80,6 +80,8 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHan
   });
 }
 
+export const TIMELINE_PAD_TOP = 10;
+
 export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
   const headerBar = document.getElementById('m-week-header');
   const hoursCol = document.getElementById('m-week-hours-col');
@@ -97,6 +99,12 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     hLabel.textContent = `${h}:00`;
     hoursCol.appendChild(hLabel);
   }
+
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'm-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
 
   const [monday] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
   const weekDays: Date[] = [];
@@ -170,14 +178,14 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       const minutes = now.getHours() * 60 + now.getMinutes();
       const nowLine = document.createElement('div');
       nowLine.className = 'm-now-line';
-      nowLine.style.top = `${minutes}px`;
+      nowLine.style.top = `${TIMELINE_PAD_TOP + (minutes * 48) / 60}px`;
       colEl.appendChild(nowLine);
     }
 
     allocated.forEach((item) => {
       const evtRaw = dayEvts.find((x) => x.id === item.id);
-      const top = item.startMinute;
-      const height = Math.max(18, item.endMinute - item.startMinute);
+      const top = TIMELINE_PAD_TOP + (item.startMinute * 48) / 60;
+      const height = Math.max(18, ((item.endMinute - item.startMinute) * 48) / 60);
 
       const isClusterCrowded = item.totalColumns >= 3;
       const isCompressed = !isExpanded && isClusterCrowded;
@@ -228,6 +236,11 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
 
     columnsGrid.appendChild(colEl);
   });
+
+  const scrollContainer = document.getElementById('m-week-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + (480 * 48) / 60;
+  }
 }
 
 export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
@@ -261,12 +274,18 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     colArea.appendChild(slot);
   }
 
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'm-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
+
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (ctx.selectedDateKey === todayStr) {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const nowLine = document.createElement('div');
     nowLine.className = 'm-now-line';
-    nowLine.style.top = `${minutes}px`;
+    nowLine.style.top = `${TIMELINE_PAD_TOP + (minutes * 48) / 60}px`;
     colArea.appendChild(nowLine);
   }
 
@@ -289,8 +308,8 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
 
   allocated.forEach((item) => {
     const evtRaw = dayEvts.find((x) => x.id === item.id);
-    const top = item.startMinute;
-    const height = Math.max(22, item.endMinute - item.startMinute);
+    const top = TIMELINE_PAD_TOP + (item.startMinute * 48) / 60;
+    const height = Math.max(22, ((item.endMinute - item.startMinute) * 48) / 60);
     const widthPercent = 100 / item.totalColumns;
     const leftPercent = item.columnIndex * widthPercent;
 
@@ -319,6 +338,11 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
 
     colArea.appendChild(evtBlock);
   });
+
+  const scrollContainer = document.getElementById('m-day-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + (480 * 48) / 60;
+  }
 }
 
 export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {

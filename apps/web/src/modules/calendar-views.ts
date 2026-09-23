@@ -105,34 +105,25 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
 
     const sliceContainer = cellEl.querySelector('.blocko-slice-container');
     if (sliceContainer && slotCtx.events.length > 0) {
-      slotCtx.events.slice(0, 2).forEach((slice) => {
-        const sliceEl = renderSliceDOM(slice);
-        sliceContainer.appendChild(sliceEl);
-      });
-      if (slotCtx.events.length > 2) {
+      if (slotCtx.events.length <= 2) {
+        slotCtx.events.forEach((slice) => {
+          const sliceEl = renderSliceDOM(slice, { showToggle: false });
+          sliceContainer.appendChild(sliceEl);
+        });
+      } else {
+        // If > 2 events: show first event, second item becomes "+n项"
+        const firstSliceEl = renderSliceDOM(slotCtx.events[0]!, { showToggle: false });
+        sliceContainer.appendChild(firstSliceEl);
+
         const moreEl = document.createElement('div');
         moreEl.className = 'month-event-more';
-        moreEl.textContent = `+${slotCtx.events.length - 2}项`;
+        moreEl.textContent = `+${slotCtx.events.length - 1}项`;
         sliceContainer.appendChild(moreEl);
       }
     }
 
     cellEl.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
-      if (target.closest('[data-action="toggle"]')) {
-        const sliceEl = target.closest('.blocko-slice');
-        const entityId = sliceEl?.getAttribute('data-entity-id');
-        if (entityId) {
-          e.stopPropagation();
-          const evt = ctx.events.find((x) => x.id === entityId);
-          if (evt) {
-            evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
-            saveStoredEvents(ctx.events);
-            handlers.onRefreshView();
-          }
-        }
-        return;
-      }
 
       if (target.closest('[data-action="delete"]')) {
         const sliceEl = target.closest('.blocko-slice');
@@ -157,6 +148,8 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
   });
 }
 
+export const TIMELINE_PAD_TOP = 12;
+
 export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
   const headerBar = document.getElementById('week-header-bar');
   const hoursCol = document.getElementById('week-hours-col');
@@ -174,6 +167,12 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     hLabel.textContent = `${String(h).padStart(2, '0')}:00`;
     hoursCol.appendChild(hLabel);
   }
+
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'timeline-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
 
   const [monday] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
   const weekDays: Date[] = [];
@@ -245,13 +244,13 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       const minutes = now.getHours() * 60 + now.getMinutes();
       const nowLine = document.createElement('div');
       nowLine.className = 'timeline-now-line';
-      nowLine.style.top = `${minutes}px`;
+      nowLine.style.top = `${TIMELINE_PAD_TOP + minutes}px`;
       colEl.appendChild(nowLine);
     }
 
     allocated.forEach((item) => {
       const evtRaw = dayEvts.find((x) => x.id === item.id);
-      const top = item.startMinute;
+      const top = TIMELINE_PAD_TOP + item.startMinute;
       const height = Math.max(22, item.endMinute - item.startMinute);
 
       const isClusterCrowded = item.totalColumns >= 3;
@@ -348,7 +347,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     colEl.addEventListener('dblclick', (e) => {
       const rect = colEl.getBoundingClientRect();
       const offsetY = e.clientY - rect.top;
-      const minute = Math.floor(offsetY);
+      const minute = Math.max(0, Math.min(1439, Math.floor(offsetY - TIMELINE_PAD_TOP)));
       handlers.onOpenCreateModal(dKey, minute);
     });
 
@@ -357,19 +356,19 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
 
   const scrollContainer = document.getElementById('week-timeline-scroll');
   if (scrollContainer) {
-    scrollContainer.scrollTop = 480;
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
     const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
     headerBar.style.paddingRight = `${scrollbarWidth}px`;
     headerBar.scrollLeft = scrollContainer.scrollLeft;
 
-    if (!(scrollContainer as any)._hasWeekScrollHandler) {
+    if (!scrollContainer.dataset.hasWeekScrollHandler) {
       scrollContainer.addEventListener('scroll', () => {
         const hb = document.getElementById('week-header-bar');
         if (hb) {
           hb.scrollLeft = scrollContainer.scrollLeft;
         }
       });
-      (scrollContainer as any)._hasWeekScrollHandler = true;
+      scrollContainer.dataset.hasWeekScrollHandler = 'true';
     }
   }
 }
@@ -414,12 +413,18 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
     colArea.appendChild(slot);
   }
 
+  // 24:00 ending label
+  const h24Label = document.createElement('div');
+  h24Label.className = 'timeline-hour-label h24-label';
+  h24Label.textContent = '24:00';
+  hoursCol.appendChild(h24Label);
+
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (ctx.selectedDateKey === todayStr) {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const nowLine = document.createElement('div');
     nowLine.className = 'timeline-now-line';
-    nowLine.style.top = `${minutes}px`;
+    nowLine.style.top = `${TIMELINE_PAD_TOP + minutes}px`;
     colArea.appendChild(nowLine);
   }
 
@@ -442,7 +447,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
 
   allocated.forEach((item) => {
     const evtRaw = dayEvts.find((x) => x.id === item.id);
-    const top = item.startMinute;
+    const top = TIMELINE_PAD_TOP + item.startMinute;
     const height = Math.max(26, item.endMinute - item.startMinute);
     const widthPercent = 100 / item.totalColumns;
     const leftPercent = item.columnIndex * widthPercent;
@@ -516,12 +521,13 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
   colArea.addEventListener('dblclick', (e) => {
     const rect = colArea.getBoundingClientRect();
     const offsetY = e.clientY - rect.top;
-    handlers.onOpenCreateModal(ctx.selectedDateKey, Math.floor(offsetY));
+    const minute = Math.max(0, Math.min(1439, Math.floor(offsetY - TIMELINE_PAD_TOP)));
+    handlers.onOpenCreateModal(ctx.selectedDateKey, minute);
   });
 
   const scrollContainer = document.getElementById('day-timeline-scroll');
   if (scrollContainer) {
-    scrollContainer.scrollTop = 480;
+    scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
   }
 }
 

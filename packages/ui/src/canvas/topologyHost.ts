@@ -1,4 +1,4 @@
-import type { SlotContext, EventSlice, Dispatcher, SlotAction } from '@blocko/core';
+import type { SlotContext, EventSlice, Dispatcher } from '@blocko/core';
 
 export interface CanvasMountOptions {
   container: HTMLElement;
@@ -6,11 +6,16 @@ export interface CanvasMountOptions {
   enableTeleport?: boolean;
 }
 
+export interface RenderSliceOptions {
+  showToggle?: boolean;
+}
+
 /**
  * Renders a single normalized EventSlice adhering to SKIN_PROTOCOL_SPEC.md v4.6
  * Using Semantic Primitives (part-progress, part-time, part-title, part-excerpt, part-priority, part-tags, part-action-toggle, part-preview-card)
  */
-export function renderSliceDOM(slice: EventSlice): HTMLElement {
+export function renderSliceDOM(slice: EventSlice, options?: RenderSliceOptions): HTMLElement {
+  const showToggle = options?.showToggle ?? true;
   const el = document.createElement('div');
   el.className = 'blocko-slice';
   el.setAttribute('data-slice-id', slice.slice_id);
@@ -105,7 +110,9 @@ export function renderSliceDOM(slice: EventSlice): HTMLElement {
   `;
 
   // Assemble into slice
-  el.appendChild(toggleBtn);
+  if (showToggle) {
+    el.appendChild(toggleBtn);
+  }
   el.appendChild(progressSpan);
   el.appendChild(timeElem);
   el.appendChild(titleSpan);
