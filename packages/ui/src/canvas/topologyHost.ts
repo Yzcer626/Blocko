@@ -8,6 +8,7 @@ export interface CanvasMountOptions {
 
 export interface RenderSliceOptions {
   showToggle?: boolean;
+  showPreview?: boolean;
 }
 
 /**
@@ -16,8 +17,10 @@ export interface RenderSliceOptions {
  */
 export function renderSliceDOM(slice: EventSlice, options?: RenderSliceOptions): HTMLElement {
   const showToggle = options?.showToggle ?? true;
+  const showPreview = options?.showPreview ?? true;
   const el = document.createElement('div');
   el.className = 'blocko-slice';
+  el.title = slice.entity.title;
   el.setAttribute('data-slice-id', slice.slice_id);
   el.setAttribute('data-entity-id', slice.entity.id);
   el.setAttribute('data-type', slice.entity.type || 'event');
@@ -119,7 +122,9 @@ export function renderSliceDOM(slice: EventSlice, options?: RenderSliceOptions):
   el.appendChild(excerptSpan);
   el.appendChild(priorityIcon);
   el.appendChild(tagsContainer);
-  el.appendChild(previewCard);
+  if (showPreview) {
+    el.appendChild(previewCard);
+  }
 
   return el;
 }

@@ -109,12 +109,12 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
     if (sliceContainer && slotCtx.events.length > 0) {
       if (slotCtx.events.length <= 2) {
         slotCtx.events.forEach((slice) => {
-          const sliceEl = renderSliceDOM(slice, { showToggle: false });
+          const sliceEl = renderSliceDOM(slice, { showToggle: false, showPreview: false });
           sliceContainer.appendChild(sliceEl);
         });
       } else {
         // If > 2 events: show first event, second item becomes "+n项"
-        const firstSliceEl = renderSliceDOM(slotCtx.events[0]!, { showToggle: false });
+        const firstSliceEl = renderSliceDOM(slotCtx.events[0]!, { showToggle: false, showPreview: false });
         sliceContainer.appendChild(firstSliceEl);
 
         const moreEl = document.createElement('div');

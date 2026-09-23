@@ -1005,6 +1005,11 @@
       display: block;
       animation: popoverFadeIn 0.15s ease-out;
     }
+    /* Prevent preview popover from obstructing month grid cells and +n badges */
+    .calendar-grid .part-preview-card,
+    .calendar-cell .part-preview-card {
+      display: none !important;
+    }
     @keyframes popoverFadeIn {
       from { opacity: 0; transform: translateY(-4px); }
       to { opacity: 1; transform: translateY(0); }
