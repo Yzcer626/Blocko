@@ -104,21 +104,26 @@ apps/desktop-windows/
 │       └── storage/
 │           ├── mod.rs
 │           └── native_sqlite.rs     # rusqlite 连接池、WAL 配置与版本迁移
-├── src/                             # [桌面前端界面 (Svelte 5)]
-│   ├── main.ts                      # 前端挂载与 IPC 调度器注册
-│   ├── App.svelte                   # 桌面根组件
-│   ├── windows/                     # 多窗口对应的前端视图
-│   │   ├── MainWindow.svelte        # 主日历工作台 (支持最大化/多列排版)
-│   │   ├── MiniWidget.svelte        # 桌面微型悬浮挂件 (尺寸 320x480, 贴边磁吸)
-│   │   └── QuickAddBar.svelte       # 全局呼出极简日程速记浮条
-│   ├── adapters/
+├── src/                             # [桌面前端界面]
+│   ├── main.ts                      # 桌面端纯组装式轻量主入口 (<200行，挂载与全局 Win+Alt+C 快捷键分发)
+│   ├── style.css                    # 桌面专用全局样式 (Mica/Acrylic 磨砂质感与阴影)
+│   ├── adapters/                    # 桌面端原生适配器实现 (PAL)
 │   │   ├── tauri-storage.adapter.ts # 调用 Rust 原生 rusqlite 的统一存储适配器
 │   │   ├── tauri-notify.adapter.ts  # 托盘/原生 Toast 调度适配器
-│   │   └── tauri-window.adapter.ts  # 控制当前窗口置顶、拖拽边框、穿透
-│   └── styles/
-│       └── desktop.css              # Windows 桌面专用样式 (Mica/Acrylic 滤镜效果)
+│   │   └── tauri-window.adapter.ts  # 控制当前窗口置顶、mini-widget/标准大窗形态切换
+│   └── modules/                     # [高内聚单一职责功能模块]
+│       ├── template.ts              # 桌面端主骨架 HTML 模板
+│       ├── event-store.ts           # 桌面端本地存储驱动、Schema 校验与种子恢复
+│       ├── calendar-state.ts        # 运行时应用状态 (CalendarAppContext) 与纯日期计算
+│       ├── calendar-views.ts        # 日/周/月/年多矩阵渲染管线与 Handlers 回调
+│       ├── event-modal.ts           # 桌面日程表单弹窗控制器与通知联动
+│       └── services.ts              # 桌面窗口适配器与通知适配器单例导出
 ├── index.html
 ├── vite.config.ts
 └── package.json
 ```
+
+### 4.1 高内聚低耦合解耦准则
+- **入口纯粹化**：桌面端 `main.ts` 严格保持在 200 行以内，将大段内联 CSS、复杂 DOM 模板下沉到 `style.css` 与 `modules/`。
+- **IPC 与业务解耦**：所有窗口双模（320x480 微窗 / 主工作台）通过 `services.ts` 中的 `windowAdapter` 多态调用，不与日历矩阵直接交织。
 

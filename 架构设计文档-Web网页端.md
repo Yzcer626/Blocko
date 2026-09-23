@@ -99,25 +99,31 @@ apps/web/
 │   └── wasm/
 │       └── sqlite3.wasm             # 官方 SQLite3 Wasm 构建产物
 ├── src/
-│   ├── main.ts                      # 网页端入口挂载脚本
-│   ├── App.svelte                   # Web 端根组件与响应式布局分发
+│   ├── main.ts                      # 网页端纯组装式轻量主入口 (<250行，仅承担装配/DOM挂载/快捷键)
+│   ├── style.css                    # 独立提取的 Web 全局视觉样式 (深浅色变量/视图排版/卡片)
 │   ├── adapters/                    # Web 平台抽象适配器实现 (PAL Implementations)
 │   │   ├── web-storage.adapter.ts   # SQLite Wasm on OPFS 存储驱动 (含 IndexedDB 降级)
 │   │   ├── web-notification.adapter.ts # Web Notification API 授权与本地横幅弹窗
 │   │   ├── web-theme-sandbox.ts     # 基于 fflate 的 Zip 安全流式解压与 Blob URL 映射
-│   │   └── web-window.adapter.ts    # 浏览器全屏、Tab 标签页标题动态更新
-│   ├── workers/
-│   │   ├── db.worker.ts             # 专用 SQLite OPFS 读写 Worker (隔离主线程)
-│   │   └── calendar-calc.worker.ts  # 复杂节假日与 RRULE 多年序列离线计算 Worker
-│   ├── views/                       # Web 端主视窗
-│   │   ├── CalendarView.svelte      # 日历视图主容器
-│   │   ├── CanvasEditor.svelte      # 自由排版双模画布
-│   │   └── DlcStoreModal.svelte     # 官方精品皮肤商店浏览与装配弹窗
-│   └── styles/
-│       ├── tokens.css               # 基础设计系统语义变量 (浅色/深色)
-│       └── app.css                  # 全局重置与响应式媒体查询
+│   │   ├── web-window.adapter.ts    # 浏览器全屏、Tab 标签页标题动态更新
+│   │   └── builtin-skins.ts         # 内置官方 DLC 主题预设定义
+│   ├── modules/                     # [高内聚单一职责功能模块]
+│   │   ├── template.ts              # Web 主骨架结构模板 (Header/多视图容器/侧边抽屉/弹窗)
+│   │   ├── event-store.ts           # 本地持久化存取、Schema 校验修复与种子生成
+│   │   ├── calendar-state.ts        # 运行时应用状态 (CalendarAppContext) 与纯日期/分类色工具
+│   │   ├── calendar-views.ts        # 日/周/月/年多矩阵渲染管线与 Handlers 解耦回调
+│   │   ├── event-modal.ts           # 新建/编辑/删除日程表单与提醒调度控制器
+│   │   ├── skin-settings.ts         # DLC 皮肤装配中心与 GDPR 数据主权导出/物理粉碎
+│   │   └── services.ts              # PAL 通知与窗口单例服务注册
+│   └── workers/
+│       ├── db.worker.ts             # 专用 SQLite OPFS 读写 Worker (隔离主线程)
+│       └── calendar-calc.worker.ts  # 复杂节假日与 RRULE 多年序列离线计算 Worker
 ├── index.html                       # 单页应用 HTML 入口
 ├── vite.config.ts                   # Vite 打包配置 (含 COOP/COEP Header 配置支持 OPFS)
 ├── tsconfig.json
 └── package.json
 ```
+
+### 4.1 高内聚低耦合解耦准则
+- **入口纯粹化**：`main.ts` 严禁超过 300 行，禁止出现大段内联 CSS、复杂 DOM 拼接及数据库操作。
+- **模块独立演进**：视图管线 (`calendar-views.ts`) 纯函数式接收 `CalendarAppContext` 并通过 `Handlers` 反馈用户交互；数据仓储 (`event-store.ts`) 专注落盘与完整性校验。

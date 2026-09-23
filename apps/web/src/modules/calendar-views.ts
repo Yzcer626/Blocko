@@ -1,0 +1,653 @@
+import {
+  generateMonthMatrix,
+  generateYearData,
+  layoutOverlappingTimeline,
+  TimelineEventItem,
+  ColumnAllocatedItem,
+  renderSliceDOM
+} from '@blocko/ui';
+import {
+  CalendarEvent,
+  getLunarDateInfo,
+  getHolidayStatus,
+  buildSlotSlices,
+  TemporalEntity
+} from '@blocko/core';
+import {
+  CalendarAppContext,
+  getEventsForDay,
+  formatMinutesToTime,
+  getCategoryColor,
+  getWeekRange
+} from './calendar-state';
+import { saveStoredEvents } from './event-store';
+
+export interface ViewRendererHandlers {
+  onSelectDate: (dateKey: string, y: number, m: number, d: number) => void;
+  onOpenCreateModal: (dateKey: string, minute?: number) => void;
+  onOpenEditModal: (evt: CalendarEvent) => void;
+  onRefreshView: () => void;
+}
+
+export function updatePeriodLabel(ctx: CalendarAppContext) {
+  const label = document.getElementById('current-period-label');
+  if (!label) return;
+
+  if (ctx.currentView === 'year') {
+    label.textContent = `${ctx.currentYear}年`;
+  } else if (ctx.currentView === 'month') {
+    label.textContent = `${ctx.currentYear}年 ${String(ctx.currentMonth).padStart(2, '0')}月`;
+  } else if (ctx.currentView === 'week') {
+    const [startD, endD] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
+    const sStr = `${startD.getMonth() + 1}/${startD.getDate()}`;
+    const eStr = `${endD.getMonth() + 1}/${endD.getDate()}`;
+    label.textContent = `${ctx.currentYear}年 ${sStr} - ${eStr}`;
+  } else if (ctx.currentView === 'day') {
+    label.textContent = `${ctx.currentYear}年${ctx.currentMonth}月${ctx.currentDay}日`;
+  }
+}
+
+export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
+  const grid = document.getElementById('calendar-month-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  const cells = generateMonthMatrix(ctx.currentYear, ctx.currentMonth, true);
+
+  cells.forEach((cell) => {
+    const cellEl = document.createElement('div');
+    const isSelected = cell.dateKey === ctx.selectedDateKey;
+    const dayEvts = getEventsForDay(ctx.events, cell.dateKey);
+    const [cy, cm, cd] = cell.dateKey.split('-').map(Number);
+    const slotStart = new Date(cy!, cm! - 1, cd!, 0, 0, 0).getTime();
+    const slotEnd = new Date(cy!, cm! - 1, cd!, 23, 59, 59, 999).getTime();
+
+    const temporalEntities: TemporalEntity[] = dayEvts.map((e) => {
+      const entity: TemporalEntity = {
+        id: e.id,
+        title: e.title,
+        start_at: e.start_timestamp,
+        end_at: e.end_timestamp,
+        is_all_day: e.is_all_day,
+        status: e.status === 'COMPLETED' ? 'completed' : e.status === 'CANCELLED' ? 'cancelled' : 'pending',
+        priority: 0,
+        tags: [e.category_id || 'work']
+      };
+      if (e.notes) entity.excerpt = e.notes;
+      return entity;
+    });
+
+    const slotCtx = buildSlotSlices(cell.dateKey, slotStart, slotEnd, temporalEntities);
+
+    cellEl.className = `calendar-cell blocko-slot ${!cell.isCurrentMonth ? 'other-month' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+    cellEl.setAttribute('data-slot-id', cell.dateKey);
+    cellEl.setAttribute('data-is-today', String(cell.isToday));
+    cellEl.setAttribute('data-has-urgent', String(slotCtx.summary.has_urgent));
+    cellEl.style.setProperty('--slot-count-load', String(slotCtx.summary.count_load));
+    cellEl.style.setProperty('--slot-time-load', String(slotCtx.summary.time_load));
+
+    let badgeHtml = '';
+    if (cell.holiday) {
+      badgeHtml = cell.holiday.isWork
+        ? `<span class="cell-badge work">班</span>`
+        : `<span class="cell-badge rest">休</span>`;
+    }
+
+    const isSolarTerm = !!cell.lunar.solarTerm;
+    cellEl.innerHTML = `
+      <div class="cell-header">
+        <span class="cell-day">${cell.day}</span>
+        ${badgeHtml}
+      </div>
+      <div class="blocko-slice-container cell-events-indicator"></div>
+      <div class="cell-lunar ${isSolarTerm ? 'solar-term' : ''}">${cell.displayLunarText}</div>
+    `;
+
+    const sliceContainer = cellEl.querySelector('.blocko-slice-container');
+    if (sliceContainer && slotCtx.events.length > 0) {
+      slotCtx.events.slice(0, 2).forEach((slice) => {
+        const sliceEl = renderSliceDOM(slice);
+        sliceContainer.appendChild(sliceEl);
+      });
+      if (slotCtx.events.length > 2) {
+        const moreEl = document.createElement('div');
+        moreEl.className = 'month-event-more';
+        moreEl.textContent = `+${slotCtx.events.length - 2}项`;
+        sliceContainer.appendChild(moreEl);
+      }
+    }
+
+    cellEl.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-action="toggle"]')) {
+        const sliceEl = target.closest('.blocko-slice');
+        const entityId = sliceEl?.getAttribute('data-entity-id');
+        if (entityId) {
+          e.stopPropagation();
+          const evt = ctx.events.find((x) => x.id === entityId);
+          if (evt) {
+            evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+            saveStoredEvents(ctx.events);
+            handlers.onRefreshView();
+          }
+        }
+        return;
+      }
+
+      if (target.closest('[data-action="delete"]')) {
+        const sliceEl = target.closest('.blocko-slice');
+        const entityId = sliceEl?.getAttribute('data-entity-id');
+        if (entityId) {
+          e.stopPropagation();
+          ctx.events = ctx.events.filter((x) => x.id !== entityId);
+          saveStoredEvents(ctx.events);
+          handlers.onRefreshView();
+        }
+        return;
+      }
+
+      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+    });
+
+    cellEl.addEventListener('dblclick', () => {
+      handlers.onOpenCreateModal(cell.dateKey);
+    });
+
+    grid.appendChild(cellEl);
+  });
+}
+
+export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
+  const headerBar = document.getElementById('week-header-bar');
+  const hoursCol = document.getElementById('week-hours-col');
+  const columnsGrid = document.getElementById('week-columns-grid');
+  if (!headerBar || !hoursCol || !columnsGrid) return;
+
+  const now = new Date();
+  headerBar.innerHTML = '<div style="width: 56px; min-width: 56px; max-width: 56px; flex: 0 0 56px; box-sizing: border-box;"></div>';
+  hoursCol.innerHTML = '';
+  columnsGrid.innerHTML = '';
+
+  for (let h = 0; h < 24; h++) {
+    const hLabel = document.createElement('div');
+    hLabel.className = 'timeline-hour-label';
+    hLabel.textContent = `${String(h).padStart(2, '0')}:00`;
+    hoursCol.appendChild(hLabel);
+  }
+
+  const [monday] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
+  const weekDays: Date[] = [];
+  for (let i = 0; i < 7; i++) {
+    weekDays.push(new Date(monday.getTime() + i * 86400000));
+  }
+
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const weekDayNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+  weekDays.forEach((dateObj, idx) => {
+    const dKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    const isToday = dKey === todayStr;
+    const isSelected = dKey === ctx.selectedDateKey;
+    const isExpanded = ctx.expandedWeekDayKey === dKey;
+
+    const dayEvts = getEventsForDay(ctx.events, dKey);
+    const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
+      const s = new Date(e.start_timestamp);
+      const end = new Date(e.end_timestamp);
+      const startMin = e.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
+      let endMin = e.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
+      if (endMin <= startMin) endMin = startMin + 30;
+      return {
+        id: e.id,
+        title: e.title,
+        startMinute: startMin,
+        endMinute: Math.min(1440, endMin)
+      };
+    });
+
+    const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(timelineItems);
+    const maxCols = allocated.reduce((m, item) => Math.max(m, item.totalColumns), 0);
+
+    const BASE_COL_WIDTH = 120;
+    const targetWidth = isExpanded ? Math.max(1, maxCols) * BASE_COL_WIDTH : BASE_COL_WIDTH;
+    const targetFlex = `0 0 ${targetWidth}px`;
+
+    const hItem = document.createElement('div');
+    hItem.className = `week-header-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+    hItem.style.flex = targetFlex;
+    hItem.style.width = `${targetWidth}px`;
+    hItem.style.minWidth = `${targetWidth}px`;
+    hItem.style.maxWidth = `${targetWidth}px`;
+    hItem.innerHTML = `
+      <span>${weekDayNames[idx]}</span>
+      <span class="week-header-day">${dateObj.getDate()}</span>
+    `;
+    hItem.addEventListener('click', () => {
+      handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+      handlers.onRefreshView();
+    });
+    headerBar.appendChild(hItem);
+
+    const colEl = document.createElement('div');
+    colEl.className = 'week-col';
+    colEl.style.flex = targetFlex;
+    colEl.style.width = `${targetWidth}px`;
+    colEl.style.minWidth = `${targetWidth}px`;
+    colEl.style.maxWidth = `${targetWidth}px`;
+
+    for (let h = 0; h < 24; h++) {
+      const slot = document.createElement('div');
+      slot.className = 'timeline-hour-slot';
+      colEl.appendChild(slot);
+    }
+
+    if (isToday) {
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      const nowLine = document.createElement('div');
+      nowLine.className = 'timeline-now-line';
+      nowLine.style.top = `${minutes}px`;
+      colEl.appendChild(nowLine);
+    }
+
+    allocated.forEach((item) => {
+      const evtRaw = dayEvts.find((x) => x.id === item.id);
+      const top = item.startMinute;
+      const height = Math.max(22, item.endMinute - item.startMinute);
+
+      const isClusterCrowded = item.totalColumns >= 3;
+      const isCompressed = !isExpanded && isClusterCrowded;
+
+      const widthPercent = 100 / item.totalColumns;
+      const leftPercent = item.columnIndex * widthPercent;
+
+      const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+      const sStr = formatMinutesToTime(item.startMinute);
+      const eStr = formatMinutesToTime(item.endMinute);
+
+      const evtBlock = document.createElement('div');
+      evtBlock.className = `timeline-event-block blocko-slice ${isCompressed ? 'compressed' : ''}`;
+      evtBlock.setAttribute('data-slice-id', item.id);
+      evtBlock.setAttribute('data-entity-id', item.id);
+      evtBlock.setAttribute('data-type', 'event');
+      evtBlock.setAttribute('data-status', evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending');
+      evtBlock.style.top = `${top}px`;
+      evtBlock.style.height = `${height}px`;
+      evtBlock.style.left = `${leftPercent}%`;
+      evtBlock.style.width = `calc(${widthPercent}% - 2px)`;
+      evtBlock.style.borderLeftColor = catColor.border;
+      evtBlock.style.background = catColor.bg;
+      evtBlock.style.setProperty('--entity-color', catColor.border);
+      evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
+      evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
+      evtBlock.title = `${item.title} (${sStr} - ${eStr})`;
+
+      if (!isCompressed) {
+        evtBlock.innerHTML = `
+          <div class="part-priority" data-level="0"></div>
+          <div class="part-title">${item.title}</div>
+          <div class="part-time" style="display:block;">${sStr} - ${eStr}</div>
+          <div class="part-preview-card">
+            <div class="preview-inner">
+              <div class="preview-header">
+                <span class="preview-tag-badge">${evtRaw?.category_id || '默认'}</span>
+                <span class="preview-status-badge ${evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending'}">${evtRaw?.status === 'COMPLETED' ? '已完成' : '待办'}</span>
+              </div>
+              <h4 class="preview-title">${item.title}</h4>
+              <div class="preview-time-bar">🕒 ${sStr} - ${eStr}</div>
+              ${evtRaw?.notes ? `<p class="preview-excerpt">${evtRaw.notes}</p>` : ''}
+              <div class="preview-actions">
+                <button class="preview-btn" data-action="toggle">${evtRaw?.status === 'COMPLETED' ? '设为未完成' : '标记完成'}</button>
+                <button class="preview-btn danger" data-action="delete">删除</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      evtBlock.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-action="toggle"]')) {
+          if (evtRaw) {
+            evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+            saveStoredEvents(ctx.events);
+            handlers.onRefreshView();
+          }
+          return;
+        }
+        if (target.closest('[data-action="delete"]')) {
+          if (evtRaw) {
+            ctx.events = ctx.events.filter((x) => x.id !== evtRaw.id);
+            saveStoredEvents(ctx.events);
+            handlers.onRefreshView();
+          }
+          return;
+        }
+
+        if (isCompressed) {
+          ctx.expandedWeekDayKey = dKey;
+          ctx.selectedDateKey = dKey;
+          handlers.onRefreshView();
+        } else {
+          if (evtRaw) handlers.onOpenEditModal(evtRaw);
+        }
+      });
+
+      colEl.appendChild(evtBlock);
+    });
+
+    colEl.addEventListener('click', (e) => {
+      if (e.target === colEl || (e.target as HTMLElement).classList.contains('timeline-hour-slot')) {
+        if (ctx.expandedWeekDayKey === dKey) {
+          ctx.expandedWeekDayKey = null;
+          handlers.onRefreshView();
+        }
+      }
+    });
+
+    colEl.addEventListener('dblclick', (e) => {
+      const rect = colEl.getBoundingClientRect();
+      const offsetY = e.clientY - rect.top;
+      const minute = Math.floor(offsetY);
+      handlers.onOpenCreateModal(dKey, minute);
+    });
+
+    columnsGrid.appendChild(colEl);
+  });
+
+  const scrollContainer = document.getElementById('week-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = 480;
+    const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
+    headerBar.style.paddingRight = `${scrollbarWidth}px`;
+    headerBar.scrollLeft = scrollContainer.scrollLeft;
+
+    if (!(scrollContainer as any)._hasWeekScrollHandler) {
+      scrollContainer.addEventListener('scroll', () => {
+        const hb = document.getElementById('week-header-bar');
+        if (hb) {
+          hb.scrollLeft = scrollContainer.scrollLeft;
+        }
+      });
+      (scrollContainer as any)._hasWeekScrollHandler = true;
+    }
+  }
+}
+
+export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
+  const headerBar = document.getElementById('day-header-bar');
+  const hoursCol = document.getElementById('day-hours-col');
+  const colArea = document.getElementById('day-column-area');
+  if (!headerBar || !hoursCol || !colArea) return;
+
+  const now = new Date();
+  hoursCol.innerHTML = '';
+  colArea.innerHTML = '';
+
+  const [y, m, d] = ctx.selectedDateKey.split('-').map(Number);
+  const targetDate = new Date(y!, m! - 1, d!);
+  const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const lunarInfo = getLunarDateInfo(y!, m!, d!);
+
+  headerBar.innerHTML = `
+    <div class="day-header-info">
+      <span class="day-header-title">${ctx.selectedDateKey} · ${dayNames[targetDate.getDay()]}</span>
+      <span class="day-header-sub">农历 ${lunarInfo.lunarMonthChinese}${lunarInfo.lunarDayChinese} · ${lunarInfo.solarTerm || ''}</span>
+    </div>
+    <button class="btn btn-primary" id="btn-day-add-quick">
+      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      添加日程
+    </button>
+  `;
+  document.getElementById('btn-day-add-quick')?.addEventListener('click', () => {
+    handlers.onOpenCreateModal(ctx.selectedDateKey);
+  });
+
+  for (let h = 0; h < 24; h++) {
+    const hLabel = document.createElement('div');
+    hLabel.className = 'timeline-hour-label';
+    hLabel.textContent = `${String(h).padStart(2, '0')}:00`;
+    hoursCol.appendChild(hLabel);
+
+    const slot = document.createElement('div');
+    slot.className = 'timeline-hour-slot';
+    colArea.appendChild(slot);
+  }
+
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (ctx.selectedDateKey === todayStr) {
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const nowLine = document.createElement('div');
+    nowLine.className = 'timeline-now-line';
+    nowLine.style.top = `${minutes}px`;
+    colArea.appendChild(nowLine);
+  }
+
+  const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
+  const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
+    const s = new Date(e.start_timestamp);
+    const end = new Date(e.end_timestamp);
+    const startMin = e.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
+    let endMin = e.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
+    if (endMin <= startMin) endMin = startMin + 30;
+    return {
+      id: e.id,
+      title: e.title,
+      startMinute: startMin,
+      endMinute: Math.min(1440, endMin)
+    };
+  });
+
+  const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(timelineItems);
+
+  allocated.forEach((item) => {
+    const evtRaw = dayEvts.find((x) => x.id === item.id);
+    const top = item.startMinute;
+    const height = Math.max(26, item.endMinute - item.startMinute);
+    const widthPercent = 100 / item.totalColumns;
+    const leftPercent = item.columnIndex * widthPercent;
+
+    const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+    const sStr = formatMinutesToTime(item.startMinute);
+    const eStr = formatMinutesToTime(item.endMinute);
+
+    const evtBlock = document.createElement('div');
+    evtBlock.className = 'timeline-event-block blocko-slice';
+    evtBlock.setAttribute('data-slice-id', item.id);
+    evtBlock.setAttribute('data-entity-id', item.id);
+    evtBlock.setAttribute('data-type', 'event');
+    evtBlock.setAttribute('data-status', evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending');
+    evtBlock.style.top = `${top}px`;
+    evtBlock.style.height = `${height}px`;
+    evtBlock.style.left = `${leftPercent}%`;
+    evtBlock.style.width = `calc(${widthPercent}% - 6px)`;
+    evtBlock.style.borderLeftColor = catColor.border;
+    evtBlock.style.background = catColor.bg;
+    evtBlock.style.setProperty('--entity-color', catColor.border);
+    evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
+    evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
+
+    evtBlock.innerHTML = `
+      <div class="part-priority" data-level="0"></div>
+      <div class="part-title">${item.title}</div>
+      <div class="part-time" style="display:block;">${sStr} - ${eStr} ${evtRaw?.notes ? ' · ' + evtRaw.notes : ''}</div>
+      <div class="part-preview-card">
+        <div class="preview-inner">
+          <div class="preview-header">
+            <span class="preview-tag-badge">${evtRaw?.category_id || '默认'}</span>
+            <span class="preview-status-badge ${evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending'}">${evtRaw?.status === 'COMPLETED' ? '已完成' : '待办'}</span>
+          </div>
+          <h4 class="preview-title">${item.title}</h4>
+          <div class="preview-time-bar">🕒 ${sStr} - ${eStr}</div>
+          ${evtRaw?.notes ? `<p class="preview-excerpt">${evtRaw.notes}</p>` : ''}
+          <div class="preview-actions">
+            <button class="preview-btn" data-action="toggle">${evtRaw?.status === 'COMPLETED' ? '设为未完成' : '标记完成'}</button>
+            <button class="preview-btn danger" data-action="delete">删除</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    evtBlock.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-action="toggle"]')) {
+        if (evtRaw) {
+          evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+          saveStoredEvents(ctx.events);
+          handlers.onRefreshView();
+        }
+        return;
+      }
+      if (target.closest('[data-action="delete"]')) {
+        if (evtRaw) {
+          ctx.events = ctx.events.filter((x) => x.id !== evtRaw.id);
+          saveStoredEvents(ctx.events);
+          handlers.onRefreshView();
+        }
+        return;
+      }
+      if (evtRaw) handlers.onOpenEditModal(evtRaw);
+    });
+
+    colArea.appendChild(evtBlock);
+  });
+
+  colArea.addEventListener('dblclick', (e) => {
+    const rect = colArea.getBoundingClientRect();
+    const offsetY = e.clientY - rect.top;
+    handlers.onOpenCreateModal(ctx.selectedDateKey, Math.floor(offsetY));
+  });
+
+  const scrollContainer = document.getElementById('day-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = 480;
+  }
+}
+
+export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
+  const container = document.getElementById('year-months-grid');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const now = new Date();
+  const yearData = generateYearData(ctx.currentYear);
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  yearData.months.forEach((monthData) => {
+    const card = document.createElement('div');
+    card.className = 'year-month-card';
+
+    let monthEventCount = 0;
+    monthData.cells.forEach((cell) => {
+      if (cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0) {
+        monthEventCount++;
+      }
+    });
+
+    card.innerHTML = `
+      <div class="year-month-header">
+        <span>${monthData.month}月</span>
+        <span style="font-size: 11px; font-weight: normal; color: var(--text-sub);">${monthEventCount > 0 ? monthEventCount + ' 天有安排' : ''}</span>
+      </div>
+      <div class="year-month-mini-grid" id="mini-grid-${monthData.month}"></div>
+    `;
+
+    card.addEventListener('click', () => {
+      ctx.currentMonth = monthData.month;
+      ctx.currentView = 'month';
+      handlers.onRefreshView();
+    });
+
+    const miniGrid = card.querySelector(`#mini-grid-${monthData.month}`);
+    if (miniGrid) {
+      monthData.cells.forEach((cell) => {
+        const miniDay = document.createElement('div');
+        const hasEvents = cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0;
+        const isToday = cell.dateKey === todayStr;
+
+        miniDay.className = `year-mini-day ${!cell.isCurrentMonth ? 'other-month' : ''} ${hasEvents ? 'has-events' : ''} ${isToday ? 'today' : ''}`;
+        miniDay.textContent = String(cell.day);
+        miniDay.title = `${cell.dateKey} ${cell.lunar.lunarDayChinese}`;
+        miniGrid.appendChild(miniDay);
+      });
+    }
+
+    container.appendChild(card);
+  });
+}
+
+export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
+  const detailsContainer = document.getElementById('selected-day-details');
+  const eventsContainer = document.getElementById('selected-day-events');
+  const agendaTitle = document.getElementById('agenda-card-title');
+
+  const [y, m, d] = ctx.selectedDateKey.split('-').map(Number);
+  if (!y || !m || !d) return;
+
+  const lunar = getLunarDateInfo(y, m, d);
+  const holiday = getHolidayStatus(y, m, d);
+
+  if (detailsContainer) {
+    const holidayDesc = holiday
+      ? `${holiday.name} (${holiday.isWork ? '需调休补班' : '法定公休放假'})`
+      : '无特殊法定节假日';
+
+    detailsContainer.innerHTML = `
+      <div style="font-size: 16px; font-weight: 700; margin-bottom: 8px; color: #1e293b;">
+        ${ctx.selectedDateKey}
+      </div>
+      <div style="margin-bottom: 4px;"><strong>农历：</strong>${lunar.lunarMonthChinese}${lunar.lunarDayChinese}</div>
+      <div style="margin-bottom: 4px;"><strong>干支生肖：</strong>${lunar.yearGanZhi}年 【${lunar.yearShengXiao}】</div>
+      <div style="margin-bottom: 4px;"><strong>廿四节气：</strong>${lunar.solarTerm || '无节气'}</div>
+      <div style="margin-bottom: 4px;"><strong>休假状态：</strong>${holidayDesc}</div>
+      <div style="margin-top: 10px; font-size: 11.5px; color: #64748b; border-top: 1px dashed rgba(15, 23, 42, 0.08); padding-top: 6px;">
+        ✓ 状态由 <code>@blocko/core</code> 本地离线算法推算。
+      </div>
+    `;
+  }
+
+  if (agendaTitle) {
+    agendaTitle.textContent = `${ctx.selectedDateKey} 日程列表`;
+  }
+
+  if (eventsContainer) {
+    const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
+    if (dayEvts.length === 0) {
+      eventsContainer.innerHTML = `<div style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px 0;">当日暂无日程安排</div>`;
+    } else {
+      eventsContainer.innerHTML = '';
+      dayEvts.forEach((evt) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'event-agenda-item';
+
+        const sDate = new Date(evt.start_timestamp);
+        const eDate = new Date(evt.end_timestamp);
+        const timeStr = evt.is_all_day
+          ? '全天'
+          : `${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
+
+        const catNameMap: Record<string, string> = {
+          work: '工作',
+          life: '生活',
+          dev: '开发',
+          health: '健康'
+        };
+
+        itemEl.innerHTML = `
+          <div class="event-agenda-meta">
+            <span class="event-agenda-title">${evt.title}</span>
+            <span class="event-agenda-time">${timeStr} ${evt.rrule ? '· 重复' : ''}</span>
+          </div>
+          <span class="event-cat-tag cat-${evt.category_id}">${catNameMap[evt.category_id] || '日常'}</span>
+        `;
+
+        itemEl.addEventListener('click', () => {
+          handlers.onOpenEditModal(evt);
+        });
+
+        eventsContainer.appendChild(itemEl);
+      });
+    }
+  }
+}

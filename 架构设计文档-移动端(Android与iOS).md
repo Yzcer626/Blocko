@@ -126,21 +126,26 @@ apps/mobile/
 │       │       └── NotificationPlugin.swift # 暴露给前端 JS 的滑动窗口调度桥接
 │       └── Info.plist               # 权限声明与后台处理配置
 │
-├── src/                             # [移动端跨平台前端 (Svelte 5)]
-│   ├── main.ts                      # 移动端挂载与 Capacitor 插件监听挂载
-│   ├── App.svelte                   # 响应式移动布局根组件 (支持安全区与手势)
+├── src/                             # [移动端跨平台前端]
+│   ├── main.ts                      # 移动端纯组装式轻量主入口 (<200行，页面可见性监听与调度)
+│   ├── style.css                    # 移动端专用竖屏模拟与安全区 (env(safe-area-inset-*)) 样式
 │   ├── adapters/                    # 移动端平台适配器实现 (PAL)
 │   │   ├── mobile-storage.adapter.ts# @capacitor-community/sqlite 原生数据库桥接
-│   │   ├── mobile-alarm.adapter.ts  # 调用原生 AlarmPlugin / SlidingScheduler 适配器
+│   │   ├── mobile-sliding-scheduler.ts # 64 槽位滑动窗口排期调度核心算法
 │   │   └── mobile-haptics.adapter.ts# 原生触感震动与微交互适配器
-│   ├── components/                  # 移动端专属交互微件
-│   │   ├── BottomSheet.svelte       # 画布图层与工具箱底部抽屉
-│   │   ├── GestureCanvas.svelte     # 弹性手势与多指 Pinch-to-Zoom 画布容器
-│   │   └── MobileHeader.svelte      # 沉浸式状态栏与极简月视图切换器
-│   └── styles/
-│       └── mobile.css               # iOS/Android 沉浸式与安全区 (env(safe-area-inset-*)) 样式
+│   └── modules/                     # [高内聚单一职责功能模块]
+│       ├── template.ts              # 移动端沉浸式状态栏与视窗骨架 HTML 模板
+│       ├── event-store.ts           # 本地持久化存取与移动端种子生成
+│       ├── calendar-state.ts        # 运行时应用状态 (CalendarAppContext) 与纯日期计算
+│       ├── calendar-views.ts        # 移动端日/周/月/年多矩阵渲染管线与 Handlers 回调
+│       ├── event-modal.ts           # 底部/半屏日程表单弹窗控制器与通知调度
+│       └── services.ts              # 移动端滑动窗口调度器单例导出
 ├── capacitor.config.ts              # Capacitor 跨端配置文件
 ├── vite.config.ts
 └── package.json
 ```
+
+### 4.1 高内聚低耦合解耦准则
+- **入口纯粹化**：移动端 `main.ts` 严格压缩至 166 行，负责监听应用前后天切换 (`visibilitychange`) 并调用 `rebalance()`，杜绝混入具体矩阵排版。
+- **视图与调度隔离**：周视图/月视图的触控与日历格渲染收敛于 `calendar-views.ts`，通知调度交由 `services.ts` 中的滑动窗口调度器统一管理。
 
