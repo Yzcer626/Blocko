@@ -1,5 +1,9 @@
 import type { DlcSkinItem } from '@blocko/ui';
 
+function svgToDataUri(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
+}
+
 export const BUILTIN_SKINS: DlcSkinItem[] = [
   {
     id: 'default-light',
@@ -7,7 +11,15 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     name: '经典明亮 (默认)',
     author: 'Blocko Design Lab',
     description: '标准笛卡尔网格流式排布，清爽明快的原生默认日历风格',
-    thumbnail: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="%23f8fafc"/><rect x="10" y="10" width="140" height="15" rx="3" fill="%232563eb"/><rect x="10" y="32" width="40" height="48" rx="4" fill="%23ffffff" stroke="%23cbd5e1"/><rect x="56" y="32" width="40" height="48" rx="4" fill="%23ffffff" stroke="%23cbd5e1"/><rect x="102" y="32" width="48" height="48" rx="4" fill="%23eff6ff" stroke="%233b82f6"/></svg>',
+    thumbnail: svgToDataUri(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
+        <rect width="160" height="90" fill="#f8fafc"/>
+        <rect x="10" y="10" width="140" height="15" rx="3" fill="#2563eb"/>
+        <rect x="10" y="32" width="40" height="48" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+        <rect x="56" y="32" width="40" height="48" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+        <rect x="102" y="32" width="48" height="48" rx="4" fill="#eff6ff" stroke="#3b82f6"/>
+      </svg>
+    `),
     isDownloaded: true,
     version: '4.6.0',
     tokens: {
@@ -25,7 +37,23 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       '--today-border': '#3b82f6',
       '--cell-bg': '#ffffff',
       '--cell-hover': '#f8fafc',
-      '--timeline-border': '#e2e8f0'
+      '--timeline-border': '#e2e8f0',
+      '--slice-bg': '#eff6ff',
+      '--switcher-bg': '#e2e8f0',
+      '--weekend-color': '#d97706',
+      '--solar-term-color': '#0284c7',
+      '--badge-rest-bg': '#dcfce7',
+      '--badge-rest-text': '#15803d',
+      '--badge-work-bg': '#fee2e2',
+      '--badge-work-text': '#b91c1c',
+      '--cat-work-bg': 'rgba(37, 99, 235, 0.12)',
+      '--cat-work-border': '#2563eb',
+      '--cat-life-bg': 'rgba(16, 185, 129, 0.12)',
+      '--cat-life-border': '#10b981',
+      '--cat-dev-bg': 'rgba(139, 92, 246, 0.12)',
+      '--cat-dev-border': '#8b5cf6',
+      '--cat-health-bg': 'rgba(245, 158, 11, 0.12)',
+      '--cat-health-border': '#f59e0b'
     },
     manifest: {
       id: 'default-light',
@@ -57,25 +85,49 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     name: '赛博霓虹 (暗夜)',
     author: 'Blocko Cyberpunk Studio',
     description: '深邃暗夜基调，霓虹流光与高对比度几何切片',
-    thumbnail: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="%23090d16"/><rect x="10" y="10" width="140" height="15" rx="3" fill="%2306b6d4"/><rect x="10" y="32" width="40" height="48" rx="4" fill="%230f172a" stroke="%23334155"/><rect x="56" y="32" width="40" height="48" rx="4" fill="%230f172a" stroke="%2306b6d4"/><rect x="102" y="32" width="48" height="48" rx="4" fill="%231e293b" stroke="%23ec4899"/></svg>',
+    thumbnail: svgToDataUri(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
+        <rect width="160" height="90" fill="#090d16"/>
+        <rect x="10" y="10" width="140" height="15" rx="3" fill="#06b6d4"/>
+        <rect x="10" y="32" width="40" height="48" rx="4" fill="#0f172a" stroke="#334155"/>
+        <rect x="56" y="32" width="40" height="48" rx="4" fill="#0f172a" stroke="#06b6d4"/>
+        <rect x="102" y="32" width="48" height="48" rx="4" fill="#1e293b" stroke="#ec4899"/>
+      </svg>
+    `),
     isDownloaded: true,
     version: '4.6.0',
     tokens: {
       '--bg': '#090d16',
       '--card-bg': '#0f172a',
-      '--card-border': 'rgba(255, 255, 255, 0.1)',
-      '--card-shadow': '0 8px 32px rgba(0, 0, 0, 0.4)',
-      '--text-main': '#f1f5f9',
+      '--card-border': 'rgba(255, 255, 255, 0.12)',
+      '--card-shadow': '0 8px 32px rgba(0, 0, 0, 0.5)',
+      '--text-main': '#f8fafc',
       '--text-sub': '#94a3b8',
-      '--text-muted': '#64748b',
+      '--text-muted': '#788ca4',
       '--primary': '#06b6d4',
-      '--primary-hover': '#0891b2',
+      '--primary-hover': '#22d3ee',
       '--accent': '#ec4899',
       '--today-bg': 'rgba(6, 182, 212, 0.15)',
       '--today-border': '#06b6d4',
       '--cell-bg': '#0b1329',
       '--cell-hover': '#16203a',
-      '--timeline-border': '#1e293b'
+      '--timeline-border': '#1e293b',
+      '--slice-bg': 'rgba(6, 182, 212, 0.18)',
+      '--switcher-bg': 'rgba(255, 255, 255, 0.08)',
+      '--weekend-color': '#fbbf24',
+      '--solar-term-color': '#38bdf8',
+      '--badge-rest-bg': 'rgba(34, 197, 94, 0.2)',
+      '--badge-rest-text': '#4ade80',
+      '--badge-work-bg': 'rgba(239, 68, 68, 0.2)',
+      '--badge-work-text': '#f87171',
+      '--cat-work-bg': 'rgba(6, 182, 212, 0.2)',
+      '--cat-work-border': '#06b6d4',
+      '--cat-life-bg': 'rgba(16, 185, 129, 0.2)',
+      '--cat-life-border': '#10b981',
+      '--cat-dev-bg': 'rgba(236, 72, 153, 0.2)',
+      '--cat-dev-border': '#ec4899',
+      '--cat-health-bg': 'rgba(245, 158, 11, 0.2)',
+      '--cat-health-border': '#f59e0b'
     },
     manifest: {
       id: 'cyber-dark',
@@ -107,7 +159,15 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     name: '莫兰迪 · 舒缓自然',
     author: 'Nordic Palette Lab',
     description: '低饱和度大地与鼠尾草绿，温柔护眼舒缓日常视效',
-    thumbnail: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="%23f4f1ea"/><rect x="10" y="10" width="140" height="15" rx="3" fill="%23607274"/><rect x="10" y="32" width="40" height="48" rx="4" fill="%23ffffff" stroke="%23ded0b6"/><rect x="56" y="32" width="40" height="48" rx="4" fill="%23ffffff" stroke="%23ded0b6"/><rect x="102" y="32" width="48" height="48" rx="4" fill="%23eae7b1" stroke="%23607274"/></svg>',
+    thumbnail: svgToDataUri(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
+        <rect width="160" height="90" fill="#f4f1ea"/>
+        <rect x="10" y="10" width="140" height="15" rx="3" fill="#607274"/>
+        <rect x="10" y="32" width="40" height="48" rx="4" fill="#ffffff" stroke="#ded0b6"/>
+        <rect x="56" y="32" width="40" height="48" rx="4" fill="#ffffff" stroke="#ded0b6"/>
+        <rect x="102" y="32" width="48" height="48" rx="4" fill="#eae7b1" stroke="#607274"/>
+      </svg>
+    `),
     isDownloaded: true,
     version: '4.6.0',
     tokens: {
@@ -125,7 +185,23 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       '--today-border': '#607274',
       '--cell-bg': '#ffffff',
       '--cell-hover': '#f9f8f4',
-      '--timeline-border': '#e2ded5'
+      '--timeline-border': '#e2ded5',
+      '--slice-bg': '#ece7dd',
+      '--switcher-bg': '#ded8cd',
+      '--weekend-color': '#c2410c',
+      '--solar-term-color': '#0f766e',
+      '--badge-rest-bg': '#e2ece9',
+      '--badge-rest-text': '#2d6a4f',
+      '--badge-work-bg': '#f5e6e8',
+      '--badge-work-text': '#9d0208',
+      '--cat-work-bg': 'rgba(96, 114, 116, 0.15)',
+      '--cat-work-border': '#607274',
+      '--cat-life-bg': 'rgba(101, 143, 110, 0.15)',
+      '--cat-life-border': '#4d7c57',
+      '--cat-dev-bg': 'rgba(123, 104, 154, 0.15)',
+      '--cat-dev-border': '#7b689a',
+      '--cat-health-bg': 'rgba(197, 144, 78, 0.15)',
+      '--cat-health-border': '#b87d3b'
     },
     manifest: {
       id: 'morandi-nature',
@@ -157,7 +233,15 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     name: '复古手账 · 撕纸便签',
     author: 'Vintage Paper Studio',
     description: '遵循方案 B：撕纸便签异形裁剪与多态原位膨胀预览',
-    thumbnail: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="%23fdfbf7"/><rect x="10" y="10" width="140" height="15" rx="3" fill="%23b45309"/><rect x="10" y="32" width="40" height="48" rx="4" fill="%23fef3c7" stroke="%23f59e0b"/><rect x="56" y="32" width="40" height="48" rx="4" fill="%23ffffff" stroke="%23e2e8f0"/><rect x="102" y="32" width="48" height="48" rx="4" fill="%23fef3c7" stroke="%23b45309"/></svg>',
+    thumbnail: svgToDataUri(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
+        <rect width="160" height="90" fill="#fdfbf7"/>
+        <rect x="10" y="10" width="140" height="15" rx="3" fill="#b45309"/>
+        <rect x="10" y="32" width="40" height="48" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+        <rect x="56" y="32" width="40" height="48" rx="4" fill="#ffffff" stroke="#e2e8f0"/>
+        <rect x="102" y="32" width="48" height="48" rx="4" fill="#fef3c7" stroke="#b45309"/>
+      </svg>
+    `),
     isDownloaded: false,
     version: '4.6.0',
     tokens: {
@@ -175,7 +259,23 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       '--today-border': '#b45309',
       '--cell-bg': '#ffffff',
       '--cell-hover': '#fdfaf2',
-      '--timeline-border': '#ece5d4'
+      '--timeline-border': '#ece5d4',
+      '--slice-bg': '#fef3c7',
+      '--switcher-bg': '#e7dfcb',
+      '--weekend-color': '#b45309',
+      '--solar-term-color': '#92400e',
+      '--badge-rest-bg': '#ecfccb',
+      '--badge-rest-text': '#3f6212',
+      '--badge-work-bg': '#fee2e2',
+      '--badge-work-text': '#991b1b',
+      '--cat-work-bg': 'rgba(180, 83, 9, 0.15)',
+      '--cat-work-border': '#b45309',
+      '--cat-life-bg': 'rgba(101, 163, 13, 0.15)',
+      '--cat-life-border': '#65a30d',
+      '--cat-dev-bg': 'rgba(147, 51, 234, 0.15)',
+      '--cat-dev-border': '#9333ea',
+      '--cat-health-bg': 'rgba(217, 119, 6, 0.15)',
+      '--cat-health-border': '#d97706'
     },
     manifest: {
       id: 'parchment-scrapbook',

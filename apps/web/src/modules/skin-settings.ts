@@ -11,8 +11,13 @@ export function initSkinStoreAndSettings(
   const dlcManager = new DlcStoreManager(BUILTIN_SKINS, navigator.onLine);
   const tokensInjector = new DesignTokensInjector();
 
-  const initialSkin = BUILTIN_SKINS.find((s) => s.id === 'default-light') || BUILTIN_SKINS[0]!;
+  const SKIN_STORAGE_KEY = 'blocko_active_skin_id';
+  const savedSkinId = localStorage.getItem(SKIN_STORAGE_KEY) || 'default-light';
+  const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
+  dlcManager.setActiveSkin(initialSkin.id);
   tokensInjector.applyTokens(initialSkin.tokens);
+  document.documentElement.setAttribute('data-skin', initialSkin.id);
+  document.documentElement.setAttribute('data-theme', initialSkin.id === 'cyber-dark' ? 'dark' : 'light');
 
   const skinStoreModal = document.getElementById('skin-store-modal') as HTMLElement;
   const skinStoreGrid = document.getElementById('skin-store-grid') as HTMLElement;
@@ -41,7 +46,7 @@ export function initSkinStoreAndSettings(
 
       card.innerHTML = `
         <div class="skin-preview-wrap">
-          <img class="skin-preview-img" src="${skin.thumbnail}" alt="${skin.name}" />
+          <img class="skin-preview-img" alt="${skin.name}" />
         </div>
         <div class="skin-card-info">
           <div class="skin-card-title">
@@ -58,11 +63,19 @@ export function initSkinStoreAndSettings(
         </div>
       `;
 
+      const previewImg = card.querySelector('.skin-preview-img') as HTMLImageElement;
+      if (previewImg) {
+        previewImg.src = skin.thumbnail;
+      }
+
       const applyBtn = card.querySelector('.btn-apply-skin') as HTMLButtonElement;
       applyBtn?.addEventListener('click', () => {
         tokensInjector.clearTokens();
         tokensInjector.applyTokens(skin.tokens);
         dlcManager.setActiveSkin(skin.id);
+        localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
+        document.documentElement.setAttribute('data-skin', skin.id);
+        document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
         renderSkinStoreGrid();
         onSkinOrDataChanged();
       });

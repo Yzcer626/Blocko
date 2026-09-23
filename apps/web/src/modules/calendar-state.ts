@@ -46,15 +46,15 @@ export function formatMinutesToTime(min: number): string {
 export function getCategoryColor(cat: string): { bg: string; border: string } {
   switch (cat) {
     case 'work':
-      return { bg: '#eff6ff', border: '#2563eb' };
+      return { bg: 'var(--cat-work-bg, rgba(37, 99, 235, 0.12))', border: 'var(--cat-work-border, #2563eb)' };
     case 'life':
-      return { bg: '#f0fdf4', border: '#10b981' };
+      return { bg: 'var(--cat-life-bg, rgba(16, 185, 129, 0.12))', border: 'var(--cat-life-border, #10b981)' };
     case 'dev':
-      return { bg: '#faf5ff', border: '#8b5cf6' };
+      return { bg: 'var(--cat-dev-bg, rgba(139, 92, 246, 0.12))', border: 'var(--cat-dev-border, #8b5cf6)' };
     case 'health':
-      return { bg: '#fffbeb', border: '#f59e0b' };
+      return { bg: 'var(--cat-health-bg, rgba(245, 158, 11, 0.12))', border: 'var(--cat-health-border, #f59e0b)' };
     default:
-      return { bg: '#f1f5f9', border: '#64748b' };
+      return { bg: 'var(--slice-bg, rgba(100, 116, 139, 0.12))', border: 'var(--primary, #64748b)' };
   }
 }
 

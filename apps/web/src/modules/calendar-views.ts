@@ -63,6 +63,7 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
     const slotEnd = new Date(cy!, cm! - 1, cd!, 23, 59, 59, 999).getTime();
 
     const temporalEntities: TemporalEntity[] = dayEvts.map((e) => {
+      const catColor = getCategoryColor(e.category_id || 'work');
       const entity: TemporalEntity = {
         id: e.id,
         title: e.title,
@@ -71,6 +72,7 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
         is_all_day: e.is_all_day,
         status: e.status === 'COMPLETED' ? 'completed' : e.status === 'CANCELLED' ? 'cancelled' : 'pending',
         priority: 0,
+        color: catColor.border,
         tags: [e.category_id || 'work']
       };
       if (e.notes) entity.excerpt = e.notes;
@@ -600,14 +602,14 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
       : '无特殊法定节假日';
 
     detailsContainer.innerHTML = `
-      <div style="font-size: 16px; font-weight: 700; margin-bottom: 8px; color: #1e293b;">
+      <div style="font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--text-main);">
         ${ctx.selectedDateKey}
       </div>
       <div style="margin-bottom: 4px;"><strong>农历：</strong>${lunar.lunarMonthChinese}${lunar.lunarDayChinese}</div>
       <div style="margin-bottom: 4px;"><strong>干支生肖：</strong>${lunar.yearGanZhi}年 【${lunar.yearShengXiao}】</div>
       <div style="margin-bottom: 4px;"><strong>廿四节气：</strong>${lunar.solarTerm || '无节气'}</div>
       <div style="margin-bottom: 4px;"><strong>休假状态：</strong>${holidayDesc}</div>
-      <div style="margin-top: 10px; font-size: 11.5px; color: #64748b; border-top: 1px dashed rgba(15, 23, 42, 0.08); padding-top: 6px;">
+      <div style="margin-top: 10px; font-size: 11.5px; color: var(--text-sub); border-top: 1px dashed var(--card-border); padding-top: 6px;">
         ✓ 状态由 <code>@blocko/core</code> 本地离线算法推算。
       </div>
     `;
