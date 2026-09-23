@@ -1,6 +1,6 @@
-# 时块 (Blocko) 皮肤协议与渲染引擎规范 (v4.6)
-> **Layered Temporal Topology & Slot-Driven Skin Protocol**  
-> 适用工程：`@blocko/core`, `@blocko/web`, `@blocko/desktop` (Tauri v2)
+# 时块 (Blocko) 皮肤协议与渲染引擎规范 (v4.7)
+> **Layered Temporal Topology & Tiered Semantic Preview Skin Protocol**  
+> 适用工程：`@blocko/core`, `@blocko/ui`, `@blocko/web`, `@blocko/desktop` (Tauri v2), `@blocko/mobile`
 
 ---
 
@@ -11,12 +11,17 @@ Blocko 采用**双轨分层时空拓扑引擎**，彻底解耦“日历数据计
 1. **0 动态代码注入 (Zero-Code Sandbox)**：
    - 皮肤包**严禁携带任何 JS 代码**，仅由配置（`manifest.json`）、样式令牌（`skin.tokens.css`）与静态资产（SVG/Bitmap/9-Slice/Lottie/Rive）组成。
 2. **单源实体，独立切片，统一突变**：
-   - **实体唯一**：跨日日程在底层仅有一个真实的 [TemporalEntity](file:///d:/Temp/calendar/SKIN_PROTOCOL_SPEC.md#L51)。
-   - **归一化切片**：内核将跨日事件自动预拆分为单日切片（[EventSlice](file:///d:/Temp/calendar/SKIN_PROTOCOL_SPEC.md#L68)），并把时间、时长、并发分轨全部转为 `0.0 ~ 1.0` 比率。皮肤无需做任何时间换算。
-   - **突变单向流**：所有交互（勾选、延期、删除）通过统一的 [Dispatcher](file:///d:/Temp/calendar/SKIN_PROTOCOL_SPEC.md#L119) 回传内核。
-3. **语义零件化与多态预览解耦 (Semantic Primitives & Multi-state Preview)**：
-   - 放弃传统硬编码嵌套 DOM，切片拆分为扁平的**原子语义零件（`part-*`）**。
-   - 赋予皮肤作者纯通过 CSS 实现**原位卡片膨胀、外置浮层气泡、扑克牌扇形堆叠、SVG 异形裁剪**等任意形态预览的能力。
+   - **实体唯一**：跨日日程在底层仅有一个真实的 [TemporalEntity](file:///d:/Dev/Project/AI/Blocko/packages/core/src/models/event.ts)。
+   - **归一化切片**：内核将跨日事件自动预拆分为单日切片（`EventSlice`），并把时间、时长、并发分轨全部转为 `0.0 ~ 1.0` 比率。皮肤无需做任何时间换算。
+   - **突变单向流**：所有交互（勾选、延期、删除）通过统一的 `Dispatcher` 回传内核。
+3. **三级语义零件化与多态预览驱动 (Tiered Semantic Primitives & Multi-level Preview Architecture)**：
+   - 放弃传统硬编码嵌套 DOM，彻底建立**三级多态交互预览体系**：
+     1. **日程级详情预览（Event Detail Preview）**：点击具体日程切片触发，展示该日程的完整字段、操作按钮与备注详情。
+     2. **日级与日程列表预览（Day & Day-Agenda Preview in Month View）**：在月视图中点击某日触发，展示该日公历、农历、廿四节气、法定节假日调休状态以及该日的所有日程待办列表。
+     3. **月度日程列表预览（Month Agenda Preview in Year View）**：在年视图中点击某月触发，展示该月完成率统计、负荷指标与月度日程汇总清单。
+   - **“所有预览怎么显示、排版结构、视觉样式、弹出动画 100% 由具体皮肤包确定”**：
+     - 内核与宿主仅向 DOM 注入标准化的状态属性（`data-preview-active="true"`, `data-slot-preview-active="true"`, `data-month-preview-active="true"`）并挂载原子语义零件（`part-*`）。
+     - 皮肤包拥有完全的控制权：通过 `manifest.json` 配置锚点定位策略（原位展开、气泡浮窗、底部/侧滑抽屉、视口停靠栏、居中模态卡片等）；通过 `skin.tokens.css` 编写纯 CSS `@keyframes` 弹出动效、背景滤镜、9-Slice 纹理和颜色零件重排。
 
 ---
 
@@ -26,13 +31,13 @@ Blocko 采用**双轨分层时空拓扑引擎**，彻底解耦“日历数据计
 
 ```text
 skin-package/
-├── manifest.json            # 元数据、视图拓扑声明与预览流派配置
-├── skin.tokens.css          # 核心样式、CSS 变量覆盖与语义零件重排规则
+├── manifest.json            # 元数据、视图拓扑声明与三级预览流派配置
+├── skin.tokens.css          # 核心样式、CSS 变量覆盖、原子零件重排与弹出动画
 ├── preview.png              # 皮肤商店展示缩略图 (16:9)
 ├── assets/                  # 静态图像与矢量剪裁资产
 │   ├── shapes.svg           # 自定义外形剪裁库 (<clipPath id="..."> / <maskNode>)
 │   ├── slot_bg.svg          # 槽位背景（或 9-Slice 位图）
-│   ├── parchment_9slice.png # 手账九宫格切片（可选）
+│   ├── parchment_9slice.png # 手账牛皮纸/九宫格切片（可选）
 │   ├── urgent_badge.svg     # 紧急状态徽标
 │   └── ribbon_start.svg     # 跨日装饰切片
 └── animations/              # 矢量交互动效 (Lottie / .lottie / Rive)
@@ -83,7 +88,7 @@ export interface EventSlice {
   tense: "past" | "now" | "future"; // 时态感知
 }
 
-// 3. 槽位容器上下文
+// 3. 槽位容器上下文 (日级数据契约)
 export interface SlotContext {
   slot_id: string;                  // 槽位识别码 (如 "2026-10-02")
   start_time: number;
@@ -99,12 +104,27 @@ export interface SlotContext {
   };
 }
 
-// 4. 统一交互突变分发
+// 4. 月份聚合上下文 (月级数据契约，年视图使用)
+export interface MonthClusterContext {
+  month_id: string;                 // 月份识别码 (如 "2026-09")
+  year: number;
+  month: number;
+  total_events: number;
+  completed_events: number;
+  completion_rate: number;          // 0.0 ~ 1.0
+  events: EventSlice[];             // 当月汇总切片
+}
+
+// 5. 统一交互突变与预览分发
 export type SlotAction =
   | { type: "TOGGLE"; id: string }
   | { type: "DELETE"; id: string }
   | { type: "POSTPONE"; id: string; minutes: number }
-  | { type: "MOVE"; id: string; target_slot_time: number };
+  | { type: "MOVE"; id: string; target_slot_time: number }
+  | { type: "PREVIEW_EVENT"; slice_id: string }
+  | { type: "PREVIEW_DAY"; slot_id: string }
+  | { type: "PREVIEW_MONTH"; month_id: string }
+  | { type: "CLOSE_PREVIEW" };
 
 export type Dispatcher = (action: SlotAction) => void;
 ```
@@ -113,16 +133,19 @@ export type Dispatcher = (action: SlotAction) => void;
 
 ## 4. DOM 结构、语义零件与变量注入标准
 
-内核在渲染 DOM 时注入标准化属性（`data-*`）与 CSS 变量，切片内部使用**原子语义零件（`part-*`）**呈现。
+内核在渲染 DOM 时注入标准化属性（`data-*`）与 CSS 变量，内部所有内容统一使用**原子语义零件（`part-*`）**呈现。
 
-### 4.1 槽位容器 DOM (`.blocko-slot`)
+### 4.1 槽位容器与日预览 DOM (`.blocko-slot`)
+
+在月视图或日历网格中，日期单元作为标准槽位容器，并在内部挂载日预览插槽：
 
 ```html
 <div 
   class="blocko-slot"
-  data-slot-id="2026-10-02"
+  data-slot-id="2026-09-24"
   data-is-today="true"
   data-has-urgent="false"
+  data-slot-preview-active="false"
   style="
     --slot-count-load: 0.6;
     --slot-time-load: 0.42;
@@ -138,17 +161,45 @@ export type Dispatcher = (action: SlotAction) => void;
     <!-- 切片挂载于此处 -->
   </div>
 
-  <!-- 槽位宏观概览插槽 (供手账折叠摘要、按天聚合大卡片使用) -->
-  <div class="blocko-slot-popover" role="tooltip"></div>
+  <!-- 【日级预览插槽】：展示当日中国历法详情与该日日程列表 -->
+  <div class="part-slot-preview" role="dialog" data-preview-level="day">
+    <!-- 零件 1: 公历日期头 -->
+    <div class="part-day-header">
+      <span class="part-day-date">2026-09-24</span>
+    </div>
+
+    <!-- 零件 2: 中国传统历法组合零件 -->
+    <div class="part-day-lunar-group">
+      <span class="part-day-lunar">农历：八月十四</span>
+      <span class="part-day-ganzhi">干支：丙午年 【马】</span>
+      <span class="part-day-solarterm">节气：秋分</span>
+      <span class="part-day-holiday rest">法定公休放假</span>
+    </div>
+
+    <!-- 零件 3: 当日日程待办列表 -->
+    <div class="part-day-agenda-list">
+      <div class="part-agenda-item" data-slice-id="evt-1" data-status="pending">
+        <span class="part-title">架构评审方案汇报</span>
+        <time class="part-time">09:00 - 10:00</time>
+        <div class="part-tags"><span class="part-tag">工作</span></div>
+        <button class="part-action-toggle" role="checkbox"></button>
+      </div>
+    </div>
+  </div>
 </div>
 ```
 
-### 4.2 切片 DOM 与原子语义零件 (`.blocko-slice`)
+---
+
+### 4.2 切片 DOM 与日程详情预览 (`.blocko-slice`)
+
+点击具体日程切片时，激活该切片名下的日程详情预览卡片：
 
 ```html
 <div 
   class="blocko-slice"
   data-slice-id="evt-99_slice_1"
+  data-entity-id="evt-99"
   data-type="event"
   data-phase="start"
   data-is-main="true"
@@ -169,92 +220,140 @@ export type Dispatcher = (action: SlotAction) => void;
     --anchor-height: 48px;
   "
 >
-  <!-- 零件 1: 跨日阶段指示 -->
   <span class="part-progress" data-value="1/2">1/2</span>
-
-  <!-- 零件 2: 时段显示 (自带拆分好的时间元数据) -->
-  <time class="part-time" data-text="14:00 - 24:00" data-start="14:00" data-end="24:00">
-    14:00 - 24:00
-  </time>
-
-  <!-- 零件 3: 标题与摘要说明 -->
+  <time class="part-time" data-text="14:00 - 16:00">14:00 - 16:00</time>
   <span class="part-title">跨日冲刺评审会</span>
   <span class="part-excerpt">评审 Q3 架构演进方案及各模块交付...</span>
-
-  <!-- 零件 4: 优先级与标签 -->
   <i class="part-priority" data-level="3"></i>
-  <div class="part-tags">
-    <span class="part-tag" data-tag="核心">核心</span>
-  </div>
-
-  <!-- 零件 5: 快捷操作切换 (勾选待办) -->
+  <div class="part-tags"><span class="part-tag" data-tag="核心">核心</span></div>
   <button class="part-action-toggle" role="checkbox" aria-label="完成状态切换"></button>
 
-  <!-- 零件 6: 悬浮预览卡片插槽 (支持原位激活或传送门挂载) -->
-  <div class="part-preview-card" role="dialog"></div>
+  <!-- 【日程级详情预览卡片】：点击或激活时展示完整详情与操作 -->
+  <div class="part-preview-card" role="dialog" data-preview-level="event">
+    <div class="preview-inner">
+      <div class="preview-header">
+        <span class="preview-tag-badge">核心</span>
+        <span class="preview-status-badge pending">进行中</span>
+      </div>
+      <h4 class="preview-title">跨日冲刺评审会</h4>
+      <div class="preview-time-bar">🕒 14:00 - 16:00</div>
+      <p class="preview-excerpt">评审 Q3 架构演进方案及各模块交付...</p>
+      <div class="preview-actions">
+        <button class="preview-btn" data-action="toggle">标记完成</button>
+        <button class="preview-btn danger" data-action="delete">删除</button>
+      </div>
+    </div>
+  </div>
 </div>
 ```
 
-> **顶层穿透与溢出保护 (Teleport Host)**：  
-> 当切片父级包含 `transform` 或 `overflow: hidden` 时，`position: fixed` 的悬浮气泡会被父容器限制或截断。画布运行时在顶层提供全局宿主：`<div class="blocko-global-preview-host">`。若皮肤配置 `teleport: true`，激活的预览卡片将镜像传送至此顶层容器，彻底免除层级截断烦恼。
+---
+
+### 4.3 月份聚合单元与月预览 DOM (`.blocko-month-cluster`)
+
+在年视图中，12 个月份以聚合单元形式呈现。点击某月时触发月度日程列表预览：
+
+```html
+<div 
+  class="blocko-month-cluster"
+  data-month-id="2026-09"
+  data-month-preview-active="false"
+  style="--month-completion-rate: 75%;"
+>
+  <div class="cluster-header">
+    <span class="cluster-title">9月</span>
+    <span class="cluster-badge">12 项</span>
+  </div>
+
+  <div class="cluster-mini-matrix">
+    <!-- 简易月份点阵网格 -->
+  </div>
+
+  <!-- 【月级日程列表预览插槽】：展示该月统计指标与月度重点日程列表 -->
+  <div class="part-month-preview" role="dialog" data-preview-level="month">
+    <div class="part-month-header">
+      <span class="part-month-title">2026年9月</span>
+    </div>
+    <div class="part-month-stats">
+      <span class="part-stat-total">总日程: 12 项</span>
+      <span class="part-stat-completed">已完成: 9 项 (75%)</span>
+    </div>
+    <div class="part-month-agenda-list">
+      <div class="part-month-agenda-item" data-slice-id="evt-1">
+        <span class="part-title">24日日程1</span>
+        <time class="part-time">09:00 - 10:00</time>
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+---
+
+### 4.4 顶层全局传送宿主 (`.blocko-global-preview-host`)
+
+当切片或槽位配置 `teleport: true` 时，预览节点将被镜像传送至顶层宿主 `<div class="blocko-global-preview-host">` 中渲染，避免被父级 `transform` 或 `overflow: hidden` 裁剪：
+```html
+<div 
+  class="blocko-global-preview-host"
+  data-preview-level="day"
+  data-preview-active="true"
+  data-anchor-mode="drawer_side"
+>
+  <!-- 传送过来的 .part-slot-preview / .part-preview-card / .part-month-preview -->
+</div>
+```
 
 ---
 
 ## 5. 皮肤清单规范 (`manifest.json`)
 
+在 `views[view_name].preview` 中，皮肤可以分别针对**日程详情预览（`event_preview`）**、**日与日程列表预览（`day_preview`）**和**月度日程列表预览（`month_preview`）**进行声明式编排：
+
 ```json
 {
-  "$schema": "https://blocko.app/schemas/skin-manifest-v4.6.json",
+  "$schema": "https://blocko.app/schemas/skin-manifest-v4.7.json",
   "bundle_id": "com.blocko.skin.cyber-ring",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "meta": {
     "name": "赛博星轨罗盘",
     "author": "Blocko Design Lab",
-    "description": "极坐标时空环形排布与霓虹流光主题",
+    "description": "极坐标时空环形排布与霓虹流光主题，支持三级全动态动画预览",
     "preview": "preview.png"
   },
   "navigation": {
-    "default_view": "week_ring",
-    "supported_views": ["week_ring", "day_linear"],
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"],
     "switcher_ui": "system_minimal"
   },
   "views": {
-    "week_ring": {
-      "temporal_context": { "unit": "day", "window_size": 7, "step_stride": 7 },
-      "topology": { "type": "radial_ring", "radius_px": 280, "center_offset": [0, 0] },
-      "viewport": {
-        "pannable": true,
-        "pan_bounds": { "min_x": -500, "max_x": 500, "min_y": -500, "max_y": 500, "damping": 0.2 },
-        "zoomable": true,
-        "zoom_range": [0.6, 2.0]
-      },
+    "month": {
+      "topology": { "type": "linear_grid" },
       "preview": {
-        "layout_archetype": "freeform_canvas",
-        "interactive_preview": {
-          "trigger": "hover_and_focus",
+        "layout_archetype": "linear_flow",
+        "event_preview": {
+          "trigger": "click",
           "anchor_mode": "slice_relative",
-          "teleport": false,
-          "offset": [12, 0]
+          "teleport": true,
+          "offset": [12, 0],
+          "animation": "cyber-glow-zoom"
         },
-        "shapes": "assets/shapes.svg"
-      },
-      "animations": {
-        "slot_ambient": {
-          "engine": "rive",
-          "src": "animations/slot_ambient.riv",
-          "artboard": "Main",
-          "state_machine": "SlotMachine",
-          "inputs": {
-            "loadRatio": "--slot-time-load",
-            "isToday": "data-is-today",
-            "hasUrgent": "data-has-urgent"
-          }
-        },
-        "checkbox_complete": {
-          "engine": "dotlottie",
-          "src": "animations/check_burst.lottie",
-          "trigger": "on_toggle_complete",
-          "loop": false
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "drawer_side",
+          "teleport": true,
+          "animation": "slide-in-right"
+        }
+      }
+    },
+    "year": {
+      "topology": { "type": "linear_grid" },
+      "preview": {
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_modal",
+          "teleport": true,
+          "animation": "spring-scale-up"
         }
       }
     }
@@ -262,108 +361,233 @@ export type Dispatcher = (action: SlotAction) => void;
 }
 ```
 
-### 5.1 预览流派与关键字段解析
+### 5.1 预览核心字段与定位策略解析
 
 | 字段 | 可选值 | 说明 |
 | :--- | :--- | :--- |
-| `layout_archetype` | `"linear_flow"` \| `"stack_overlap"` \| `"freeform_canvas"` | 布局形态：自适应竖直列表 / 紧凑重叠推开 / 自由几何画布 |
-| `interactive_preview.trigger` | `"hover_and_focus"` \| `"click"` \| `"always_visible"` | 预览触发时机：悬浮与键盘聚焦 / 点击常驻 / 始终完整可见 |
-| `interactive_preview.anchor_mode` | `"slice_relative"` \| `"slot_center"` \| `"viewport_dock"` | 锚点基准：切片相对位置 / 槽位居中 / 视口全局侧边停靠栏 |
-| `interactive_preview.teleport` | `true` \| `false` | 是否传送至顶层容器挂载，防止被槽位 `overflow: hidden` 裁剪 |
-| `shapes` | 路径 (如 `"assets/shapes.svg"`) | 矢量剪裁库，供 CSS `clip-path: url(#id)` 裁剪任意异形撕纸或气泡 |
+| `trigger` | `"click"` \| `"hover_and_focus"` \| `"always_visible"` | 触发时机：点击触发 / 悬浮聚焦触发 / 始终保持可见 |
+| `anchor_mode` | `"slice_relative"` \| `"slot_center"` \| `"in_situ"` \| `"drawer_bottom"` \| `"drawer_side"` \| `"viewport_dock"` \| `"viewport_modal"` | **显示形态与锚点策略**：<br>• `slice_relative`: 相对点击切片浮动<br>• `slot_center`: 槽位正中弹跳<br>• `in_situ`: 原地卡片手风琴折叠展开<br>• `drawer_bottom`: 视口底部滑出抽屉<br>• `drawer_side`: 视口右侧/左侧滑出抽屉<br>• `viewport_dock`: 停靠在侧边栏面板<br>• `viewport_modal`: 视口全屏居中模态卡片 |
+| `teleport` | `true` \| `false` | 是否传送至顶层容器 `<div class="blocko-global-preview-host">`，防止层级溢出被裁剪 |
+| `animation` | 标识符 (如 `"cyber-glow-zoom"`, `"parchment-slide"`) | 皮肤声明的弹出动画类型，对应 CSS `@keyframes` |
+| `shapes` | 路径 (如 `"assets/shapes.svg"`) | 矢量剪裁库，用于异形气泡或撕纸边缘裁剪 (`clip-path`) |
 
 ---
 
 ## 6. 皮肤样式与预览渲染实战 (`skin.tokens.css`)
 
-### 6.1 方案 A：就地展开膨胀（In-situ Expansion）
-适用于紧凑日程胶囊，鼠标悬停时原地膨胀展开完整摘要：
+**协议核心铁律**：内核与宿主只负责在点击或交互时切换 `data-*-active="true"` 属性和挂载对应的语义零件，**所有预览怎么显示、排版结构、视觉样式、弹出动画 100% 由具体皮肤包的 CSS 决定！**
+
+---
+
+### 6.1 实战一：点击具体日程 —— 日程详情预览（赛博光晕卡片）
 
 ```css
-/* 默认微型切片状态 */
-.blocko-slice {
-  position: absolute;
-  top: calc(var(--start-ratio) * 100%);
-  height: 24px;
-  width: calc(100% - 8px);
-  background: rgba(30, 41, 59, 0.9);
-  border-left: 3px solid var(--entity-color);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 1;
+/* 1. 默认隐藏日程详情卡片 */
+.blocko-slice .part-preview-card {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* 常态隐藏详细零件 */
-.blocko-slice .part-excerpt,
-.blocko-slice .part-preview-card {
+/* 2. 点击或程序激活态：弹出光晕卡片并执行弹性动画 */
+.blocko-slice[data-preview-active="true"] .part-preview-card,
+.blocko-global-preview-host[data-preview-level="event"] .part-preview-card {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 280px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--accent-neon, #00ffcc);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 0 20px rgba(0, 255, 204, 0.35);
+  z-index: 1000;
+
+  /* 皮肤专属定义的弹出动画 */
+  animation: cyber-glow-zoom 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes cyber-glow-zoom {
+  0% {
+    transform: scale(0.85) translateY(-8px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+```
+
+---
+
+### 6.2 实战二：月视图中点击某日 —— 日历详情与日程列表预览（右侧抽屉式手账便签）
+
+```css
+/* 1. 默认日预览隐藏 */
+.blocko-slot .part-slot-preview,
+.blocko-global-preview-host[data-preview-level="day"] .part-slot-preview {
   display: none;
 }
 
-/* 激活态：原地膨胀为卡片预览 (支持悬停、键盘 Tab 聚焦与程序化激活) */
-.blocko-slice:is(:hover, :focus-within, [data-preview-active="true"]) {
-  z-index: 50;
-  height: auto;
-  min-height: 80px;
-  box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.4);
-  transform: translateY(-2px) scale(1.02);
-}
-
-.blocko-slice:is(:hover, :focus-within, [data-preview-active="true"]) .part-excerpt {
-  display: block;
-}
-```
-
-### 6.2 方案 B：矢量异形浮动气泡（SVG ClipPath 撕纸预览）
-适用于手账风格，悬停或聚焦时使用 `shapes.svg` 中的形状剪裁出不规则撕纸便签：
-
-```css
-/* 切片仅作为触发热区，由悬浮气泡完全接管预览 */
-.scrapbook .blocko-slice:is(:hover, :focus-within, [data-preview-active="true"]) .part-preview-card {
+/* 2. 皮肤决定以【右侧滑出抽屉】形式展示日详情与日程列表 */
+.blocko-global-preview-host[data-preview-level="day"][data-preview-active="true"] .part-slot-preview {
   display: flex;
   flex-direction: column;
-  position: absolute;
-  left: calc(100% + 8px);
+  position: fixed;
   top: 0;
-  width: 240px;
-  background: #fdf6e2;
-  color: #2c2523;
-  padding: 16px;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  background: #fdfbf7; /* 手账宣纸淡黄 */
+  border-left: 2px solid #e0d8c3;
+  padding: 24px;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12);
+  z-index: 2000;
 
-  /* 引用 shapes.svg 中的撕纸外形 */
-  clip-path: url("#torn-paper-shape");
-  filter: drop-shadow(4px 6px 12px rgba(0, 0, 0, 0.15));
-  animation: popover-fade-in 0.15s ease-out;
-  z-index: 100;
+  /* 皮肤专属滑入动效 */
+  animation: parchment-drawer-slide 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.scrapbook .part-preview-card .part-title {
+@keyframes parchment-drawer-slide {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+/* 3. 皮肤重排中国传统历法零件 */
+.part-slot-preview .part-day-header {
+  font-family: "PingFang SC", "Noto Sans SC", sans-serif;
+  font-size: 22px;
   font-weight: 700;
-  border-bottom: 1px dashed #d3c4a8;
-  padding-bottom: 4px;
+  color: #2b2523;
+  border-bottom: 2px solid #dcd3be;
+  padding-bottom: 8px;
+}
+
+.part-slot-preview .part-day-lunar-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 12px;
+  background: #f4eee1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #63534b;
+}
+
+/* 4. 皮肤渲染当日日程待办列表 */
+.part-slot-preview .part-day-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.part-slot-preview .part-agenda-item {
+  background: #ffffff;
+  border: 1px solid #e5ded2;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.part-slot-preview .part-agenda-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 ```
 
-### 6.3 方案 C：扑克牌扇形堆叠展开（Stack Overlap）
-适用于空间狭小的桌面挂件或月视图，平常卡片堆叠，悬停或键盘聚焦时层叠推开：
+---
+
+### 6.3 实战三：年视图中点击某月 —— 月度日程列表预览（极光毛玻璃中心模态卡片）
 
 ```css
-/* 默认底端重叠 */
-.stack-mode .blocko-slice {
-  position: absolute;
-  bottom: 0;
-  height: 36px;
-  width: 100%;
-  transform-origin: bottom center;
-  transform: translateY(calc(var(--lane-index) * -6px)) scale(calc(1 - var(--lane-index) * 0.05));
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+/* 1. 默认隐藏月度预览 */
+.blocko-month-cluster .part-month-preview,
+.blocko-global-preview-host[data-preview-level="month"] .part-month-preview {
+  display: none;
 }
 
-/* 槽位划过或槽位内聚焦时，所有卡片像扑克牌般扇形推开 */
-.stack-mode .blocko-slot:is(:hover, :focus-within) .blocko-slice {
-  transform: translateY(calc(var(--lane-index) * -42px)) scale(1);
+/* 2. 皮肤决定以【全屏中心弹性模态窗】呈现 */
+.blocko-global-preview-host[data-preview-level="month"][data-preview-active="true"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  z-index: 3000;
+}
+
+.blocko-global-preview-host[data-preview-level="month"][data-preview-active="true"] .part-month-preview {
+  display: flex;
+  flex-direction: column;
+  width: 520px;
+  max-height: 80vh;
+  background: linear-gradient(135deg, rgba(26, 32, 53, 0.95), rgba(16, 20, 36, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(99, 102, 241, 0.25);
+
+  /* 皮肤专属弹簧弹出动画 */
+  animation: aurora-modal-spring 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes aurora-modal-spring {
+  0% {
+    transform: scale(0.7) translateY(20px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+/* 3. 月度统计进度与日程清单 */
+.part-month-preview .part-month-header {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.part-month-preview .part-month-stats {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 20px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.part-month-preview .part-month-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.part-month-preview .part-month-agenda-item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: space-between;
+  color: #e2e8f0;
 }
 ```
 
@@ -371,10 +595,10 @@ export type Dispatcher = (action: SlotAction) => void;
 
 ## 7. 质量验收与性能标准 (Verification)
 
-1. **渲染与交互帧率**：
-   - 包含 7 个 Slot、每个 Slot 20 条切片时，首帧合成渲染耗时 $\le 16\text{ms}$。
-   - 预览触发卡片膨胀或浮层展开时，保持 60fps / 120fps 稳定动效，严禁触发布局重排抖动（Layout Thrashing）。
-2. **GPU 负载与省电**：
-   - 槽位离开视口时自动冻结 Rive/Lottie 动画，空闲状态 GPU 占用率 $\le 3\%$。
-3. **无障碍与焦点保护**：
-   - 预览展开后，Tab 键焦点应流畅穿行至详情卡片与操作按键上，符合 WAI-ARIA 规范。
+1. **三级预览交互与帧率要求**：
+   - 包含 30 个 Slot、每个 Slot 20 条切片时，首帧合成渲染耗时 $\le 16\text{ms}$。
+   - 无论是日程级、日级还是月级预览弹出，CSS 动画均需保持 60fps / 120fps 稳定动效，严禁触发布局重排抖动（Layout Thrashing）。
+2. **状态隔离与 0 动态 JS 执行**：
+   - 任何官方 DLC 皮肤包均不得包含可执行 JS 文件，所有预览的排版重构、浮窗定位与弹出动效必须 100% 依托 CSS 规范实现。
+3. **GPU 负载与省电**：
+   - 预览展开后，Tab 键焦点流顺畅传导至卡片与操作按键上，符合 WAI-ARIA 规范；离开视口时自动冻结底层矢量动效，空闲状态 GPU 占用率 $\le 3\%$。

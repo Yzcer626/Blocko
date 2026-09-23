@@ -30,9 +30,32 @@ export const ViewportConfigSchema = z.object({
 
 export const InteractivePreviewConfigSchema = z.object({
   trigger: z.enum(['hover_and_focus', 'click', 'always_visible']).default('hover_and_focus'),
-  anchor_mode: z.enum(['slice_relative', 'slot_center', 'viewport_dock']).default('slice_relative'),
+  anchor_mode: z.enum([
+    'slice_relative',
+    'slot_center',
+    'viewport_dock',
+    'in_situ',
+    'drawer_bottom',
+    'drawer_side',
+    'viewport_modal'
+  ]).default('slice_relative'),
   teleport: z.boolean().default(false),
-  offset: z.tuple([z.number(), z.number()]).optional()
+  offset: z.tuple([z.number(), z.number()]).optional(),
+  animation: z.string().optional()
+});
+
+export const SkinPreviewConfigSchema = z.object({
+  layout_archetype: z.enum(['linear_flow', 'stack_overlap', 'freeform_canvas']).default('linear_flow'),
+  interactive_preview: InteractivePreviewConfigSchema.default({
+    trigger: 'hover_and_focus',
+    anchor_mode: 'slice_relative',
+    teleport: false
+  }),
+  // Tiered preview definitions completely controlled by skin packages
+  event_preview: InteractivePreviewConfigSchema.optional(),
+  day_preview: InteractivePreviewConfigSchema.optional(),
+  month_preview: InteractivePreviewConfigSchema.optional(),
+  shapes: z.string().optional()
 });
 
 export const SkinViewDefinitionSchema = z.object({
@@ -43,15 +66,7 @@ export const SkinViewDefinitionSchema = z.object({
   }).optional(),
   topology: TopologyConfigSchema.default({ type: 'linear_grid' }),
   viewport: ViewportConfigSchema.default({ pannable: true, pan_bounds: 'unlimited', zoomable: true }),
-  preview: z.object({
-    layout_archetype: z.enum(['linear_flow', 'stack_overlap', 'freeform_canvas']).default('linear_flow'),
-    interactive_preview: InteractivePreviewConfigSchema.default({
-      trigger: 'hover_and_focus',
-      anchor_mode: 'slice_relative',
-      teleport: false
-    }),
-    shapes: z.string().optional()
-  }).optional(),
+  preview: SkinPreviewConfigSchema.optional(),
   animations: z.record(z.string(), z.unknown()).optional()
 });
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { ThemeManager } from '../src/theme/themeManager';
 import { generateMonthMatrix } from '../src/views/monthMatrix';
 import { layoutOverlappingTimeline } from '../src/views/timelineLayout';
@@ -142,4 +142,168 @@ describe('UI & Canvas Core - Module 4 Quality Gate Tests', () => {
       expect(history.getRedoCount()).toBe(1);
     });
   });
+
+  describe('CP 4.4 皮肤协议三级语义零件预览渲染 (Tiered Preview Architecture)', () => {
+    beforeAll(() => {
+      if (typeof globalThis.document === 'undefined') {
+        class MockNode {
+          public tagName: string;
+          public className: string = '';
+          public textContent: string = '';
+          public innerHTML: string = '';
+          public attributes: Record<string, string> = {};
+          public children: MockNode[] = [];
+          public style: {
+            setProperty: (k: string, v: string) => void;
+            getPropertyValue: (k: string) => string;
+          };
+
+          constructor(tag: string) {
+            this.tagName = tag.toUpperCase();
+            const styles: Record<string, string> = {};
+            this.style = {
+              setProperty: (k: string, v: string) => { styles[k] = v; },
+              getPropertyValue: (k: string) => styles[k] || ''
+            };
+          }
+
+          setAttribute(k: string, v: string) { this.attributes[k] = v; }
+          getAttribute(k: string) { return this.attributes[k] ?? null; }
+          appendChild(child: MockNode) { this.children.push(child); return child; }
+
+          querySelector(selector: string): MockNode | null {
+            const match = (node: MockNode): boolean => {
+              if (selector.startsWith('.')) {
+                const cls = selector.slice(1).split('.')[0]!;
+                return node.className.split(' ').includes(cls);
+              }
+              if (selector.startsWith('[')) {
+                const attrMatch = selector.match(/\[([a-zA-Z0-9_-]+)="?([^"\]]+)"?\]/);
+                if (attrMatch) {
+                  return node.attributes[attrMatch[1]!] === attrMatch[2]!;
+                }
+              }
+              return node.tagName.toLowerCase() === selector.toLowerCase();
+            };
+
+            const search = (node: MockNode): MockNode | null => {
+              for (const child of node.children) {
+                if (match(child)) return child;
+                const found = search(child);
+                if (found) return found;
+              }
+              return null;
+            };
+
+            // Compound selectors like '.part-agenda-item .part-title'
+            const parts = selector.split(/\s+/);
+            if (parts.length > 1) {
+              const first = this.querySelector(parts[0]!);
+              return first ? first.querySelector(parts.slice(1).join(' ')) : null;
+            }
+
+            return search(this);
+          }
+        }
+
+        // @ts-expect-error Mock minimal document
+        globalThis.document = {
+          createElement: (tag: string) => new MockNode(tag)
+        };
+      }
+    });
+
+    it('日级与日程列表预览正确渲染原子语义零件', async () => {
+      const { renderDayPreviewDOM } = await import('../src/canvas/topologyHost');
+      const el = renderDayPreviewDOM({
+        slotId: '2026-09-24',
+        dateKey: '2026-09-24',
+        lunarText: '八月十四',
+        ganZhiYear: '丙午年',
+        shengXiao: '马',
+        solarTerm: '秋分',
+        holidayText: '无特殊法定节假日',
+        events: [
+          {
+            slice_id: 's1',
+            entity: {
+              id: 'e1',
+              title: '24日日程1',
+              start_at: 0,
+              end_at: 3600000,
+              status: 'pending',
+              tags: ['工作']
+            },
+            phase: 'single',
+            is_main: true,
+            progress: '1/1',
+            geometry: {
+              start_ratio: 0.375,
+              duration_ratio: 0.04,
+              time_text: '09:00 - 10:00',
+              lane_index: 0,
+              lane_total: 1
+            },
+            tense: 'now'
+          }
+        ]
+      });
+
+      expect(el.className).toBe('part-slot-preview');
+      expect(el.getAttribute('data-preview-level')).toBe('day');
+      expect(el.getAttribute('data-slot-id')).toBe('2026-09-24');
+      expect(el.getAttribute('data-preview-active')).toBe('true');
+
+      // Verify semantic parts
+      expect(el.querySelector('.part-day-date')?.textContent).toBe('2026-09-24');
+      expect(el.querySelector('.part-day-lunar')?.textContent).toContain('八月十四');
+      expect(el.querySelector('.part-day-ganzhi')?.textContent).toContain('丙午年');
+      expect(el.querySelector('.part-day-solarterm')?.textContent).toContain('秋分');
+      expect(el.querySelector('.part-agenda-item .part-title')?.textContent).toBe('24日日程1');
+      expect(el.querySelector('.part-agenda-item .part-time')?.textContent).toBe('09:00 - 10:00');
+    });
+
+    it('年视图中月度日程列表预览正确渲染原子语义零件与完成度变量', async () => {
+      const { renderMonthPreviewDOM } = await import('../src/canvas/topologyHost');
+      const el = renderMonthPreviewDOM({
+        monthId: '2026-09',
+        year: 2026,
+        month: 9,
+        totalEvents: 4,
+        completedEvents: 3,
+        events: [
+          {
+            slice_id: 's1',
+            entity: {
+              id: 'e1',
+              title: '月度评审',
+              start_at: 0,
+              end_at: 3600000,
+              status: 'completed'
+            },
+            phase: 'single',
+            is_main: true,
+            progress: '1/1',
+            geometry: {
+              start_ratio: 0,
+              duration_ratio: 0.1,
+              time_text: '09:00 - 10:00',
+              lane_index: 0,
+              lane_total: 1
+            },
+            tense: 'past'
+          }
+        ]
+      });
+
+      expect(el.className).toBe('part-month-preview');
+      expect(el.getAttribute('data-preview-level')).toBe('month');
+      expect(el.getAttribute('data-month-id')).toBe('2026-09');
+      expect(el.querySelector('.part-month-title')?.textContent).toBe('2026年9月');
+      const stats = el.querySelector('.part-month-stats') as HTMLElement;
+      expect(stats.style.getPropertyValue('--month-completion-rate')).toBe('75%');
+      expect(el.querySelector('.part-month-agenda-item .part-title')?.textContent).toBe('月度评审');
+    });
+  });
 });
+

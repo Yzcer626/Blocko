@@ -154,10 +154,21 @@ Blocko 画布（Canvas Engine）并非普通的静态日历网格，而是**承�
    - `--anchor-x`, `--anchor-y`: 切片相对于视口或槽位参考系的绝对像素锚点坐标。
    - `--anchor-width`, `--anchor-height`: 切片当前的渲染宽高尺寸。
 
-### 3.3 全局悬浮气泡穿透挂载 (Teleport Host Pipeline)
-当皮肤清单声明 `teleport: true` 或切片父级受 `overflow: hidden` / 3D transform 限制时：
-- 画布在监听到切片激活（`data-preview-active="true"` 或悬浮/聚焦）时，将该切片的 `.part-preview-card` 镜像或直接移动到 `.blocko-global-preview-host` 容器中。
-- 继承切片注入的 `--anchor-*` 与 `--entity-color` CSS 变量，确保位置无跳变且层级绝对置顶。
+### 3.3 三级多态交互预览与顶层穿透挂载 (Tiered Preview & Teleport Host Pipeline)
+
+画布引擎作为承载协议的运行时，遵循《SKIN_PROTOCOL_SPEC.md v4.7》管理三级预览状态的分发与挂载，**所有预览的显示形态、排版结构与弹出动画 100% 交由具体皮肤包确定**：
+
+1. **日程级详情预览（Event Detail Preview）**：
+   - 触发条件：点击或聚焦 `.blocko-slice` 切片。
+   - 行为：切换切片属性 `data-preview-active="true"`。若声明 `teleport: true`，将 `.part-preview-card` 镜像至 `.blocko-global-preview-host`，并标记 `data-preview-level="event"`。
+2. **日级与日程列表预览（Day & Day-Agenda Preview in Month View）**：
+   - 触发条件：在月视图中点击 `.blocko-slot` 槽位。
+   - 行为：切换槽位属性 `data-slot-preview-active="true"`。宿主通过 `renderDayPreviewDOM` 组装包含公历、农历节气（`.part-day-lunar-group`）与该日日程列表（`.part-day-agenda-list`）的标准语义零件。若配置穿透，镜像至顶层宿主并标记 `data-preview-level="day"`。
+3. **月度日程列表预览（Month Agenda Preview in Year View）**：
+   - 触发条件：在年视图中点击 `.blocko-month-cluster` 月份单元。
+   - 行为：切换月份属性 `data-month-preview-active="true"`。宿主通过 `renderMonthPreviewDOM` 组装包含月度指标（`.part-month-stats`）与重点日程清单（`.part-month-agenda-list`）的语义零件。若配置穿透，镜像至顶层宿主并标记 `data-preview-level="month"`。
+4. **视觉与动效完全由皮肤掌控**：
+   - 画布引擎不干预弹出形式（抽屉、气泡、模态弹窗、原位展开），皮肤通过 `manifest.json` 声明定位模式，通过 `skin.tokens.css` 编写纯 CSS `@keyframes` 动画与样式，实现 0 JS 注入的安全动态呈现。
 
 ---
 

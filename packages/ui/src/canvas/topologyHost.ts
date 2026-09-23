@@ -252,3 +252,196 @@ export class CanvasTopologyHost {
     }
   }
 }
+
+/**
+ * Context for rendering Day & Day-Agenda Preview adhering to SKIN_PROTOCOL_SPEC.md v4.7
+ */
+export interface DayPreviewContext {
+  slotId: string;
+  dateKey: string;
+  lunarText?: string;
+  ganZhiYear?: string;
+  shengXiao?: string;
+  solarTerm?: string;
+  holidayText?: string;
+  isWorkAdjust?: boolean;
+  events: EventSlice[];
+}
+
+/**
+ * Context for rendering Month Agenda Preview in Year View adhering to SKIN_PROTOCOL_SPEC.md v4.7
+ */
+export interface MonthPreviewContext {
+  monthId: string; // e.g., "2026-09"
+  year: number;
+  month: number;
+  totalEvents: number;
+  completedEvents?: number;
+  events: EventSlice[];
+}
+
+/**
+ * Renders Day and Day-Agenda preview DOM with atomic semantic primitives (part-*)
+ * Display, placement and popup animations are 100% defined by the skin package's CSS.
+ */
+export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'part-slot-preview';
+  container.setAttribute('role', 'dialog');
+  container.setAttribute('data-preview-level', 'day');
+  container.setAttribute('data-slot-id', ctx.slotId);
+  container.setAttribute('data-preview-active', 'true');
+
+  // 1. Day Header
+  const header = document.createElement('div');
+  header.className = 'part-day-header';
+  const dateSpan = document.createElement('span');
+  dateSpan.className = 'part-day-date';
+  dateSpan.textContent = ctx.dateKey;
+  header.appendChild(dateSpan);
+  container.appendChild(header);
+
+  // 2. Lunar & Traditional Calendar Primitives
+  const lunarGroup = document.createElement('div');
+  lunarGroup.className = 'part-day-lunar-group';
+
+  if (ctx.lunarText) {
+    const lunarSpan = document.createElement('span');
+    lunarSpan.className = 'part-day-lunar';
+    lunarSpan.textContent = `农历：${ctx.lunarText}`;
+    lunarGroup.appendChild(lunarSpan);
+  }
+
+  if (ctx.ganZhiYear) {
+    const ganzhiSpan = document.createElement('span');
+    ganzhiSpan.className = 'part-day-ganzhi';
+    ganzhiSpan.textContent = `干支：${ctx.ganZhiYear} 【${ctx.shengXiao || ''}】`;
+    lunarGroup.appendChild(ganzhiSpan);
+  }
+
+  if (ctx.solarTerm) {
+    const solarSpan = document.createElement('span');
+    solarSpan.className = 'part-day-solarterm';
+    solarSpan.textContent = `节气：${ctx.solarTerm}`;
+    lunarGroup.appendChild(solarSpan);
+  }
+
+  if (ctx.holidayText) {
+    const holidaySpan = document.createElement('span');
+    holidaySpan.className = `part-day-holiday ${ctx.isWorkAdjust ? 'work-adjust' : 'rest'}`;
+    holidaySpan.textContent = ctx.holidayText;
+    lunarGroup.appendChild(holidaySpan);
+  }
+  container.appendChild(lunarGroup);
+
+  // 3. Day Agenda List
+  const agendaList = document.createElement('div');
+  agendaList.className = 'part-day-agenda-list';
+
+  if (ctx.events.length === 0) {
+    const emptyMsg = document.createElement('div');
+    emptyMsg.className = 'part-agenda-empty';
+    emptyMsg.textContent = '当日暂无日程';
+    agendaList.appendChild(emptyMsg);
+  } else {
+    for (const slice of ctx.events) {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'part-agenda-item';
+      itemEl.setAttribute('data-slice-id', slice.slice_id);
+      itemEl.setAttribute('data-entity-id', slice.entity.id);
+      itemEl.setAttribute('data-status', slice.entity.status);
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'part-title';
+      titleSpan.textContent = slice.entity.title;
+
+      const timeElem = document.createElement('time');
+      timeElem.className = 'part-time';
+      timeElem.textContent = slice.geometry.time_text;
+
+      const tagsEl = document.createElement('div');
+      tagsEl.className = 'part-tags';
+      if (slice.entity.tags?.[0]) {
+        const tag = document.createElement('span');
+        tag.className = 'part-tag';
+        tag.textContent = slice.entity.tags[0];
+        tagsEl.appendChild(tag);
+      }
+
+      itemEl.appendChild(titleSpan);
+      itemEl.appendChild(timeElem);
+      itemEl.appendChild(tagsEl);
+      agendaList.appendChild(itemEl);
+    }
+  }
+  container.appendChild(agendaList);
+
+  return container;
+}
+
+/**
+ * Renders Month Agenda preview DOM in Year View with atomic semantic primitives (part-*)
+ * Display, layout and popup animations are 100% defined by the skin package's CSS.
+ */
+export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'part-month-preview';
+  container.setAttribute('role', 'dialog');
+  container.setAttribute('data-preview-level', 'month');
+  container.setAttribute('data-month-id', ctx.monthId);
+  container.setAttribute('data-preview-active', 'true');
+
+  // 1. Month Header
+  const header = document.createElement('div');
+  header.className = 'part-month-header';
+  const titleSpan = document.createElement('span');
+  titleSpan.className = 'part-month-title';
+  titleSpan.textContent = `${ctx.year}年${ctx.month}月`;
+  header.appendChild(titleSpan);
+  container.appendChild(header);
+
+  // 2. Month Statistics & Completion Metrics
+  const statsEl = document.createElement('div');
+  statsEl.className = 'part-month-stats';
+  const completed = ctx.completedEvents ?? 0;
+  const rate = ctx.totalEvents > 0 ? Math.round((completed / ctx.totalEvents) * 100) : 0;
+  statsEl.style.setProperty('--month-completion-rate', `${rate}%`);
+  statsEl.innerHTML = `
+    <span class="part-stat-total">总日程: ${ctx.totalEvents} 项</span>
+    <span class="part-stat-completed">已完成: ${completed} 项 (${rate}%)</span>
+  `;
+  container.appendChild(statsEl);
+
+  // 3. Month Agenda Summary List
+  const agendaList = document.createElement('div');
+  agendaList.className = 'part-month-agenda-list';
+
+  if (ctx.events.length === 0) {
+    const emptyMsg = document.createElement('div');
+    emptyMsg.className = 'part-agenda-empty';
+    emptyMsg.textContent = '当月暂无日程安排';
+    agendaList.appendChild(emptyMsg);
+  } else {
+    for (const slice of ctx.events) {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'part-month-agenda-item';
+      itemEl.setAttribute('data-slice-id', slice.slice_id);
+      itemEl.setAttribute('data-entity-id', slice.entity.id);
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'part-title';
+      titleSpan.textContent = slice.entity.title;
+
+      const timeElem = document.createElement('time');
+      timeElem.className = 'part-time';
+      timeElem.textContent = slice.geometry.time_text;
+
+      itemEl.appendChild(titleSpan);
+      itemEl.appendChild(timeElem);
+      agendaList.appendChild(itemEl);
+    }
+  }
+  container.appendChild(agendaList);
+
+  return container;
+}
