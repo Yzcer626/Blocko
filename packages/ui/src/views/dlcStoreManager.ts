@@ -1,5 +1,8 @@
+import type { SkinManifest } from '@blocko/core';
+
 export interface DlcSkinItem {
   id: string;
+  bundle_id?: string;
   name: string;
   author: string;
   description: string;
@@ -7,6 +10,7 @@ export interface DlcSkinItem {
   tokens: Record<string, string>;
   isDownloaded: boolean;
   version: string;
+  manifest?: SkinManifest;
 }
 
 export interface DlcStoreState {
@@ -22,7 +26,7 @@ export class DlcStoreManager {
   constructor(initialItems: DlcSkinItem[] = [], initialOnline: boolean = true) {
     this.state = {
       isOnline: initialOnline,
-      activeSkinId: null,
+      activeSkinId: 'default-light',
       items: [...initialItems]
     };
   }
@@ -70,7 +74,6 @@ export class DlcStoreManager {
 
   subscribe(listener: (state: DlcStoreState) => void): () => void {
     this.listeners.add(listener);
-    listener(this.getState());
     return () => this.listeners.delete(listener);
   }
 

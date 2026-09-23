@@ -31,9 +31,9 @@
 | 优先级 | 功能模块 | 纳入范围定义（MVP 边界收敛） | 排除说明（严禁过度设计） |
 | :--- | :--- | :--- | :--- |
 | **P0 (MVP 核心)** | **Headless 核心计算** | 公历/高精度农历（1900-2100）、二十四节气、法定节假日调休标记、RRULE 基础重复规则（日/周/月/年/间隔）、本地 SQLite 存储。 | 暂不接入复杂企业协作会议调度、多时区实时会议协调。 |
-| **P0 (MVP 核心)** | **全周期视图与双模画布** | 周/月/年基础视图切换；48/96 列 Flow 网格 + 绝对坐标 Free 画布；支持便签、日历块、静态贴纸拖拽摆放。 | 暂不支持 3D 空间拖拽与无限画布（Infinite Canvas）。 |
+| **P0 (MVP 核心)** | **统一双模画布与全周期视图** | **整套界面全部显示均基于双模自由排版画布系统承载**，严格遵循 [CANVAS_ENGINE_SPEC.md](file:///d:/Dev/Project/AI/Blocko/CANVAS_ENGINE_SPEC.md) 画布承载规范（48/96 列 Flow 网格 + 绝对坐标 Free 画布 + 极坐标/动态拓扑视口）：所有日/周/月/年视图均作为画布微件图块组织运行；皮肤包享有绝对布局自由度，可随意定义视图结构与微件排列；支持便签、日历块、待办、贴纸无缝排版。 | 暂不支持 3D 空间拖拽与无限画布（Infinite Canvas）。 |
 | **P0 (MVP 核心)** | **零后台调度通知引擎** | Windows/macOS 系统原生托盘与原生调度，Android RTC 硬件唤醒，iOS 64 条滑动窗口本地注册。 | 不自建云端长连接推送通道（Push Service），纯本地优先。 |
-| **P1 (增长与变现)** | **官方精品 DLC 换肤** | `.skin` 静态压缩包热加载、Design Tokens 动态映射、官方精选商店浏览与下载、基础付费购买与解密校验。 | **明确暂不开放用户自制皮肤与工坊（Theme Studio）**；所有上线皮肤均由官方美术团队打包签名提供；严禁第三方动态 JS 代码注入。 |
+| **P1 (增长与变现)** | **官方精品 DLC 换肤** | 严格遵循 [SKIN_PROTOCOL_SPEC.md](file:///d:/Dev/Project/AI/Blocko/SKIN_PROTOCOL_SPEC.md)（分层时空拓扑与槽位驱动皮肤协议）：`.skin` 静态压缩包热加载、0 动态代码执行、Design Tokens 动态映射、原子语义零件（`part-*`）重排与多态预览卡片、官方精选商店浏览与下载、基础付费购买与解密校验。 | **明确暂不开放用户自制皮肤与工坊（Theme Studio）**；所有上线皮肤均由官方美术团队打包签名提供；严禁第三方动态 JS 代码注入。 |
 | **P1 (平台拓展)** | **多年视图与多端适配** | 10年/人生进度卡片；Android / iOS 原生应用包上架发布。 | 移动端初期暂不包含复杂多层嵌套公式组件。 |
 | **P2 (生态延展)** | **云备份与小组件进阶** | 端到端加密（E2EE）WebDAV/iCloud/Google Drive 日程同步；iOS WidgetKit / Android AppWidget 交互微件。 | 严格延后至商业化流水稳定后迭代。 |
 
@@ -69,6 +69,7 @@
   - 删除操作进入回收站（软删除 `is_deleted = 1`），30 天后物理擦除；彻底删除前可一键恢复并重新激活提醒。
 
 #### 2. DLC 皮肤包加载与生命周期状态机
+- **协议标准**：严格遵循 [SKIN_PROTOCOL_SPEC.md](file:///d:/Dev/Project/AI/Blocko/SKIN_PROTOCOL_SPEC.md)（时块皮肤协议与渲染引擎规范 v4.6）。
 - **状态集合**：`REMOTE_CATALOG` (线上展示) $\rightarrow$ `DOWNLOADING` (下载中) $\rightarrow$ `VERIFYING` (SHA256与签名校验) $\rightarrow$ `UNPACKING` (沙盒解压) $\rightarrow$ `READY` (就绪可用) $\rightarrow$ `APPLIED` (已装配当前) / `ERROR_FALLBACK` (异常回滚)。
 - **容灾流转**：任何解压损坏、JSON 校验不通过或缺少必选 Token 时，状态立刻转入 `ERROR_FALLBACK`，原子恢复至系统内置默认主题（Default Safe Skin），并上报错误码。
 
@@ -87,6 +88,15 @@
 ---
 
 ## 3. 用户体验与交互设计（UX & UI）
+
+### 3.0 核心设计基石：全应用基于“双模自由排版画布系统”承载
+- **协议与引擎依据**：
+  - 画布架构严格遵循 [CANVAS_ENGINE_SPEC.md](file:///d:/Dev/Project/AI/Blocko/CANVAS_ENGINE_SPEC.md)（画布引擎与皮肤协议承载规范 v2.0）。
+  - 皮肤生态严格遵循 [SKIN_PROTOCOL_SPEC.md](file:///d:/Dev/Project/AI/Blocko/SKIN_PROTOCOL_SPEC.md)（分层时空拓扑与槽位驱动皮肤协议 v4.6）。
+- **全界面统一画布化（Everything is a Canvas Block）**：
+  - 应用的**全部界面显示（包含日/周/月/年视图、日程详情、工具微件）均统一挂载并渲染在“双模自由排版画布系统”之上**。
+  - 画布引擎作为动态拓扑运行时宿主（Topology & Slot Runtime Host），将内核生成的归一化切片（`EventSlice`）与槽位上下文（`SlotContext`）投影至笛卡尔坐标或极坐标视口。
+  - **赋能皮肤生态高自由度**：官方 DLC 皮肤包通过声明式清单 `manifest.json` 与 `skin.tokens.css` 零件重排，不仅能配置调色板 Tokens，更能自由定义不同图块组件在 Flow Grid（流式网格，48/96列）、Free Canvas（绝对坐标与磁吸）或 Radial Ring（极坐标环）中的排布形式、显示隐藏与尺寸，使换肤具备完全重构视图呈现的极致灵活性。
 
 ### 3.1 交互反馈与引导系统
 - **操作即时反馈**：
@@ -217,26 +227,37 @@ export interface CalendarEvent {
 ```
 
 ### 7.2 皮肤包规范完整校验契约（Manifest Schema）
+> 完整规范详见协议基准文档：[SKIN_PROTOCOL_SPEC.md](file:///d:/Dev/Project/AI/Blocko/SKIN_PROTOCOL_SPEC.md) (v4.6) 及 [CANVAS_ENGINE_SPEC.md](file:///d:/Dev/Project/AI/Blocko/CANVAS_ENGINE_SPEC.md) (v2.0)。
+
 ```json
 {
-  "$schema": "https://calendar.spec/skin-manifest-v1.json",
-  "bundle_id": "com.flexcal.skin.cozy_farm",
-  "version": "1.0.0",
+  "$schema": "https://blocko.app/schemas/skin-manifest-v4.6.json",
+  "bundle_id": "com.blocko.skin.cyber-ring",
+  "version": "4.6.0",
   "min_engine_version": "3.1.0",
-  "name": "Cozy Farm Pastel",
-  "author": "PixelArtist",
-  "signature": "MEQCIG7...",
-  "theme_tokens": {
-    "palette": {
-      "light": {
-        "bg_canvas": "#F7F5F0",
-        "text_primary": "#2D2B2A",
-        "accent": "#7FA084"
-      },
-      "dark": {
-        "bg_canvas": "#1A1C1A",
-        "text_primary": "#ECEAE4",
-        "accent": "#8EB394"
+  "meta": {
+    "name": "赛博星轨罗盘",
+    "author": "Blocko Design Lab",
+    "description": "极坐标时空环形排布与霓虹流光主题",
+    "preview": "preview.png"
+  },
+  "navigation": {
+    "default_view": "week_ring",
+    "supported_views": ["week_ring", "day_linear"],
+    "switcher_ui": "system_minimal"
+  },
+  "views": {
+    "week_ring": {
+      "temporal_context": { "unit": "day", "window_size": 7, "step_stride": 7 },
+      "topology": { "type": "radial_ring", "radius_px": 280, "center_offset": [0, 0] },
+      "viewport": { "pannable": true, "zoomable": true },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "hover_and_focus",
+          "anchor_mode": "slice_relative",
+          "teleport": false
+        }
       }
     }
   }

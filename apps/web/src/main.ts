@@ -5,7 +5,10 @@ import {
   generateYearData,
   layoutOverlappingTimeline,
   TimelineEventItem,
-  ColumnAllocatedItem
+  ColumnAllocatedItem,
+  DlcStoreManager,
+  DesignTokensInjector,
+  renderSliceDOM
 } from '@blocko/ui';
 import {
   CalendarEvent,
@@ -13,8 +16,13 @@ import {
   expandOccurrences,
   getLunarDateInfo,
   getHolidayStatus,
-  generateUUID
+  generateUUID,
+  buildSlotSlices,
+  TemporalEntity,
+  CalendarExporter,
+  DataPrivacyManager
 } from '@blocko/core';
+import { BUILTIN_SKINS } from './adapters/builtin-skins';
 
 // 1. Service Worker registration
 if ('serviceWorker' in navigator) {
@@ -218,9 +226,15 @@ function initAppUI() {
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               新建日程
             </button>
-            <button id="btn-test-notif" class="btn btn-accent" title="测试提醒通知">
+            <button id="btn-skin-store" class="btn btn-accent" title="DLC 皮肤商店与拓扑装配">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              皮肤商店
+            </button>
+            <button id="btn-settings" class="btn btn-ghost" title="数据管理与备份合规">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button id="btn-test-notif" class="btn btn-ghost" title="测试提醒通知">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              通知测试
             </button>
           </div>
         </div>
@@ -389,6 +403,68 @@ function initAppUI() {
               <button type="submit" id="btn-modal-save" class="btn btn-primary">保存日程</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- DLC Skin Store Modal adhering to SKIN_PROTOCOL_SPEC.md v4.6 -->
+      <div id="skin-store-modal" class="blocko-modal-backdrop" style="display: none;">
+        <div class="blocko-modal skin-store-dialog">
+          <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <h3>DLC 精品皮肤生态与拓扑装配中心</h3>
+            </div>
+            <button id="btn-skin-modal-close" class="modal-close-btn" title="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="skin-store-body">
+            <div class="skin-store-banner">
+              <strong>Layered Temporal Topology & Slot-Driven Skin Protocol (v4.6)</strong>
+              <p>官方静态沙盒签名（0 动态 JS 执行）。支持原子语义零件（part-*）重排、多态原位展开与自定义拓扑视口。</p>
+            </div>
+            <div id="skin-store-grid" class="skin-store-grid">
+              <!-- Dynamically populated from BUILTIN_SKINS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings & GDPR Data Privacy Modal -->
+      <div id="settings-modal" class="blocko-modal-backdrop" style="display: none;">
+        <div class="blocko-modal">
+          <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <h3>系统设置与数据主权</h3>
+            </div>
+            <button id="btn-settings-modal-close" class="modal-close-btn" title="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="modal-form">
+            <div class="form-group">
+              <label>数据导出与便携性 (GDPR Article 20)</label>
+              <div style="display: flex; gap: 10px; margin-top: 4px;">
+                <button type="button" id="btn-export-ics" class="btn btn-ghost" style="flex: 1;">
+                  导出标准 .ics (Apple/Google 日历)
+                </button>
+                <button type="button" id="btn-export-json" class="btn btn-ghost" style="flex: 1;">
+                  导出全量 JSON 数据
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label style="color: #b91c1c;">数据遗忘与粉碎重置 (GDPR Article 17)</label>
+              <p style="font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-top: 2px;">
+                执行后将对本地 SQLite 数据库及缓存进行物理擦除，恢复至出厂全新未激活状态。此操作不可逆。
+              </p>
+              <button type="button" id="btn-wipe-data" class="btn btn-danger" style="margin-top: 8px;">
+                物理粉碎本地所有数据
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1119,6 +1195,233 @@ function initAppUI() {
       border-top: 1px solid var(--card-border);
       margin-top: 4px;
     }
+
+    /* DLC Skin Store Modal Styles adhering to SKIN_PROTOCOL_SPEC.md v4.6 */
+    .skin-store-dialog {
+      max-width: 820px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .skin-store-body {
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .skin-store-banner {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      color: #f8fafc;
+      padding: 16px 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+    .skin-store-banner strong { font-size: 14px; color: #38bdf8; display: block; margin-bottom: 4px; }
+    .skin-store-banner p { font-size: 12.5px; color: #94a3b8; line-height: 1.4; margin: 0; }
+    .skin-store-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .skin-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .skin-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      border-color: var(--primary);
+    }
+    .skin-card.active-skin {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary);
+    }
+    .skin-preview-wrap {
+      width: 100%;
+      height: 110px;
+      background: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .skin-preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .skin-card-info {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .skin-card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .skin-badge-applied {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 600;
+    }
+    .skin-card-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.4;
+      flex: 1;
+    }
+    .skin-card-author {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .skin-card-actions {
+      padding: 0 14px 14px 14px;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Semantic Primitives (.blocko-slot, .blocko-slice, .part-*) adhering to SKIN_PROTOCOL_SPEC.md v4.6 */
+    .blocko-slot {
+      contain: layout style paint;
+      position: relative;
+    }
+    .blocko-slice {
+      position: relative;
+      background: #eff6ff;
+      border-left: 3px solid var(--entity-color, #2563eb);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .blocko-slice:hover {
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+      transform: translateY(-1px);
+      z-index: 30;
+    }
+    .part-progress {
+      display: none;
+      font-size: 9px;
+      opacity: 0.7;
+    }
+    .part-time {
+      display: none;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .part-title {
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .part-excerpt { display: none; }
+    .part-priority {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: transparent;
+    }
+    .part-priority[data-level="3"] { background: #ef4444; }
+    .part-tags { display: flex; gap: 2px; }
+    .part-action-toggle {
+      width: 14px;
+      height: 14px;
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      background: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .blocko-slice[data-status="completed"] .part-action-toggle {
+      background: #10b981;
+      border-color: #10b981;
+    }
+    .blocko-slice[data-status="completed"] .part-action-toggle::after {
+      content: '✓';
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: bold;
+    }
+    .blocko-slice[data-status="completed"] .part-title {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+
+    /* Multi-state In-situ and Popover Preview Card (part-preview-card) */
+    .part-preview-card {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: 240px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.15);
+      padding: 12px;
+      z-index: 100;
+      cursor: default;
+    }
+    .blocko-slice:is(:hover, :focus-within, [data-preview-active="true"]) .part-preview-card {
+      display: block;
+      animation: popoverFadeIn 0.15s ease-out;
+    }
+    @keyframes popoverFadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .preview-inner { display: flex; flex-direction: column; gap: 6px; }
+    .preview-header { display: flex; justify-content: space-between; align-items: center; }
+    .preview-tag-badge { font-size: 10px; background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+    .preview-status-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+    .preview-status-badge.completed { background: #dcfce7; color: #15803d; }
+    .preview-status-badge.pending { background: #fef3c7; color: #b45309; }
+    .preview-title { font-size: 13.5px; font-weight: 700; color: var(--text-main); margin: 0; }
+    .preview-time-bar { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-sub); }
+    .preview-excerpt { font-size: 12px; color: var(--text-sub); margin: 0; line-height: 1.35; }
+    .preview-actions { display: flex; gap: 6px; margin-top: 4px; }
+    .preview-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--card-border);
+      background: var(--bg);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .preview-btn:hover { background: #f1f5f9; }
+    .preview-btn.danger { color: #dc2626; border-color: #fecaca; }
+    .preview-btn.danger:hover { background: #fee2e2; }
   `;
   document.head.appendChild(style);
 
@@ -1214,7 +1517,31 @@ function initAppUI() {
     cells.forEach((cell) => {
       const cellEl = document.createElement('div');
       const isSelected = cell.dateKey === selectedDateKey;
-      cellEl.className = `calendar-cell ${!cell.isCurrentMonth ? 'other-month' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+      const dayEvts = getEventsForDay(cell.dateKey);
+      const [cy, cm, cd] = cell.dateKey.split('-').map(Number);
+      const slotStart = new Date(cy!, cm! - 1, cd!, 0, 0, 0).getTime();
+      const slotEnd = new Date(cy!, cm! - 1, cd!, 23, 59, 59, 999).getTime();
+
+      const temporalEntities: TemporalEntity[] = dayEvts.map((e) => ({
+        id: e.id,
+        title: e.title,
+        excerpt: e.notes,
+        start_at: e.start_timestamp,
+        end_at: e.end_timestamp,
+        is_all_day: e.is_all_day,
+        status: e.status === 'COMPLETED' ? 'completed' : e.status === 'CANCELLED' ? 'cancelled' : 'pending',
+        priority: 0,
+        tags: [e.category_id || 'work']
+      }));
+
+      const slotCtx = buildSlotSlices(cell.dateKey, slotStart, slotEnd, temporalEntities);
+
+      cellEl.className = `calendar-cell blocko-slot ${!cell.isCurrentMonth ? 'other-month' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+      cellEl.setAttribute('data-slot-id', cell.dateKey);
+      cellEl.setAttribute('data-is-today', String(cell.isToday));
+      cellEl.setAttribute('data-has-urgent', String(slotCtx.summary.has_urgent));
+      cellEl.style.setProperty('--slot-count-load', String(slotCtx.summary.count_load));
+      cellEl.style.setProperty('--slot-time-load', String(slotCtx.summary.time_load));
 
       let badgeHtml = '';
       if (cell.holiday) {
@@ -1223,30 +1550,60 @@ function initAppUI() {
           : `<span class="cell-badge rest">休</span>`;
       }
 
-      // Day events preview pills: show first event + "+N项"
-      const dayEvts = getEventsForDay(cell.dateKey);
-      let eventsHtml = '';
-      if (dayEvts.length > 0) {
-        eventsHtml = `<div class="cell-events-indicator">`;
-        const firstEvt = dayEvts[0]!;
-        eventsHtml += `<div class="month-event-pill" title="${firstEvt.title}">${firstEvt.title}</div>`;
-        if (dayEvts.length > 1) {
-          eventsHtml += `<div class="month-event-more">+${dayEvts.length - 1}项</div>`;
-        }
-        eventsHtml += `</div>`;
-      }
-
       const isSolarTerm = !!cell.lunar.solarTerm;
       cellEl.innerHTML = `
         <div class="cell-header">
           <span class="cell-day">${cell.day}</span>
           ${badgeHtml}
         </div>
-        ${eventsHtml}
+        <div class="blocko-slice-container cell-events-indicator"></div>
         <div class="cell-lunar ${isSolarTerm ? 'solar-term' : ''}">${cell.displayLunarText}</div>
       `;
 
-      cellEl.addEventListener('click', () => {
+      // Mount EventSlice primitives into slice-container
+      const sliceContainer = cellEl.querySelector('.blocko-slice-container');
+      if (sliceContainer && slotCtx.events.length > 0) {
+        slotCtx.events.slice(0, 2).forEach((slice) => {
+          const sliceEl = renderSliceDOM(slice);
+          sliceContainer.appendChild(sliceEl);
+        });
+        if (slotCtx.events.length > 2) {
+          const moreEl = document.createElement('div');
+          moreEl.className = 'month-event-more';
+          moreEl.textContent = `+${slotCtx.events.length - 2}项`;
+          sliceContainer.appendChild(moreEl);
+        }
+      }
+
+      cellEl.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-action="toggle"]')) {
+          const sliceEl = target.closest('.blocko-slice');
+          const entityId = sliceEl?.getAttribute('data-entity-id');
+          if (entityId) {
+            e.stopPropagation();
+            const evt = events.find(x => x.id === entityId);
+            if (evt) {
+              evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+              saveStoredEvents(events);
+              renderActiveView();
+            }
+          }
+          return;
+        }
+
+        if (target.closest('[data-action="delete"]')) {
+          const sliceEl = target.closest('.blocko-slice');
+          const entityId = sliceEl?.getAttribute('data-entity-id');
+          if (entityId) {
+            e.stopPropagation();
+            events = events.filter(x => x.id !== entityId);
+            saveStoredEvents(events);
+            renderActiveView();
+          }
+          return;
+        }
+
         document.querySelectorAll('.calendar-cell').forEach((c) => c.classList.remove('selected'));
         cellEl.classList.add('selected');
         selectedDateKey = cell.dateKey;
@@ -1381,29 +1738,71 @@ function initAppUI() {
         const widthPercent = 100 / item.totalColumns;
         const leftPercent = item.columnIndex * widthPercent;
 
+        const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+        const sStr = formatMinutesToTime(item.startMinute);
+        const eStr = formatMinutesToTime(item.endMinute);
+
+        // Adhering to SKIN_PROTOCOL_SPEC v4.6 and CANVAS_ENGINE_SPEC v2.0
         const evtBlock = document.createElement('div');
-        evtBlock.className = `timeline-event-block ${isCompressed ? 'compressed' : ''}`;
+        evtBlock.className = `timeline-event-block blocko-slice ${isCompressed ? 'compressed' : ''}`;
+        evtBlock.setAttribute('data-slice-id', item.id);
+        evtBlock.setAttribute('data-entity-id', item.id);
+        evtBlock.setAttribute('data-type', 'event');
+        evtBlock.setAttribute('data-status', evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending');
         evtBlock.style.top = `${top}px`;
         evtBlock.style.height = `${height}px`;
         evtBlock.style.left = `${leftPercent}%`;
         evtBlock.style.width = `calc(${widthPercent}% - 2px)`;
-
-        const catColor = getCategoryColor(evtRaw?.category_id || 'work');
         evtBlock.style.borderLeftColor = catColor.border;
         evtBlock.style.background = catColor.bg;
-        evtBlock.title = `${item.title} (${formatMinutesToTime(item.startMinute)} - ${formatMinutesToTime(item.endMinute)})`;
+        evtBlock.style.setProperty('--entity-color', catColor.border);
+        evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
+        evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
+        evtBlock.title = `${item.title} (${sStr} - ${eStr})`;
 
         if (!isCompressed) {
-          const sStr = formatMinutesToTime(item.startMinute);
-          const eStr = formatMinutesToTime(item.endMinute);
           evtBlock.innerHTML = `
-            <div class="evt-title">${item.title}</div>
-            <div class="evt-time">${sStr} - ${eStr}</div>
+            <div class="part-priority" data-level="${evtRaw?.priority ?? 0}"></div>
+            <div class="part-title">${item.title}</div>
+            <div class="part-time" style="display:block;">${sStr} - ${eStr}</div>
+            <div class="part-preview-card">
+              <div class="preview-inner">
+                <div class="preview-header">
+                  <span class="preview-tag-badge">${evtRaw?.category_id || '默认'}</span>
+                  <span class="preview-status-badge ${evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending'}">${evtRaw?.status === 'COMPLETED' ? '已完成' : '待办'}</span>
+                </div>
+                <h4 class="preview-title">${item.title}</h4>
+                <div class="preview-time-bar">🕒 ${sStr} - ${eStr}</div>
+                ${evtRaw?.notes ? `<p class="preview-excerpt">${evtRaw.notes}</p>` : ''}
+                <div class="preview-actions">
+                  <button class="preview-btn" data-action="toggle">${evtRaw?.status === 'COMPLETED' ? '设为未完成' : '标记完成'}</button>
+                  <button class="preview-btn danger" data-action="delete">删除</button>
+                </div>
+              </div>
+            </div>
           `;
         }
 
         evtBlock.addEventListener('click', (e) => {
           e.stopPropagation();
+          const target = e.target as HTMLElement;
+          if (target.closest('[data-action="toggle"]')) {
+            if (evtRaw) {
+              evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+              saveStoredEvents(events);
+              renderActiveView();
+            }
+            return;
+          }
+          if (target.closest('[data-action="delete"]')) {
+            if (evtRaw) {
+              events = events.filter((x) => x.id !== evtRaw.id);
+              saveStoredEvents(events);
+              renderActiveView();
+            }
+            return;
+          }
+
           if (isCompressed) {
             // Click to expand day column so each event column takes full normal day width
             expandedWeekDayKey = dKey;
@@ -1537,27 +1936,67 @@ function initAppUI() {
       const widthPercent = 100 / item.totalColumns;
       const leftPercent = item.columnIndex * widthPercent;
 
+      const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+      const sStr = formatMinutesToTime(item.startMinute);
+      const eStr = formatMinutesToTime(item.endMinute);
+
+      // Adhering to SKIN_PROTOCOL_SPEC v4.6 and CANVAS_ENGINE_SPEC v2.0
       const evtBlock = document.createElement('div');
-      evtBlock.className = 'timeline-event-block';
+      evtBlock.className = 'timeline-event-block blocko-slice';
+      evtBlock.setAttribute('data-slice-id', item.id);
+      evtBlock.setAttribute('data-entity-id', item.id);
+      evtBlock.setAttribute('data-type', 'event');
+      evtBlock.setAttribute('data-status', evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending');
       evtBlock.style.top = `${top}px`;
       evtBlock.style.height = `${height}px`;
       evtBlock.style.left = `${leftPercent}%`;
       evtBlock.style.width = `calc(${widthPercent}% - 6px)`;
-
-      const catColor = getCategoryColor(evtRaw?.category_id || 'work');
       evtBlock.style.borderLeftColor = catColor.border;
       evtBlock.style.background = catColor.bg;
-
-      const sStr = formatMinutesToTime(item.startMinute);
-      const eStr = formatMinutesToTime(item.endMinute);
+      evtBlock.style.setProperty('--entity-color', catColor.border);
+      evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
+      evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
 
       evtBlock.innerHTML = `
-        <div class="evt-title">${item.title}</div>
-        <div class="evt-time">${sStr} - ${eStr} ${evtRaw?.notes ? ' · ' + evtRaw.notes : ''}</div>
+        <div class="part-priority" data-level="${evtRaw?.priority ?? 0}"></div>
+        <div class="part-title">${item.title}</div>
+        <div class="part-time" style="display:block;">${sStr} - ${eStr} ${evtRaw?.notes ? ' · ' + evtRaw.notes : ''}</div>
+        <div class="part-preview-card">
+          <div class="preview-inner">
+            <div class="preview-header">
+              <span class="preview-tag-badge">${evtRaw?.category_id || '默认'}</span>
+              <span class="preview-status-badge ${evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending'}">${evtRaw?.status === 'COMPLETED' ? '已完成' : '待办'}</span>
+            </div>
+            <h4 class="preview-title">${item.title}</h4>
+            <div class="preview-time-bar">🕒 ${sStr} - ${eStr}</div>
+            ${evtRaw?.notes ? `<p class="preview-excerpt">${evtRaw.notes}</p>` : ''}
+            <div class="preview-actions">
+              <button class="preview-btn" data-action="toggle">${evtRaw?.status === 'COMPLETED' ? '设为未完成' : '标记完成'}</button>
+              <button class="preview-btn danger" data-action="delete">删除</button>
+            </div>
+          </div>
+        </div>
       `;
 
       evtBlock.addEventListener('click', (e) => {
         e.stopPropagation();
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-action="toggle"]')) {
+          if (evtRaw) {
+            evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+            saveStoredEvents(events);
+            renderActiveView();
+          }
+          return;
+        }
+        if (target.closest('[data-action="delete"]')) {
+          if (evtRaw) {
+            events = events.filter((x) => x.id !== evtRaw.id);
+            saveStoredEvents(events);
+            renderActiveView();
+          }
+          return;
+        }
         if (evtRaw) openEventModalForEdit(evtRaw);
       });
 
@@ -2031,10 +2470,144 @@ function initAppUI() {
     });
   });
 
+  // Skin Store & Settings Initialization
+  const dlcManager = new DlcStoreManager(BUILTIN_SKINS, navigator.onLine);
+  const tokensInjector = new DesignTokensInjector();
+
+  // Apply default skin tokens
+  const initialSkin = BUILTIN_SKINS.find(s => s.id === 'default-light') || BUILTIN_SKINS[0]!;
+  tokensInjector.applyTokens(initialSkin.tokens);
+
+  const skinStoreModal = document.getElementById('skin-store-modal') as HTMLElement;
+  const skinStoreGrid = document.getElementById('skin-store-grid') as HTMLElement;
+  const settingsModal = document.getElementById('settings-modal') as HTMLElement;
+
+  function renderSkinStoreGrid() {
+    if (!skinStoreGrid) return;
+    skinStoreGrid.innerHTML = '';
+    const { available, notice } = dlcManager.getDisplaySkins();
+
+    if (notice) {
+      const noticeBanner = document.createElement('div');
+      noticeBanner.className = 'skin-store-banner';
+      noticeBanner.style.background = '#fef3c7';
+      noticeBanner.style.color = '#92400e';
+      noticeBanner.innerHTML = `<strong>离线提示</strong><p>${notice}</p>`;
+      skinStoreGrid.appendChild(noticeBanner);
+    }
+
+    const currentState = dlcManager.getState();
+
+    available.forEach((skin) => {
+      const isApplied = currentState.activeSkinId === skin.id;
+      const card = document.createElement('div');
+      card.className = `skin-card ${isApplied ? 'active-skin' : ''}`;
+
+      card.innerHTML = `
+        <div class="skin-preview-wrap">
+          <img class="skin-preview-img" src="${skin.thumbnail}" alt="${skin.name}" />
+        </div>
+        <div class="skin-card-info">
+          <div class="skin-card-title">
+            <span>${skin.name}</span>
+            ${isApplied ? '<span class="skin-badge-applied">当前装配</span>' : ''}
+          </div>
+          <div class="skin-card-desc">${skin.description}</div>
+          <div class="skin-card-author">作者: ${skin.author} · v${skin.version}</div>
+        </div>
+        <div class="skin-card-actions">
+          <button class="btn btn-primary btn-apply-skin" style="flex: 1;" ${isApplied ? 'disabled' : ''}>
+            ${isApplied ? '已生效' : '装配皮肤'}
+          </button>
+        </div>
+      `;
+
+      const applyBtn = card.querySelector('.btn-apply-skin') as HTMLButtonElement;
+      applyBtn?.addEventListener('click', () => {
+        tokensInjector.clearTokens();
+        tokensInjector.applyTokens(skin.tokens);
+        dlcManager.setActiveSkin(skin.id);
+        renderSkinStoreGrid();
+        renderActiveView();
+      });
+
+      skinStoreGrid.appendChild(card);
+    });
+  }
+
+  // Open & Close Skin Store Modal
+  document.getElementById('btn-skin-store')?.addEventListener('click', () => {
+    dlcManager.setOnline(navigator.onLine);
+    renderSkinStoreGrid();
+    skinStoreModal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-skin-modal-close')?.addEventListener('click', () => {
+    skinStoreModal.style.display = 'none';
+  });
+
+  skinStoreModal?.addEventListener('click', (e) => {
+    if (e.target === skinStoreModal) {
+      skinStoreModal.style.display = 'none';
+    }
+  });
+
+  // Open & Close Settings Modal
+  document.getElementById('btn-settings')?.addEventListener('click', () => {
+    settingsModal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
+    settingsModal.style.display = 'none';
+  });
+
+  settingsModal?.addEventListener('click', (e) => {
+    if (e.target === settingsModal) {
+      settingsModal.style.display = 'none';
+    }
+  });
+
+  // Export .ics (RFC 5545)
+  document.getElementById('btn-export-ics')?.addEventListener('click', () => {
+    const icsContent = CalendarExporter.exportToIcs(events);
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-calendar-${new Date().toISOString().split('T')[0]}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Export JSON
+  document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    const jsonContent = CalendarExporter.exportToJson(events);
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-events-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Wipe Data (GDPR Article 17)
+  document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
+    const confirmed = confirm('确定要物理擦除所有本地日程与配置数据吗？此操作无法撤销！');
+    if (!confirmed) return;
+    localStorage.removeItem(STORAGE_KEY);
+    events = [];
+    settingsModal.style.display = 'none';
+    renderActiveView();
+    alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+  });
+
   // Global Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.style.display === 'flex') {
-      closeModal();
+    if (e.key === 'Escape') {
+      if (modal.style.display === 'flex') closeModal();
+      if (skinStoreModal.style.display === 'flex') skinStoreModal.style.display = 'none';
+      if (settingsModal.style.display === 'flex') settingsModal.style.display = 'none';
     }
   });
 

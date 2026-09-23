@@ -4,6 +4,7 @@ export * from './models/skin';
 export * from './calendar/lunar';
 export * from './rrule/expander';
 export * from './layout/geometry';
+export * from './layout/temporalTopology';
 export * from './storage/schema';
 export * from './storage/migration';
 export * from './storage/eventRepository';
