@@ -189,7 +189,7 @@ function initAppUI() {
     notificationScheduler.schedule({
       id: `test-${Date.now()}`,
       title: '时块 · Blocko 通知提醒',
-      body: '离线引擎通知测试成功！支持零后台免心跳本地唤醒。',
+      body: '本地提醒通知测试成功！无需联网即可准时提醒。',
       triggerTimestamp: Date.now() + 500
     });
   });

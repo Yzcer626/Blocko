@@ -5,7 +5,7 @@ export const APP_TEMPLATE_HTML = `
         <img class="blocko-logo-img" src="/logo.jpg" alt="时块" />
         <div>
           <h1 class="blocko-title">时块</h1>
-          <p class="blocko-subtitle">轻量级高自由度模块化离线日历引擎</p>
+          <p class="blocko-subtitle">轻量、高自由度的离线个人日历</p>
         </div>
       </div>
 
@@ -32,11 +32,11 @@ export const APP_TEMPLATE_HTML = `
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             新建日程
           </button>
-          <button id="btn-skin-store" class="btn btn-accent" title="DLC 皮肤商店与拓扑装配">
+          <button id="btn-skin-store" class="btn btn-accent" title="个性化主题与外观中心">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
             皮肤商店
           </button>
-          <button id="btn-settings" class="btn btn-ghost" title="数据管理与备份合规">
+          <button id="btn-settings" class="btn btn-ghost" title="数据备份与设置">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
           <button id="btn-test-notif" class="btn btn-ghost" title="测试提醒通知">
@@ -103,14 +103,14 @@ export const APP_TEMPLATE_HTML = `
 
         <div class="blocko-card feature-card">
           <div class="card-header">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <h3>内核引擎状态</h3>
+            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <h3>应用特性与安全保障</h3>
           </div>
           <ul class="feature-list">
-            <li><span class="badge ok">✓</span> <strong>@blocko/core</strong>: 农历/节气/调休/RRULE计算</li>
-            <li><span class="badge ok">✓</span> <strong>@blocko/ui</strong>: 42格月矩阵与重叠日程染色算法</li>
-            <li><span class="badge ok">✓</span> <strong>@blocko/pal</strong>: Web Notification & PWA 适配</li>
-            <li><span class="badge ok">✓</span> <strong>多视图矩阵</strong>: 日 / 周 / 月 / 年全周期交互</li>
+            <li><span class="badge ok">✓</span> <strong>完全离线运行</strong>: 数据仅存储于本地设备，保护个人隐私</li>
+            <li><span class="badge ok">✓</span> <strong>中国历法支持</strong>: 完整公历、农历、廿四节气与节假日调休</li>
+            <li><span class="badge ok">✓</span> <strong>多维全景视图</strong>: 日、周、月、年全周期交互与自由规划</li>
+            <li><span class="badge ok">✓</span> <strong>准时桌面提醒</strong>: 支持灵活的重复日程与日程到期提醒</li>
           </ul>
         </div>
       </aside>
@@ -218,7 +218,7 @@ export const APP_TEMPLATE_HTML = `
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-            <h3>DLC 精品皮肤生态与拓扑装配中心</h3>
+            <h3>个性化主题与外观装配中心</h3>
           </div>
           <button id="btn-skin-modal-close" class="modal-close-btn" title="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -226,8 +226,8 @@ export const APP_TEMPLATE_HTML = `
         </div>
         <div class="skin-store-body">
           <div class="skin-store-banner">
-            <strong>Layered Temporal Topology & Slot-Driven Skin Protocol (v4.6)</strong>
-            <p>官方静态沙盒签名（0 动态 JS 执行）。支持原子语义零件（part-*）重排、多态原位展开与自定义拓扑视口。</p>
+            <strong>精心调配的视觉风格与主题色彩</strong>
+            <p>提供多种精美视觉风格与配色方案，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
           </div>
           <div id="skin-store-grid" class="skin-store-grid">
             <!-- Dynamically populated from BUILTIN_SKINS -->
@@ -242,7 +242,7 @@ export const APP_TEMPLATE_HTML = `
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <h3>系统设置与数据主权</h3>
+            <h3>数据备份与隐私安全</h3>
           </div>
           <button id="btn-settings-modal-close" class="modal-close-btn" title="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -250,7 +250,7 @@ export const APP_TEMPLATE_HTML = `
         </div>
         <div class="modal-form">
           <div class="form-group">
-            <label>数据导出与便携性 (GDPR Article 20)</label>
+            <label>数据备份与导出</label>
             <div style="display: flex; gap: 10px; margin-top: 4px;">
               <button type="button" id="btn-export-ics" class="btn btn-ghost" style="flex: 1;">
                 导出标准 .ics (Apple/Google 日历)
@@ -262,12 +262,12 @@ export const APP_TEMPLATE_HTML = `
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
-            <label style="color: #b91c1c;">数据遗忘与粉碎重置 (GDPR Article 17)</label>
+            <label style="color: var(--holiday-work, #ef4444);">重置与清除本地数据</label>
             <p style="font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-top: 2px;">
-              执行后将对本地 SQLite 数据库及缓存进行物理擦除，恢复至出厂全新未激活状态。此操作不可逆。
+              执行后将清空本地存储的所有日程与缓存数据，恢复至出厂初始状态。此操作不可逆。
             </p>
             <button type="button" id="btn-wipe-data" class="btn btn-danger" style="margin-top: 8px;">
-              物理粉碎本地所有数据
+              清空本地所有数据
             </button>
           </div>
         </div>

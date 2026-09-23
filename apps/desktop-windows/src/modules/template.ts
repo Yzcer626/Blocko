@@ -5,7 +5,7 @@ export const DESKTOP_TEMPLATE_HTML = `
           <img class="desktop-logo-img" src="/logo.jpg" alt="时块" />
           <div>
             <h1 class="desktop-title">时块</h1>
-            <p class="desktop-subtitle">轻量级高自由度模块化离线日历引擎 · Windows 原生</p>
+            <p class="desktop-subtitle">轻量、高自由度的离线个人日历 · Windows 原生</p>
           </div>
         </div>
 
@@ -81,14 +81,14 @@ export const DESKTOP_TEMPLATE_HTML = `
         <aside class="desktop-sidebar">
           <div class="desktop-card info-card">
             <div class="card-header">
-              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-              <h3>Windows 原生能力就绪</h3>
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <h3>桌面特性与安全保障</h3>
             </div>
             <ul class="spec-list">
-              <li><span class="tag green">原生托盘</span> 托盘常驻与右键菜单已就绪</li>
-              <li><span class="tag green">零后台调度</span> 接入 Windows Task Scheduler 计划任务唤醒</li>
+              <li><span class="tag green">原生托盘</span> 支持系统托盘常驻与快速访问</li>
+              <li><span class="tag green">节能提醒</span> 准时系统级通知，无需常驻耗电</li>
               <li><span class="tag blue">双窗体形态</span> 支持标准主窗与桌面悬浮微窗 (Win+Alt+C)</li>
-              <li><span class="tag purple">数据存储</span> 本地原生 SQLite (rusqlite) 离线存储</li>
+              <li><span class="tag purple">离线存储</span> 数据完全本地离线保存，隐私安全无忧</li>
             </ul>
           </div>
 

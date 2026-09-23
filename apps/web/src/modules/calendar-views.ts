@@ -610,7 +610,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
       <div style="margin-bottom: 4px;"><strong>廿四节气：</strong>${lunar.solarTerm || '无节气'}</div>
       <div style="margin-bottom: 4px;"><strong>休假状态：</strong>${holidayDesc}</div>
       <div style="margin-top: 10px; font-size: 11.5px; color: var(--text-sub); border-top: 1px dashed var(--card-border); padding-top: 6px;">
-        ✓ 状态由 <code>@blocko/core</code> 本地离线算法推算。
+        ✓ 数据完全离线存储，保护隐私安全。
       </div>
     `;
   }

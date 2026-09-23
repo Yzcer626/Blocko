@@ -10,7 +10,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.default-light',
     name: '经典明亮 (默认)',
     author: 'Blocko Design Lab',
-    description: '标准笛卡尔网格流式排布，清爽明快的原生默认日历风格',
+    description: '清爽明朗的默认日历风格，清晰呈现每日日程与规划',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#f8fafc"/>
@@ -232,7 +232,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.parchment-scrapbook',
     name: '复古手账 · 撕纸便签',
     author: 'Vintage Paper Studio',
-    description: '遵循方案 B：撕纸便签异形裁剪与多态原位膨胀预览',
+    description: '复古手账便签风格，温润柔和的纸质感与精致便签排布',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#fdfbf7"/>
