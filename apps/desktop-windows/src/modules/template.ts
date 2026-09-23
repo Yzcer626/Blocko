@@ -5,7 +5,6 @@ export const DESKTOP_TEMPLATE_HTML = `
           <img class="desktop-logo-img" src="/logo.jpg" alt="时块" />
           <div>
             <h1 class="desktop-title">时块</h1>
-            <p class="desktop-subtitle">轻量、高自由度的离线个人日历 · Windows 原生</p>
           </div>
         </div>
 
@@ -79,19 +78,6 @@ export const DESKTOP_TEMPLATE_HTML = `
         </section>
 
         <aside class="desktop-sidebar">
-          <div class="desktop-card info-card">
-            <div class="card-header">
-              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <h3>桌面特性与安全保障</h3>
-            </div>
-            <ul class="spec-list">
-              <li><span class="tag green">原生托盘</span> 支持系统托盘常驻与快速访问</li>
-              <li><span class="tag green">节能提醒</span> 准时系统级通知，无需常驻耗电</li>
-              <li><span class="tag blue">双窗体形态</span> 支持标准主窗与桌面悬浮微窗 (Win+Alt+C)</li>
-              <li><span class="tag purple">离线存储</span> 数据完全本地离线保存，隐私安全无忧</li>
-            </ul>
-          </div>
-
           <div class="desktop-card details-card">
             <div class="card-header">
               <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>

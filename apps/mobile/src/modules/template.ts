@@ -13,7 +13,6 @@ export const MOBILE_TEMPLATE_HTML = `
           <img class="mobile-logo-img" src="/logo.jpg" alt="时块" />
           <div>
             <h1 class="mobile-title">时块</h1>
-            <p class="mobile-subtitle">轻量、高自由度的离线个人日历 · 移动端</p>
           </div>
         </div>
 
@@ -92,19 +91,6 @@ export const MOBILE_TEMPLATE_HTML = `
           </div>
         </section>
 
-        <!-- Specs Card -->
-        <section class="mobile-card m-android-spec">
-          <div class="card-title">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            移动端特性与安全保障
-          </div>
-          <ul class="m-spec-list">
-            <li><strong>完全离线运行</strong>: 数据仅存储在设备本地，安全放心</li>
-            <li><strong>精准本地提醒</strong>: 到点准时响铃通知，无需网络连接</li>
-            <li><strong>省电低功耗</strong>: 智能硬件唤醒，不额外占用后台电量</li>
-            <li><strong>极速流畅体验</strong>: 轻量秒开，多视图丝滑切换</li>
-          </ul>
-        </section>
       </main>
 
       <!-- Event Modal -->

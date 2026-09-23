@@ -5,7 +5,6 @@ export const APP_TEMPLATE_HTML = `
         <img class="blocko-logo-img" src="/logo.jpg" alt="时块" />
         <div>
           <h1 class="blocko-title">时块</h1>
-          <p class="blocko-subtitle">轻量、高自由度的离线个人日历</p>
         </div>
       </div>
 
@@ -101,18 +100,6 @@ export const APP_TEMPLATE_HTML = `
           </div>
         </div>
 
-        <div class="blocko-card feature-card">
-          <div class="card-header">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <h3>应用特性与安全保障</h3>
-          </div>
-          <ul class="feature-list">
-            <li><span class="badge ok">✓</span> <strong>完全离线运行</strong>: 数据仅存储于本地设备，保护个人隐私</li>
-            <li><span class="badge ok">✓</span> <strong>中国历法支持</strong>: 完整公历、农历、廿四节气与节假日调休</li>
-            <li><span class="badge ok">✓</span> <strong>多维全景视图</strong>: 日、周、月、年全周期交互与自由规划</li>
-            <li><span class="badge ok">✓</span> <strong>准时桌面提醒</strong>: 支持灵活的重复日程与日程到期提醒</li>
-          </ul>
-        </div>
       </aside>
     </main>
 
