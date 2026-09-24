@@ -67,6 +67,54 @@ export function cancelClosingAnimation() {
 }
 
 /**
+ * DOM Selection Outline Updaters
+ * Ensures the focus/selection ring ("光框指引") is immediately updated with 0ms delay on click
+ */
+export function updateActiveSelectionDOM(dateKey: string) {
+  // 1. Month View Grid: 实时移除旧光框高亮，添加新选中日期的光框指引
+  const monthGrid = document.getElementById('calendar-month-grid');
+  if (monthGrid) {
+    const cells = monthGrid.querySelectorAll('.calendar-cell');
+    cells.forEach((c: any) => {
+      const slotId = typeof c.getAttribute === 'function' ? c.getAttribute('data-slot-id') : (c.attributes?.['data-slot-id'] || c.dataset?.slotId);
+      if (slotId === dateKey) {
+        c.classList.add('selected');
+      } else {
+        c.classList.remove('selected');
+      }
+    });
+  }
+
+  // 2. Week View Header: 同步周视图头部选中态
+  const weekHeaderBar = document.getElementById('week-header-bar');
+  if (weekHeaderBar) {
+    const headers = weekHeaderBar.querySelectorAll('.week-header-item');
+    headers.forEach((h: any) => {
+      const dKey = typeof h.getAttribute === 'function' ? h.getAttribute('data-date-key') : (h.attributes?.['data-date-key'] || h.dataset?.dateKey);
+      if (dKey === dateKey) {
+        h.classList.add('selected');
+      } else {
+        h.classList.remove('selected');
+      }
+    });
+  }
+}
+
+export function updateActiveMonthSelectionDOM(month: number | null) {
+  const container = document.getElementById('year-months-container');
+  if (!container) return;
+  const cards = container.querySelectorAll('.year-month-card');
+  cards.forEach((c: any) => {
+    const m = typeof c.getAttribute === 'function' ? c.getAttribute('data-month') : (c.attributes?.['data-month'] || c.dataset?.month);
+    if (month !== null && m === String(month)) {
+      c.classList.add('selected');
+    } else {
+      c.classList.remove('selected');
+    }
+  });
+}
+
+/**
  * Standard Hardcoded Topology Operations for linear_grid
  * Conforming to CANVAS_ENGINE_SPEC.md §2.2 & §3.3.1
  */
@@ -88,6 +136,20 @@ export function linearGridOpenPreview(
   }
 
   ctx.activePreview = preview;
+
+  if (preview.type === 'day') {
+    ctx.selectedDateKey = preview.dateKey;
+    const [y, m, d] = preview.dateKey.split('-').map(Number);
+    if (y && m && d) {
+      ctx.currentYear = y;
+      ctx.currentMonth = m;
+      ctx.currentDay = d;
+    }
+    updateActiveSelectionDOM(preview.dateKey);
+  } else if (preview.type === 'month') {
+    updateActiveMonthSelectionDOM(preview.month);
+  }
+
   renderSidebarDetails(ctx, handlers);
 }
 
@@ -100,6 +162,10 @@ export function linearGridRetractPreview(
 
   const mainEl = document.getElementById('blocko-main');
   const previewHost = document.getElementById('blocko-global-preview-host');
+
+  if (ctx.activePreview?.type === 'month') {
+    updateActiveMonthSelectionDOM(null);
+  }
 
   if (options?.immediate || !mainEl || !previewHost || !ctx.activePreview) {
     cancelClosingAnimation();
@@ -340,6 +406,9 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
         const entityId = sliceEl.getAttribute('data-entity-id');
         if (entityId) {
           e.stopPropagation();
+          // 点击日程卡片时立即同步更新日期光框指引
+          handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+          updateActiveSelectionDOM(cell.dateKey);
           const sliceKey = `event-${entityId}`;
           linearGridTogglePreview(
             ctx,
@@ -357,6 +426,10 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
           return;
         }
       }
+
+      // 点击某天时，立即更新选中日期与光框指引，提供零延迟即时视觉反馈
+      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+      updateActiveSelectionDOM(cell.dateKey);
 
       const dayKey = `day-${cell.dateKey}`;
       linearGridTogglePreview(
@@ -476,6 +549,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
 
     const hItem = document.createElement('div');
     hItem.className = `week-header-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+    hItem.setAttribute('data-date-key', dKey);
     hItem.style.flex = targetFlex;
     hItem.style.width = `${targetWidth}px`;
     hItem.style.minWidth = `${targetWidth}px`;
@@ -806,6 +880,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
   yearData.months.forEach((monthData) => {
     const card = document.createElement('div');
     card.className = 'year-month-card';
+    card.setAttribute('data-month', String(monthData.month));
 
     let monthEventCount = 0;
     monthData.cells.forEach((cell) => {
@@ -832,6 +907,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
     const allowToggle = activeManifest?.views?.year?.preview?.interactive_preview?.toggle_on_reclick ?? true;
 
     card.addEventListener('click', (e) => {
+      updateActiveMonthSelectionDOM(monthData.month);
       linearGridTogglePreview(
         ctx,
         { type: 'month', year: ctx.currentYear, month: monthData.month },

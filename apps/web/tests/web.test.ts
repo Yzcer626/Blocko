@@ -520,6 +520,62 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(ctx.selectedDateKey).toBe('2026-09-25');
       expect(ctx.activePreview).toBeNull(); // Preview was NEVER opened for day 25!
     });
+
+    it('immediately updates the selected focus ring ("光框指引") when clicking from one date to another without delay', async () => {
+      const { renderMonthView } = await import('../src/modules/calendar-views');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 6,
+        currentView: 'month',
+        selectedDateKey: '2026-09-06',
+        events: [],
+        activePreview: null
+      };
+      const selectDateMock = vi.fn((dateKey, y, m, d) => {
+        ctx.selectedDateKey = dateKey;
+        ctx.currentYear = y;
+        ctx.currentMonth = m;
+        ctx.currentDay = d;
+      });
+      const handlers: any = {
+        onRefreshView: vi.fn(),
+        onSelectDate: selectDateMock,
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      renderMonthView(ctx, handlers);
+
+      const cells = rootNode.querySelectorAll('.calendar-cell');
+      const cell6 = Array.from(cells).find((c: any) => c.attributes?.['data-slot-id'] === '2026-09-06') as unknown as HTMLElement;
+      const cell13 = Array.from(cells).find((c: any) => c.attributes?.['data-slot-id'] === '2026-09-13') as unknown as HTMLElement;
+
+      expect(cell6).toBeDefined();
+      expect(cell13).toBeDefined();
+
+      // Initially, 2026-09-06 is selected and has the光框指引 (.selected)
+      expect(cell6.classList.contains('selected')).toBe(true);
+      expect(cell13.classList.contains('selected')).toBe(false);
+
+      // User clicks 9.13: the focus ring MUST update immediately (0ms delay)
+      cell13.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(ctx.selectedDateKey).toBe('2026-09-13');
+      expect(cell6.classList.contains('selected')).toBe(false);
+      expect(cell13.classList.contains('selected')).toBe(true);
+
+      // After 150ms single-click threshold, preview opens for 9.13 and selection ring remains on 9.13
+      vi.advanceTimersByTime(150);
+      expect(ctx.activePreview).toEqual({ type: 'day', dateKey: '2026-09-13' });
+      expect(cell13.classList.contains('selected')).toBe(true);
+
+      // User clicks back to 9.6: immediately switches back to 9.6
+      cell6.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      expect(ctx.selectedDateKey).toBe('2026-09-06');
+      expect(cell6.classList.contains('selected')).toBe(true);
+      expect(cell13.classList.contains('selected')).toBe(false);
+    });
   });
 });
 

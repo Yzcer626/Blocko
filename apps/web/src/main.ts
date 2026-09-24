@@ -10,7 +10,8 @@ import {
   renderWeekView,
   renderDayView,
   renderYearView,
-  renderSidebarDetails
+  renderSidebarDetails,
+  updateActiveSelectionDOM
 } from './modules/calendar-views';
 import { initEventModal } from './modules/event-modal';
 import { initSkinStoreAndSettings } from './modules/skin-settings';
@@ -73,6 +74,7 @@ function initAppUI() {
         state.currentYear = y;
         state.currentMonth = m;
         state.currentDay = d;
+        updateActiveSelectionDOM(dateKey);
       },
       onOpenCreateModal: (dateKey: string, minute?: number) => {
         if (minute !== undefined) {
