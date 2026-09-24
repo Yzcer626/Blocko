@@ -64,4 +64,24 @@ describe('@blocko/skins Package Architecture & Skin Protocol Compliance', () => 
       expect(skin.thumbnail.startsWith('data:image/svg+xml;')).toBe(true);
     }
   });
+
+  it('ensures all default skins define navigation_jump and toggle_on_reclick in their manifests', () => {
+    for (const skin of BUILTIN_SKINS) {
+      const manifest = skin.manifest;
+      expect(manifest.views?.year?.navigation_jump).toEqual({
+        trigger: 'dblclick',
+        target_view: 'month',
+        enabled: true
+      });
+      expect(manifest.views?.month?.navigation_jump).toEqual({
+        trigger: 'dblclick',
+        target_view: 'day',
+        enabled: true
+      });
+      expect(manifest.views?.year?.preview?.interactive_preview?.toggle_on_reclick).toBe(true);
+      expect(manifest.views?.month?.preview?.interactive_preview?.toggle_on_reclick).toBe(true);
+      expect(manifest.navigation?.jumps).toBeDefined();
+    }
+  });
 });
+

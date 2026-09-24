@@ -62,6 +62,19 @@
         },
         "switcher_ui": {
           "type": "string"
+        },
+        "jumps": {
+          "type": "object",
+          "description": "视图层级间手势或双击跳转路由声明",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "source": { "type": "string" },
+              "target": { "type": "string" },
+              "trigger": { "type": "string", "enum": ["click", "dblclick"], "default": "dblclick" }
+            },
+            "required": ["target"]
+          }
         }
       }
     },
@@ -96,6 +109,16 @@
               "zoomable": { "type": "boolean", "default": true }
             }
           },
+          "navigation_jump": {
+            "type": "object",
+            "description": "本视图内的双击或手势层级跳转声明",
+            "properties": {
+              "trigger": { "type": "string", "enum": ["click", "dblclick"], "default": "dblclick" },
+              "target_view": { "type": "string", "enum": ["day", "week", "month", "year"] },
+              "enabled": { "type": "boolean", "default": true }
+            },
+            "required": ["target_view"]
+          },
           "preview": {
             "type": "object",
             "properties": {
@@ -110,6 +133,7 @@
                   "trigger": { "type": "string", "enum": ["click", "hover_and_focus", "always_visible"] },
                   "anchor_mode": { "type": "string" },
                   "teleport": { "type": "boolean" },
+                  "toggle_on_reclick": { "type": "boolean", "default": true },
                   "animation": { "type": "string" }
                 }
               },

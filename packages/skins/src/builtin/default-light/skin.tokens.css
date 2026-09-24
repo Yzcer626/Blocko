@@ -43,9 +43,27 @@
   }
 }
 
-.blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
-.blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+@keyframes default-dock-slide-out {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(28px) scale(0.98);
+  }
+}
+
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-slot-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-month-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-event-detail-preview {
   animation: default-dock-slide-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.blocko-global-preview-host[data-preview-state="closing"] .part-slot-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-month-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-event-detail-preview {
+  animation: default-dock-slide-out 0.20s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .blocko-global-preview-host .blocko-card {

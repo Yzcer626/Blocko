@@ -24,6 +24,7 @@ export function initSkinStoreAndSettings(
   const SKIN_STORAGE_KEY = 'blocko_active_skin_id';
   const savedSkinId = localStorage.getItem(SKIN_STORAGE_KEY) || 'default-light';
   const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
+  ctx.activeSkinId = initialSkin.id;
   dlcManager.setActiveSkin(initialSkin.id);
   tokensInjector.applyTokens(initialSkin.tokens);
   applySkinCssOverride(initialSkin.manifest?.css_override);
@@ -85,6 +86,7 @@ export function initSkinStoreAndSettings(
         tokensInjector.applyTokens(skin.tokens);
         applySkinCssOverride(skin.manifest?.css_override);
         dlcManager.setActiveSkin(skin.id);
+        ctx.activeSkinId = skin.id;
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);
         document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');

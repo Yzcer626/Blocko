@@ -21,12 +21,199 @@ import {
 } from '@blocko/core';
 import {
   CalendarAppContext,
+  CalendarViewType,
+  ActivePreviewState,
   getEventsForDay,
   formatMinutesToTime,
   getCategoryColor,
   getWeekRange
 } from './calendar-state';
 import { saveStoredEvents } from './event-store';
+import { getSkinById, defaultLightSkin } from '../adapters/builtin-skins';
+
+export function getActiveSkinManifest(ctx: CalendarAppContext) {
+  const skinId = ctx.activeSkinId || (typeof localStorage !== 'undefined' ? localStorage.getItem('blocko_active_skin_id') : null) || 'default-light';
+  return getSkinById(skinId)?.manifest || defaultLightSkin.manifest;
+}
+
+interface PendingClickState {
+  targetKey: string;
+  timestamp: number;
+  timer: ReturnType<typeof setTimeout>;
+  onSingleClick: () => void;
+  onDoubleClick?: () => void;
+}
+
+let pendingClick: PendingClickState | null = null;
+let lastDoubleClickedTimestamp = 0;
+let closingAnimationTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function cancelPendingClick() {
+  if (pendingClick) {
+    clearTimeout(pendingClick.timer);
+    pendingClick = null;
+  }
+}
+
+export function cancelPendingPreviewRetract() {
+  cancelPendingClick();
+}
+
+export function cancelClosingAnimation() {
+  if (closingAnimationTimer) {
+    clearTimeout(closingAnimationTimer);
+    closingAnimationTimer = null;
+  }
+}
+
+/**
+ * Standard Hardcoded Topology Operations for linear_grid
+ * Conforming to CANVAS_ENGINE_SPEC.md §2.2 & §3.3.1
+ */
+export function linearGridOpenPreview(
+  ctx: CalendarAppContext,
+  preview: NonNullable<ActivePreviewState>,
+  handlers: ViewRendererHandlers
+) {
+  cancelPendingPreviewRetract();
+  cancelClosingAnimation();
+
+  const mainEl = document.getElementById('blocko-main');
+  const previewHost = document.getElementById('blocko-global-preview-host');
+  if (mainEl && previewHost) {
+    mainEl.setAttribute('data-preview-active', 'true');
+    previewHost.setAttribute('data-preview-active', 'true');
+    mainEl.setAttribute('data-preview-state', 'active');
+    previewHost.setAttribute('data-preview-state', 'active');
+  }
+
+  ctx.activePreview = preview;
+  renderSidebarDetails(ctx, handlers);
+}
+
+export function linearGridRetractPreview(
+  ctx: CalendarAppContext,
+  handlers: ViewRendererHandlers,
+  options?: { immediate?: boolean }
+) {
+  cancelPendingPreviewRetract();
+
+  const mainEl = document.getElementById('blocko-main');
+  const previewHost = document.getElementById('blocko-global-preview-host');
+
+  if (options?.immediate || !mainEl || !previewHost || !ctx.activePreview) {
+    cancelClosingAnimation();
+    ctx.activePreview = null;
+    if (mainEl && previewHost) {
+      mainEl.setAttribute('data-preview-active', 'false');
+      previewHost.setAttribute('data-preview-active', 'false');
+      mainEl.setAttribute('data-preview-state', 'closed');
+      previewHost.setAttribute('data-preview-state', 'closed');
+      previewHost.replaceChildren();
+    }
+    handlers.onRefreshView();
+    return;
+  }
+
+  // Smooth retract: enter 'closing' state, keeping DOM nodes to run CSS exit animation
+  if (mainEl.getAttribute('data-preview-state') === 'closing') {
+    return;
+  }
+
+  cancelClosingAnimation();
+  mainEl.setAttribute('data-preview-state', 'closing');
+  previewHost.setAttribute('data-preview-state', 'closing');
+
+  closingAnimationTimer = setTimeout(() => {
+    ctx.activePreview = null;
+    mainEl.setAttribute('data-preview-active', 'false');
+    previewHost.setAttribute('data-preview-active', 'false');
+    mainEl.setAttribute('data-preview-state', 'closed');
+    previewHost.setAttribute('data-preview-state', 'closed');
+    previewHost.replaceChildren();
+    closingAnimationTimer = null;
+    handlers.onRefreshView();
+  }, 210);
+}
+
+export function linearGridTogglePreview(
+  ctx: CalendarAppContext,
+  preview: NonNullable<ActivePreviewState>,
+  handlers: ViewRendererHandlers,
+  targetKey: string,
+  e?: MouseEvent,
+  allowToggle = true,
+  onOpen?: () => void,
+  onDoubleClick?: () => void
+) {
+  const now = Date.now();
+
+  // 150ms 以内再次点击同一个目标，则判定为双击立马执行跳转
+  if (pendingClick && pendingClick.targetKey === targetKey && now - pendingClick.timestamp <= 150) {
+    const onDbl = pendingClick.onDoubleClick || onDoubleClick;
+    clearTimeout(pendingClick.timer);
+    pendingClick = null;
+    lastDoubleClickedTimestamp = now;
+    if (onDbl) {
+      onDbl();
+    }
+    return;
+  }
+
+  // 否则若有不同目标的未决点击，先行取消
+  cancelPendingClick();
+
+  const executeSingleClick = () => {
+    pendingClick = null;
+    const isCurrentActive =
+      (preview.type === 'day' && ctx.activePreview?.type === 'day' && ctx.activePreview.dateKey === preview.dateKey) ||
+      (preview.type === 'month' && ctx.activePreview?.type === 'month' && ctx.activePreview.year === preview.year && ctx.activePreview.month === preview.month) ||
+      (preview.type === 'event' && ctx.activePreview?.type === 'event' && ctx.activePreview.eventId === preview.eventId);
+
+    const mainEl = document.getElementById('blocko-main');
+    const isClosing = mainEl?.getAttribute('data-preview-state') === 'closing';
+
+    if (isCurrentActive && !isClosing && allowToggle) {
+      cancelPendingPreviewRetract();
+      linearGridRetractPreview(ctx, handlers);
+    } else {
+      onOpen?.();
+      linearGridOpenPreview(ctx, preview, handlers);
+    }
+  };
+
+  // 若该元素未配置双击跳转/编辑动作，则直接执行单机行为无需延时
+  if (!onDoubleClick) {
+    executeSingleClick();
+    return;
+  }
+
+  // 从第一次点击开始计时（150ms）
+  const timer = setTimeout(() => {
+    // 150ms 内若无再次点击，则判定为单机（弹出或收回预览）
+    executeSingleClick();
+  }, 150);
+
+  pendingClick = {
+    targetKey,
+    timestamp: now,
+    timer,
+    onSingleClick: executeSingleClick,
+    onDoubleClick
+  };
+}
+
+export function linearGridJumpView(
+  ctx: CalendarAppContext,
+  targetView: CalendarViewType,
+  handlers: ViewRendererHandlers
+) {
+  cancelPendingClick();
+  cancelClosingAnimation();
+  linearGridRetractPreview(ctx, handlers, { immediate: true });
+  ctx.currentView = targetView;
+  handlers.onRefreshView();
+}
 
 export interface ViewRendererHandlers {
   onSelectDate: (dateKey: string, y: number, m: number, d: number) => void;
@@ -145,23 +332,79 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
         return;
       }
 
+      const activeManifest = getActiveSkinManifest(ctx);
+      const allowToggle = activeManifest?.views?.month?.preview?.interactive_preview?.toggle_on_reclick ?? true;
+
       const sliceEl = target.closest('.blocko-slice');
       if (sliceEl) {
         const entityId = sliceEl.getAttribute('data-entity-id');
         if (entityId) {
           e.stopPropagation();
-          ctx.activePreview = { type: 'event', eventId: entityId };
-          handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+          const sliceKey = `event-${entityId}`;
+          linearGridTogglePreview(
+            ctx,
+            { type: 'event', eventId: entityId },
+            handlers,
+            sliceKey,
+            e,
+            allowToggle,
+            undefined,
+            () => {
+              const raw = ctx.events.find((x) => x.id === entityId);
+              if (raw) handlers.onOpenEditModal(raw);
+            }
+          );
           return;
         }
       }
 
-      ctx.activePreview = { type: 'day', dateKey: cell.dateKey };
-      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+      const dayKey = `day-${cell.dateKey}`;
+      linearGridTogglePreview(
+        ctx,
+        { type: 'day', dateKey: cell.dateKey },
+        handlers,
+        dayKey,
+        e,
+        allowToggle,
+        () => {
+          handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+        },
+        () => {
+          const jumpConfig = activeManifest?.views?.month?.navigation_jump;
+          const targetView = (jumpConfig?.enabled !== false && jumpConfig?.target_view) ? jumpConfig.target_view : 'day';
+
+          ctx.selectedDateKey = cell.dateKey;
+          ctx.currentYear = cell.year;
+          ctx.currentMonth = cell.month;
+          ctx.currentDay = cell.day;
+          linearGridJumpView(ctx, targetView as any, handlers);
+        }
+      );
     });
 
-    cellEl.addEventListener('dblclick', () => {
-      handlers.onOpenCreateModal(cell.dateKey);
+    cellEl.addEventListener('dblclick', (e) => {
+      if (Date.now() - lastDoubleClickedTimestamp < 350) {
+        return;
+      }
+      cancelPendingPreviewRetract();
+      const target = e.target as HTMLElement;
+      const sliceEl = target.closest('.blocko-slice');
+      if (sliceEl) {
+        const entityId = sliceEl.getAttribute('data-entity-id');
+        const raw = ctx.events.find((x) => x.id === entityId);
+        if (raw) handlers.onOpenEditModal(raw);
+        return;
+      }
+
+      const activeManifest = getActiveSkinManifest(ctx);
+      const jumpConfig = activeManifest?.views?.month?.navigation_jump;
+      const targetView = (jumpConfig?.enabled !== false && jumpConfig?.target_view) ? jumpConfig.target_view : 'day';
+
+      ctx.selectedDateKey = cell.dateKey;
+      ctx.currentYear = cell.year;
+      ctx.currentMonth = cell.month;
+      ctx.currentDay = cell.day;
+      linearGridJumpView(ctx, targetView as any, handlers);
     });
 
     grid.appendChild(cellEl);
@@ -584,16 +827,39 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
       card.classList.add('selected');
     }
 
-    card.addEventListener('click', () => {
-      ctx.activePreview = { type: 'month', year: ctx.currentYear, month: monthData.month };
-      handlers.onRefreshView();
+    const monthKey = `year-month-${ctx.currentYear}-${monthData.month}`;
+    const activeManifest = getActiveSkinManifest(ctx);
+    const allowToggle = activeManifest?.views?.year?.preview?.interactive_preview?.toggle_on_reclick ?? true;
+
+    card.addEventListener('click', (e) => {
+      linearGridTogglePreview(
+        ctx,
+        { type: 'month', year: ctx.currentYear, month: monthData.month },
+        handlers,
+        monthKey,
+        e,
+        allowToggle,
+        undefined,
+        () => {
+          const jumpConfig = activeManifest?.views?.year?.navigation_jump;
+          const targetView = (jumpConfig?.enabled !== false && jumpConfig?.target_view) ? jumpConfig.target_view : 'month';
+
+          ctx.currentMonth = monthData.month;
+          linearGridJumpView(ctx, targetView as any, handlers);
+        }
+      );
     });
 
     card.addEventListener('dblclick', () => {
+      if (Date.now() - lastDoubleClickedTimestamp < 350) {
+        return;
+      }
+      cancelPendingPreviewRetract();
+      const jumpConfig = activeManifest?.views?.year?.navigation_jump;
+      const targetView = (jumpConfig?.enabled !== false && jumpConfig?.target_view) ? jumpConfig.target_view : 'month';
+
       ctx.currentMonth = monthData.month;
-      ctx.currentView = 'month';
-      ctx.activePreview = null;
-      handlers.onRefreshView();
+      linearGridJumpView(ctx, targetView as any, handlers);
     });
 
     const miniGrid = card.querySelector(`#mini-grid-${monthData.month}`);
@@ -620,14 +886,24 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
   if (!mainEl || !previewHost) return;
 
   if (!ctx.activePreview) {
-    mainEl.setAttribute('data-preview-active', 'false');
-    previewHost.setAttribute('data-preview-active', 'false');
-    previewHost.replaceChildren();
+    if (mainEl.getAttribute('data-preview-state') !== 'closing') {
+      mainEl.setAttribute('data-preview-active', 'false');
+      previewHost.setAttribute('data-preview-active', 'false');
+      mainEl.setAttribute('data-preview-state', 'closed');
+      previewHost.setAttribute('data-preview-state', 'closed');
+      previewHost.replaceChildren();
+    }
+    return;
+  }
+
+  if (mainEl.getAttribute('data-preview-state') === 'closing') {
     return;
   }
 
   mainEl.setAttribute('data-preview-active', 'true');
   previewHost.setAttribute('data-preview-active', 'true');
+  mainEl.setAttribute('data-preview-state', 'active');
+  previewHost.setAttribute('data-preview-state', 'active');
 
   if (ctx.activePreview.type === 'day') {
     previewHost.setAttribute('data-preview-level', 'day');
@@ -678,8 +954,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
 
     const dayDom = renderDayPreviewDOM(dayCtx, {
       onClose: () => {
-        ctx.activePreview = null;
-        renderSidebarDetails(ctx, handlers);
+        linearGridRetractPreview(ctx, handlers);
       },
       onOpenEdit: (slice) => {
         const raw = ctx.events.find((x) => x.id === slice.entity.id);
@@ -751,8 +1026,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
 
     const monthDom = renderMonthPreviewDOM(monthCtx, {
       onClose: () => {
-        ctx.activePreview = null;
-        renderSidebarDetails(ctx, handlers);
+        linearGridRetractPreview(ctx, handlers);
       },
       onOpenEdit: (slice) => {
         const raw = ctx.events.find((x) => x.id === slice.entity.id);
@@ -766,6 +1040,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
     const eventId = ctx.activePreview.eventId;
     const evt = ctx.events.find((x) => x.id === eventId);
     if (!evt) {
+      cancelPendingPreviewRetract();
       ctx.activePreview = null;
       renderSidebarDetails(ctx, handlers);
       return;
@@ -806,8 +1081,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
 
     const eventDom = renderEventPreviewDOM(slice, {
       onClose: () => {
-        ctx.activePreview = null;
-        renderSidebarDetails(ctx, handlers);
+        linearGridRetractPreview(ctx, handlers);
       },
       onOpenEdit: () => {
         handlers.onOpenEditModal(evt);
@@ -820,8 +1094,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
       onDelete: () => {
         ctx.events = ctx.events.filter((x) => x.id !== evt.id);
         saveStoredEvents(ctx.events);
-        ctx.activePreview = null;
-        handlers.onRefreshView();
+        linearGridRetractPreview(ctx, handlers);
       }
     });
 

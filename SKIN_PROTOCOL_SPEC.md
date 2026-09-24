@@ -334,17 +334,27 @@ export type Dispatcher = (action: SlotAction) => void;
   "navigation": {
     "default_view": "month",
     "supported_views": ["day", "week", "month", "year"],
-    "switcher_ui": "system_minimal"
+    "switcher_ui": "system_minimal",
+    "jumps": {
+      "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+    }
   },
   "views": {
     "month": {
       "topology": { "type": "linear_grid" },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
       "preview": {
         "layout_archetype": "linear_flow",
         "event_preview": {
           "trigger": "click",
           "anchor_mode": "slice_relative",
           "teleport": true,
+          "toggle_on_reclick": true,
           "offset": [12, 0],
           "animation": "cyber-glow-zoom"
         },
@@ -352,17 +362,24 @@ export type Dispatcher = (action: SlotAction) => void;
           "trigger": "click",
           "anchor_mode": "drawer_side",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "slide-in-right"
         }
       }
     },
     "year": {
       "topology": { "type": "linear_grid" },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "month",
+        "enabled": true
+      },
       "preview": {
         "month_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_modal",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "spring-scale-up"
         }
       }
@@ -371,12 +388,14 @@ export type Dispatcher = (action: SlotAction) => void;
 }
 ```
 
-### 5.1 预览核心字段与定位策略解析
+### 5.1 预览与跳转核心字段解析
 
 | 字段 | 可选值 | 说明 |
 | :--- | :--- | :--- |
 | `topology.type` | `"linear_grid"` \| `"radial_ring"` \| `"free_board"` | **宿主画布提前硬编码的拓扑驱动模式（皮肤唯一允许使用的硬编码契约）**：<br>• `linear_grid`: 标准笛卡尔线性网格<br>• `radial_ring`: 极坐标环形罗盘<br>• `free_board`: 自由二维画板平面 |
+| `navigation_jump` | `{ trigger, target_view, enabled }` | **视图层级交互跳转声明**：<br>• `trigger`: `"dblclick"` \| `"click"`<br>• `target_view`: `"day"` \| `"week"` \| `"month"` \| `"year"`<br>允许皮肤声明双击该视图元素时跳转到的下一级视图（如年视图双击跳转月视图、月视图双击跳转日视图），杜绝宿主业务层硬编码 |
 | `trigger` | `"click"` \| `"hover_and_focus"` \| `"always_visible"` | 触发时机：点击触发 / 悬浮聚焦触发 / 始终保持可见 |
+| `toggle_on_reclick` | `true` \| `false` | **重击收回交互**：当用户再次点击同一个已激活展开预览的元素时，是否自动收回/关闭预览窗格（与双击跳转视图优雅区分） |
 | `anchor_mode` | `"slice_relative"` \| `"slot_center"` \| `"in_situ"` \| `"drawer_bottom"` \| `"drawer_side"` \| `"viewport_dock"` \| `"viewport_modal"` | **显示形态与锚点策略**：<br>• `slice_relative`: 相对点击切片浮动<br>• `slot_center`: 槽位正中弹跳<br>• `in_situ`: 原地卡片手风琴折叠展开<br>• `drawer_bottom`: 视口底部滑出抽屉<br>• `drawer_side`: 视口右侧/左侧滑出抽屉<br>• `viewport_dock`: 停靠在侧边栏面板<br>• `viewport_modal`: 视口全屏居中模态卡片 |
 | `teleport` | `true` \| `false` | 是否传送至顶层容器 `<div class="blocko-global-preview-host">`，防止层级溢出被裁剪 |
 | `animation` | 标识符 (如 `"cyber-glow-zoom"`, `"parchment-slide"`) | 皮肤声明的弹出动画类型，对应 CSS `@keyframes` |

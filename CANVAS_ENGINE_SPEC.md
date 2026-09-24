@@ -62,7 +62,22 @@ Blocko 画布（Canvas Engine）并非普通的静态日历网格，而是**承�
 > **协议硬编码约束原则**：
 > 画布引擎绝不执行皮肤包传入的任何自定义布局代码。皮肤包在 `manifest.json` 中声明视图时，`views[view_id].topology.type` 必须枚举于以上三种硬编码类型之一。除选择此三种拓扑模式之一外，所有布局微调、零件呈现、弹窗动画与视觉主题均由皮肤的纯 CSS 与静态资产实现。
 
-### 2.2 视口根容器规范
+### 2.2 拓扑内置硬编码操作集 (Hardcoded Topology Operations)
+
+画布视口引擎为每类拓扑驱动器提供一组**原生硬编码的标准交互操作库**。对于最常用的 `linear_grid`（线性网格/时间轴视图），画布引擎在宿主端内置封装了以下标准原子操作：
+
+| 拓扑内置操作 | 操作标识 | 触发与流转行为 | 皮肤声明与调用方式 |
+| :--- | :--- | :--- | :--- |
+| **弹出预览** | `linear_grid.open_preview` | 激活穿透浮层宿主，设置 `data-preview-state="opening"`，加载目标槽位/切片语义零件，触发进场动画并流转至 `data-preview-state="active"` | 皮肤在 `manifest.json` 的 `preview.interactive_preview` 中配置 `trigger: "click"` 与 `placement` |
+| **收回预览** | `linear_grid.retract_preview` | **绝不瞬间销毁 DOM**；先将宿主标记为 `data-preview-state="closing"`，保持 DOM 挂载以完整执行皮肤定义的退场动画与平滑宽度收缩，待动画结束（`animationend` / 240ms）后解挂 DOM 并重置为 `closed` | 皮肤在 `manifest.json` 中配置 `toggle_on_reclick: true`，或用户点击卡片右上角收回按钮 |
+| **切换预览** | `linear_grid.toggle_preview` | 封装单双击防冲突与防抖状态机：初次点击 0ms 秒开；对已激活元素再次点击时启动 220ms 延时收回定时器；若侦测到快速双击则自动拦截取消收回 | 皮肤在视图配置中声明 `toggle_on_reclick: true`，画布引擎自动接管该槽位的防抖与流转 |
+| **层级跳转** | `linear_grid.jump_view` | 执行下钻视图切换（如年视图双击跳转月视图、月视图双击跳转日视图），并协调清理当前视图的预览抽屉 | 皮肤在 `navigation_jump` 中声明 `target_view` 与 `trigger` |
+
+> **能力与风格的解耦契约**：
+> 画布引擎硬编码负责事件捕获、时序防抖、状态机流转（`closed` -> `opening` -> `active` -> `closing` -> `closed`）及 DOM 挂载生命周期；
+> 皮肤包则无需（亦禁止）包含任何 JS 交互逻辑，仅需通过 `manifest.json` 声明调用哪项操作，并通过纯 CSS `@keyframes` 提供独有的进场与退场动画（如 `slide-in` 与 `slide-out`），实现零代码与极佳美学的统一。
+
+### 2.3 视口根容器规范
 
 画布根容器必须作为 CSS 变量注入的顶层锚点，并承载视口平移缩放变换与穿透浮层宿主：
 
@@ -89,7 +104,7 @@ Blocko 画布（Canvas Engine）并非普通的静态日历网格，而是**承�
 </div>
 ```
 
-### 2.3 视角拖拽与边界物理约束运行时 (Viewport Pan & Bounds Runtime)
+### 2.4 视角拖拽与边界物理约束运行时 (Viewport Pan & Bounds Runtime)
 
 画布运行时必须解析皮肤清单声明的 `viewport` 约束，驱动视口漫游与交互手势：
 
@@ -172,6 +187,22 @@ Blocko 画布（Canvas Engine）并非普通的静态日历网格，而是**承�
    - 行为：切换月份属性 `data-month-preview-active="true"`。宿主通过 `renderMonthPreviewDOM` 组装包含月度指标（`.part-month-stats`）与重点日程清单（`.part-month-agenda-list`）的语义零件。若配置穿透，镜像至顶层宿主并标记 `data-preview-level="month"`。
 4. **视觉与动效完全由皮肤掌控**：
    - 画布引擎不干预弹出形式（抽屉、气泡、模态弹窗、原位展开），皮肤通过 `manifest.json` 声明定位模式，通过 `skin.tokens.css` 编写纯 CSS `@keyframes` 动画与样式，实现 0 JS 注入的安全动态呈现。
+
+### 3.3.1 双向对称流畅动效生命周期 (Bidirectional Smooth Animation Lifecycle: Open & Retract)
+
+为保证极致丝滑的交互体验，**预览抽屉的收回与弹出必须具备同等严格的满帧（60FPS/120FPS）流畅度，严禁在收回时瞬间卸载 DOM 导致视觉卡顿或白屏突变**：
+
+1. **4 阶段状态机流转 (`PreviewStateMachine`)**：
+   - `closed`：`data-preview-active="false"`, `data-preview-state="closed"`，容器隐藏且不占用布局空间。
+   - `opening`：`data-preview-active="true"`, `data-preview-state="opening"`，主视口网格列宽平滑展开，触发皮肤定义的进场动画（如 `default-dock-slide-in`）。
+   - `active`：`data-preview-active="true"`, `data-preview-state="active"`，进入交互稳定状态。
+   - `closing`：`data-preview-active="true"`, `data-preview-state="closing"`：
+     - **保留 DOM 节点**：严禁提前调用 `replaceChildren()` 或瞬间切换为 `display: none`；
+     - **退场动画执行**：触发皮肤或引擎提供的 `@keyframes *-slide-out` / `*-retract` 动画；
+     - **布局协同平滑收缩**：主容器的列宽与间隙在动画窗口期（200ms ~ 260ms）内与抽屉内容同步平滑收缩；
+     - **解挂与回收**：待动画完成事件（`animationend` / 安全延时）触发后，状态机才切入 `closed`，此时完成 DOM 卸载与内存回收。
+2. **多套皮肤进退场动效对称性契约**：
+   所有官方内置皮肤与第三方合规皮肤均需同时提供进场与退场对称 `@keyframes` 动画（如明亮皮肤的 `default-dock-slide-in` 与 `default-dock-slide-out`，暗黑皮肤的 `cyber-dock-glow-slide` 与 `cyber-dock-glow-retract`），并通过 `[data-preview-state="closing"]` 精确匹配触发。
 
 ---
 

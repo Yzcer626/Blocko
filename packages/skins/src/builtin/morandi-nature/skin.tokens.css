@@ -43,9 +43,27 @@
   }
 }
 
-.blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
-.blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+@keyframes morandi-dock-gentle-retract {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+}
+
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-slot-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-month-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-event-detail-preview {
   animation: morandi-dock-gentle-slide 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.blocko-global-preview-host[data-preview-state="closing"] .part-slot-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-month-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-event-detail-preview {
+  animation: morandi-dock-gentle-retract 0.20s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .blocko-global-preview-host .blocko-card {

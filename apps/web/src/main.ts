@@ -73,7 +73,6 @@ function initAppUI() {
         state.currentYear = y;
         state.currentMonth = m;
         state.currentDay = d;
-        renderSidebarDetails(state, handlers);
       },
       onOpenCreateModal: (dateKey: string, minute?: number) => {
         if (minute !== undefined) {

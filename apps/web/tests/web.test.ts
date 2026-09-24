@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { WebNotificationAdapter } from '../src/adapters/web-notification.adapter';
 import { WebWindowAdapter } from '../src/adapters/web-window.adapter';
 
@@ -152,5 +152,374 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         'parchment-dock-unfold'
       ]);
     });
+
+    it('ensures all 4 default skins define navigation_jump and toggle_on_reclick in their manifests', async () => {
+      const { BUILTIN_SKINS } = await import('../src/adapters/builtin-skins');
+
+      for (const skin of BUILTIN_SKINS) {
+        const manifest = skin.manifest;
+        expect(manifest.views?.year?.navigation_jump).toEqual({
+          trigger: 'dblclick',
+          target_view: 'month',
+          enabled: true
+        });
+        expect(manifest.views?.month?.navigation_jump).toEqual({
+          trigger: 'dblclick',
+          target_view: 'day',
+          enabled: true
+        });
+        expect(manifest.views?.year?.preview?.interactive_preview?.toggle_on_reclick).toBe(true);
+        expect(manifest.views?.month?.preview?.interactive_preview?.toggle_on_reclick).toBe(true);
+      }
+    });
+  });
+
+  describe('Skin Preview Retract & Navigation Jump Interaction', () => {
+    class MockNode {
+      public tagName: string;
+      public className: string = '';
+      public textContent: string = '';
+      public _innerHTML: string = '';
+      public id: string = '';
+      public attributes: Record<string, string> = {};
+      public children: MockNode[] = [];
+      public parentNode: MockNode | null = null;
+      public classList: {
+        add: (...cls: string[]) => void;
+        remove: (...cls: string[]) => void;
+        contains: (cls: string) => boolean;
+      };
+      public style: {
+        setProperty: (k: string, v: string) => void;
+        getPropertyValue: (k: string) => string;
+        [key: string]: any;
+      };
+      private listeners: Record<string, Array<(e: any) => void>> = {};
+
+      constructor(tag: string) {
+        this.tagName = tag.toUpperCase();
+        const styles: Record<string, string> = {};
+        this.style = {
+          setProperty: (k: string, v: string) => { styles[k] = v; },
+          getPropertyValue: (k: string) => styles[k] || ''
+        };
+        this.classList = {
+          add: (...cls: string[]) => {
+            const set = new Set(this.className.split(/\s+/).filter(Boolean));
+            cls.forEach((c) => set.add(c));
+            this.className = Array.from(set).join(' ');
+          },
+          remove: (...cls: string[]) => {
+            const set = new Set(this.className.split(/\s+/).filter(Boolean));
+            cls.forEach((c) => set.delete(c));
+            this.className = Array.from(set).join(' ');
+          },
+          contains: (cls: string) => this.className.split(/\s+/).includes(cls)
+        };
+      }
+
+      get innerHTML() {
+        return this._innerHTML;
+      }
+
+      set innerHTML(html: string) {
+        this._innerHTML = html;
+        this.children = [];
+        const idMatches = html.match(/id="([^"]+)"/g);
+        if (idMatches) {
+          for (const m of idMatches) {
+            const idVal = m.match(/id="([^"]+)"/)?.[1];
+            if (idVal) {
+              const child = new MockNode('div');
+              child.id = idVal;
+              this.appendChild(child);
+            }
+          }
+        }
+        const cellDayMatch = html.match(/class="cell-day">([^<]+)</);
+        if (cellDayMatch) {
+          const span = new MockNode('span');
+          span.className = 'cell-day';
+          span.textContent = cellDayMatch[1]!;
+          this.appendChild(span);
+        }
+      }
+
+      setAttribute(k: string, v: string) {
+        this.attributes[k] = v;
+        if (k === 'id') this.id = v;
+        if (k === 'class') this.className = v;
+      }
+      getAttribute(k: string) { return this.attributes[k] ?? null; }
+      removeAttribute(k: string) { delete this.attributes[k]; }
+
+      appendChild(child: MockNode) {
+        child.parentNode = this;
+        this.children.push(child);
+        return child;
+      }
+
+      replaceChildren(...newChildren: MockNode[]) {
+        this.children = [];
+        newChildren.forEach((c) => this.appendChild(c));
+      }
+
+      addEventListener(event: string, handler: (e: any) => void) {
+        if (!this.listeners[event]) this.listeners[event] = [];
+        this.listeners[event].push(handler);
+      }
+
+      removeEventListener(event: string, handler: (e: any) => void) {
+        if (!this.listeners[event]) return;
+        this.listeners[event] = this.listeners[event].filter((h) => h !== handler);
+      }
+
+      dispatchEvent(event: any) {
+        event.target = event.target || this;
+        event.currentTarget = this;
+        const handlers = this.listeners[event.type] || [];
+        for (const h of handlers) {
+          h(event);
+          if (event._stopPropagation) break;
+        }
+        if (event.bubbles && this.parentNode && !event._stopPropagation) {
+          this.parentNode.dispatchEvent(event);
+        }
+        return true;
+      }
+
+      closest(selector: string): MockNode | null {
+        let curr: MockNode | null = this;
+        while (curr) {
+          if (curr.matches(selector)) return curr;
+          curr = curr.parentNode;
+        }
+        return null;
+      }
+
+      matches(selector: string): boolean {
+        if (selector.startsWith('.')) {
+          const cls = selector.slice(1);
+          return this.classList.contains(cls);
+        }
+        if (selector.startsWith('#')) {
+          return this.id === selector.slice(1);
+        }
+        if (selector.startsWith('[')) {
+          const attrMatch = selector.match(/\[([a-zA-Z0-9_-]+)="?([^"\]]+)"?\]/);
+          if (attrMatch) {
+            return this.attributes[attrMatch[1]!] === attrMatch[2]!;
+          }
+        }
+        return this.tagName.toLowerCase() === selector.toLowerCase();
+      }
+
+      querySelector(selector: string): MockNode | null {
+        const search = (node: MockNode): MockNode | null => {
+          for (const child of node.children) {
+            if (child.matches(selector)) return child;
+            const found = search(child);
+            if (found) return found;
+          }
+          return null;
+        };
+        return search(this);
+      }
+
+      querySelectorAll(selector: string): MockNode[] {
+        const results: MockNode[] = [];
+        const search = (node: MockNode) => {
+          for (const child of node.children) {
+            if (child.matches(selector)) results.push(child);
+            search(child);
+          }
+        };
+        search(this);
+        return results;
+      }
+    }
+
+    class MockMouseEvent {
+      public type: string;
+      public detail: number;
+      public bubbles: boolean;
+      public target: any = null;
+      public currentTarget: any = null;
+      public _stopPropagation: boolean = false;
+
+      constructor(type: string, init?: any) {
+        this.type = type;
+        this.detail = init?.detail ?? (type === 'dblclick' ? 2 : 1);
+        this.bubbles = init?.bubbles ?? true;
+      }
+
+      stopPropagation() {
+        this._stopPropagation = true;
+      }
+    }
+
+    let rootNode: MockNode;
+
+    beforeAll(() => {
+      rootNode = new MockNode('BODY');
+      (globalThis as any).MouseEvent = MockMouseEvent;
+      (globalThis as any).document = {
+        body: rootNode,
+        createElement: (tag: string) => new MockNode(tag),
+        getElementById: (id: string) => rootNode.querySelector(`#${id}`),
+        querySelectorAll: (selector: string) => rootNode.querySelectorAll(selector),
+        querySelector: (selector: string) => rootNode.querySelector(selector)
+      };
+    });
+
+    beforeEach(() => {
+      rootNode.children = [];
+      const main = new MockNode('div');
+      main.id = 'blocko-main';
+      rootNode.appendChild(main);
+
+      const previewHost = new MockNode('div');
+      previewHost.id = 'blocko-global-preview-host';
+      rootNode.appendChild(previewHost);
+
+      const monthGrid = new MockNode('div');
+      monthGrid.id = 'calendar-month-grid';
+      rootNode.appendChild(monthGrid);
+
+      const yearGrid = new MockNode('div');
+      yearGrid.id = 'year-months-grid';
+      rootNode.appendChild(yearGrid);
+    });
+
+    it('toggles preview on re-click and jumps view on double click in Year View', async () => {
+      const { renderYearView } = await import('../src/modules/calendar-views');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'year',
+        selectedDateKey: '2026-09-24',
+        events: [],
+        activePreview: null
+      };
+      const refreshMock = vi.fn();
+      const handlers: any = {
+        onRefreshView: refreshMock,
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      const mainEl = document.getElementById('blocko-main') as any;
+      const previewHost = document.getElementById('blocko-global-preview-host') as any;
+
+      renderYearView(ctx, handlers);
+
+      const cards = rootNode.querySelectorAll('.year-month-card');
+      expect(cards.length).toBe(12);
+
+      const sepCard = cards[8] as unknown as HTMLElement; // September (month 9)
+
+      // 1. First click: waits 150ms to discriminate single vs double click, then opens preview
+      sepCard.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      expect(ctx.activePreview).toBeNull(); // not yet opened within 150ms window
+      vi.advanceTimersByTime(150); // timer fires at 150ms
+      expect(ctx.activePreview).toEqual({ type: 'month', year: 2026, month: 9 });
+
+      // Re-render to update selected state
+      renderYearView(ctx, handlers);
+      const reRenderedCard = rootNode.querySelectorAll('.year-month-card')[8] as unknown as HTMLElement;
+
+      // Advance time by 1s (simulate user pausing and looking at preview)
+      vi.advanceTimersByTime(1000);
+
+      // 2. Second click on same month: waits 150ms to confirm single-click, then enters closing state
+      reRenderedCard.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      vi.advanceTimersByTime(150);
+      expect(mainEl.getAttribute('data-preview-state')).toBe('closing');
+      expect(previewHost.getAttribute('data-preview-state')).toBe('closing');
+
+      // Advance exit animation timer (210ms) -> completely closed
+      vi.advanceTimersByTime(220);
+      expect(ctx.activePreview).toBeNull();
+      expect(mainEl.getAttribute('data-preview-state')).toBe('closed');
+      expect(previewHost.getAttribute('data-preview-state')).toBe('closed');
+
+      // 3. Double click on month card: jumps to Month view defined by skin navigation_jump
+      reRenderedCard.dispatchEvent(new MockMouseEvent('dblclick', { bubbles: true }));
+      expect(ctx.currentView).toBe('month');
+      expect(ctx.currentMonth).toBe(9);
+      expect(ctx.activePreview).toBeNull();
+    });
+
+    it('toggles preview on re-click and jumps view on double click in Month View', async () => {
+      const { renderMonthView } = await import('../src/modules/calendar-views');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'month',
+        selectedDateKey: '2026-09-24',
+        events: [],
+        activePreview: null
+      };
+      const selectDateMock = vi.fn((dateKey, y, m, d) => {
+        ctx.selectedDateKey = dateKey;
+        ctx.currentYear = y;
+        ctx.currentMonth = m;
+        ctx.currentDay = d;
+      });
+      const handlers: any = {
+        onRefreshView: vi.fn(),
+        onSelectDate: selectDateMock,
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      const mainEl = document.getElementById('blocko-main') as any;
+      const previewHost = document.getElementById('blocko-global-preview-host') as any;
+
+      renderMonthView(ctx, handlers);
+
+      const cells = rootNode.querySelectorAll('.calendar-cell');
+      expect(cells.length).toBeGreaterThan(28);
+
+      const targetCell = Array.from(cells).find((c) => c.querySelector('.cell-day')?.textContent === '24') as unknown as HTMLElement;
+      expect(targetCell).toBeDefined();
+
+      // 1. First click: waits 150ms to confirm not a double click -> opens day preview
+      targetCell.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      expect(ctx.activePreview).toBeNull(); // within 150ms: waiting
+      vi.advanceTimersByTime(150); // fires at 150ms
+      expect(ctx.activePreview).toEqual({ type: 'day', dateKey: '2026-09-24' });
+
+      // Advance time by 1s
+      vi.advanceTimersByTime(1000);
+
+      // 2. Re-click on same day cell: waits 150ms -> enters closing state
+      targetCell.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      vi.advanceTimersByTime(150);
+      expect(mainEl.getAttribute('data-preview-state')).toBe('closing');
+      expect(previewHost.getAttribute('data-preview-state')).toBe('closing');
+
+      // Advance exit animation timer (210ms) -> completely closed
+      vi.advanceTimersByTime(220);
+      expect(ctx.activePreview).toBeNull();
+      expect(mainEl.getAttribute('data-preview-state')).toBe('closed');
+      expect(previewHost.getAttribute('data-preview-state')).toBe('closed');
+
+      // 3. Fast double-click within 150ms: immediately jumps view without opening preview
+      const cell25 = Array.from(cells).find((c) => c.querySelector('.cell-day')?.textContent === '25') as unknown as HTMLElement;
+      expect(cell25).toBeDefined();
+
+      cell25.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+      vi.advanceTimersByTime(80); // Rapid second click within 80ms (< 150ms)
+      cell25.dispatchEvent(new MockMouseEvent('click', { detail: 2, bubbles: true }));
+
+      expect(ctx.currentView).toBe('day');
+      expect(ctx.selectedDateKey).toBe('2026-09-25');
+      expect(ctx.activePreview).toBeNull(); // Preview was NEVER opened for day 25!
+    });
   });
 });
+

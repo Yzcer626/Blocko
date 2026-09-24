@@ -51,6 +51,7 @@ export const InteractivePreviewConfigSchema = z.object({
     'viewport_modal'
   ]).default('slice_relative'),
   teleport: z.boolean().default(false),
+  toggle_on_reclick: z.boolean().default(true).optional(),
   offset: z.tuple([z.number(), z.number()]).optional(),
   animation: z.string().optional()
 });
@@ -60,7 +61,8 @@ export const SkinPreviewConfigSchema = z.object({
   interactive_preview: InteractivePreviewConfigSchema.default({
     trigger: 'hover_and_focus',
     anchor_mode: 'slice_relative',
-    teleport: false
+    teleport: false,
+    toggle_on_reclick: true
   }),
   // Tiered preview definitions completely controlled by skin packages
   event_preview: InteractivePreviewConfigSchema.optional(),
@@ -68,6 +70,14 @@ export const SkinPreviewConfigSchema = z.object({
   month_preview: InteractivePreviewConfigSchema.optional(),
   shapes: z.string().optional()
 });
+
+export const NavigationJumpSchema = z.object({
+  trigger: z.enum(['click', 'dblclick']).default('dblclick'),
+  target_view: z.enum(['day', 'week', 'month', 'year']),
+  enabled: z.boolean().default(true)
+});
+
+export type NavigationJump = z.infer<typeof NavigationJumpSchema>;
 
 export const SkinViewDefinitionSchema = z.object({
   temporal_context: z.object({
@@ -77,6 +87,7 @@ export const SkinViewDefinitionSchema = z.object({
   }).optional(),
   topology: TopologyConfigSchema.default({ type: 'linear_grid' }),
   viewport: ViewportConfigSchema.default({ pannable: true, pan_bounds: 'unlimited', zoomable: true }),
+  navigation_jump: NavigationJumpSchema.optional(),
   preview: SkinPreviewConfigSchema.optional(),
   animations: z.record(z.string(), z.unknown()).optional()
 });
@@ -100,7 +111,12 @@ export const SkinManifestSchema = z.object({
   navigation: z.object({
     default_view: z.string().default('month'),
     supported_views: z.array(z.string()).default(['day', 'week', 'month', 'year']),
-    switcher_ui: z.string().optional()
+    switcher_ui: z.string().optional(),
+    jumps: z.record(z.string(), z.object({
+      source: z.string().optional(),
+      target: z.string(),
+      trigger: z.enum(['click', 'dblclick']).default('dblclick')
+    })).optional()
   }).optional(),
   views: z.record(z.string(), SkinViewDefinitionSchema).optional(),
   tokens: SkinTokensSchema.default({}),

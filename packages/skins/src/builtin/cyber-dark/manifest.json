@@ -9,30 +9,42 @@
   "tokens": {},
   "navigation": {
     "default_view": "month",
-    "supported_views": ["day", "week", "month", "year"]
+    "supported_views": ["day", "week", "month", "year"],
+    "jumps": {
+      "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+    }
   },
   "views": {
     "month": {
       "topology": { "type": "linear_grid" },
       "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
       "preview": {
         "layout_archetype": "freeform_canvas",
         "interactive_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "cyber-dock-glow-slide"
         },
         "day_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "cyber-dock-glow-slide"
         },
         "event_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "cyber-dock-glow-slide"
         }
       }
@@ -40,18 +52,25 @@
     "year": {
       "topology": { "type": "linear_grid" },
       "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "month",
+        "enabled": true
+      },
       "preview": {
         "layout_archetype": "freeform_canvas",
         "interactive_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "cyber-dock-glow-slide"
         },
         "month_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,
+          "toggle_on_reclick": true,
           "animation": "cyber-dock-glow-slide"
         }
       }

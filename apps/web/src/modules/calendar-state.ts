@@ -18,6 +18,7 @@ export interface CalendarAppContext {
   events: CalendarEvent[];
   editingEventId: string | null;
   activePreview: ActivePreviewState;
+  activeSkinId?: string;
 }
 
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {
