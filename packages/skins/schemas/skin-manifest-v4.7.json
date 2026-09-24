@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BlockoSkinManifest",
+  "description": "Blocko 日历皮肤包配置清单规范 (v4.7)",
+  "type": "object",
+  "required": ["id", "name", "version", "author"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema 定义链接"
+    },
+    "id": {
+      "type": "string",
+      "description": "皮肤唯一标识码 (如 'default-light')",
+      "minLength": 1
+    },
+    "bundle_id": {
+      "type": "string",
+      "description": "皮肤包命名空间识别码 (如 'com.blocko.skin.default-light')"
+    },
+    "name": {
+      "type": "string",
+      "description": "皮肤名称",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "version": {
+      "type": "string",
+      "description": "皮肤版本号 (符合 SemVer，如 '4.7.0')",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "author": {
+      "type": "string",
+      "description": "作者或工作室名称",
+      "minLength": 1
+    },
+    "minAppVersion": {
+      "type": "string",
+      "description": "最低兼容应用版本 (如 '1.0.0')",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "default": "1.0.0"
+    },
+    "min_engine_version": {
+      "type": "string",
+      "description": "最低兼容渲染引擎版本"
+    },
+    "description": {
+      "type": "string",
+      "description": "皮肤简介与设计流派特色"
+    },
+    "navigation": {
+      "type": "object",
+      "properties": {
+        "default_view": {
+          "type": "string",
+          "default": "month"
+        },
+        "supported_views": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["day", "week", "month", "year"]
+        },
+        "switcher_ui": {
+          "type": "string"
+        }
+      }
+    },
+    "views": {
+      "type": "object",
+      "description": "各视图时空拓扑映射配置",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "topology": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["linear_grid", "radial_ring", "free_board"],
+                "description": "宿主画布提前硬编码的拓扑驱动模式（皮肤唯一允许使用的硬编码契约）"
+              },
+              "radius_px": { "type": "number" },
+              "center_offset": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "viewport": {
+            "type": "object",
+            "properties": {
+              "pannable": { "type": "boolean", "default": true },
+              "zoomable": { "type": "boolean", "default": true }
+            }
+          },
+          "preview": {
+            "type": "object",
+            "properties": {
+              "layout_archetype": {
+                "type": "string",
+                "enum": ["linear_flow", "stack_overlap", "freeform_canvas"],
+                "default": "linear_flow"
+              },
+              "interactive_preview": {
+                "type": "object",
+                "properties": {
+                  "trigger": { "type": "string", "enum": ["click", "hover_and_focus", "always_visible"] },
+                  "anchor_mode": { "type": "string" },
+                  "teleport": { "type": "boolean" },
+                  "animation": { "type": "string" }
+                }
+              },
+              "event_preview": { "type": "object" },
+              "day_preview": { "type": "object" },
+              "month_preview": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "description": "CSS 变量设计令牌集合",
+      "additionalProperties": { "type": "string" }
+    },
+    "css_override": {
+      "type": "string",
+      "description": "皮肤自定义 CSS 与关键帧动效"
+    },
+    "signature": {
+      "type": "string",
+      "description": "官方 ECDSA 验签防篡改签名"
+    }
+  }
+}

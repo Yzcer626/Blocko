@@ -31,6 +31,10 @@ export const DESKTOP_TEMPLATE_HTML = `
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               新建日程
             </button>
+            <button id="btn-skin-store" class="btn btn-ghost" title="个性化主题与外观中心">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              皮肤商店
+            </button>
             <button id="btn-mode-widget" class="btn btn-accent" title="切换为320x480悬浮小窗">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
               小窗
@@ -192,6 +196,28 @@ export const DESKTOP_TEMPLATE_HTML = `
               <button type="submit" id="btn-modal-save" class="btn btn-primary">保存日程</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- DLC Skin Store Modal -->
+      <div id="skin-store-modal" class="blocko-modal-backdrop" style="display: none;">
+        <div class="blocko-modal skin-store-dialog">
+          <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <h3>个性化主题与外观装配中心</h3>
+            </div>
+            <button id="btn-skin-modal-close" class="modal-close-btn" title="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="skin-store-body">
+            <div class="skin-store-banner">
+              <strong>精心调配的视觉风格与主题色彩</strong>
+              <p>跨端共享官方标准皮肤包，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
+            </div>
+            <div id="skin-store-grid" class="skin-store-grid"></div>
+          </div>
         </div>
       </div>
     </div>

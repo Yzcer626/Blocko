@@ -4,6 +4,8 @@ import {
   SkinSecurityScanner,
   SkinSignatureVerifier,
   SkinStateMachine,
+  TOPOLOGY_MODES,
+  TopologyConfigSchema,
   type SkinManifest
 } from '../src/index';
 
@@ -228,4 +230,46 @@ describe('DLC Skin Sandbox & Security (CP 6.1 & 6.2)', () => {
       expect(applyTokensMock).toHaveBeenCalledWith(defaultTokens);
     });
   });
+
+  describe('Canvas Topology Modes & Skin Whitelist Contract (CANVAS_ENGINE_SPEC §2.1 & SKIN_PROTOCOL_SPEC §1.4)', () => {
+    it('defines exactly the 3 pre-hardcoded topology modes', () => {
+      expect(TOPOLOGY_MODES).toEqual(['linear_grid', 'radial_ring', 'free_board']);
+    });
+
+    it('accepts manifests configuring linear_grid, radial_ring, and free_board', () => {
+      for (const mode of TOPOLOGY_MODES) {
+        const manifest = {
+          ...validManifestPayload,
+          id: `skin-test-${mode}`,
+          views: {
+            month: {
+              topology: { type: mode }
+            }
+          }
+        };
+        const validated = SkinSecurityScanner.validateManifest(manifest);
+        expect(validated.views?.month?.topology.type).toBe(mode);
+      }
+    });
+
+    it('rejects manifests declaring unknown or arbitrary layout topologies', () => {
+      const invalidTopologies = ['hex_grid', 'custom_force_graph', 'spherical_3d', 'spiral'];
+
+      for (const invalidMode of invalidTopologies) {
+        const invalidManifest = {
+          ...validManifestPayload,
+          views: {
+            month: {
+              topology: { type: invalidMode }
+            }
+          }
+        };
+
+        expect(() => SkinSecurityScanner.validateManifest(invalidManifest)).toThrow(
+          /非法画布拓扑模式/
+        );
+      }
+    });
+  });
 });
+

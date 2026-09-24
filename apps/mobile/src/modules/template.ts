@@ -32,6 +32,9 @@ export const MOBILE_TEMPLATE_HTML = `
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
           </button>
           <button id="m-btn-today" class="m-btn m-btn-primary">今</button>
+          <button id="m-btn-skin" class="m-btn" title="个性化外观">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          </button>
           <button id="m-btn-add" class="m-btn m-btn-accent" title="新建日程">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
@@ -182,6 +185,22 @@ export const MOBILE_TEMPLATE_HTML = `
               <button type="submit" id="m-btn-save" class="m-btn m-btn-primary">保存</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Mobile Skin Sheet Modal -->
+      <div id="m-skin-modal" class="m-modal-backdrop" style="display: none;">
+        <div class="m-modal m-skin-sheet">
+          <div class="m-modal-header">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <h3>个性化外观装配</h3>
+            </div>
+            <button id="m-btn-skin-close" class="m-modal-close" title="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="m-skin-body" id="m-skin-list"></div>
         </div>
       </div>
     </div>

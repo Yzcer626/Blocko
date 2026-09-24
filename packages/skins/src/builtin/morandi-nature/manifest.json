@@ -1,0 +1,60 @@
+{
+  "id": "morandi-nature",
+  "bundle_id": "com.blocko.skin.morandi-nature",
+  "name": "莫兰迪 · 舒缓自然",
+  "version": "4.7.0",
+  "author": "Nordic Palette Lab",
+  "minAppVersion": "1.0.0",
+  "description": "低饱和度大地与鼠尾草绿，轻柔垂直微浮展开与有机圆角美学",
+  "tokens": {},
+  "navigation": {
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"]
+  },
+  "views": {
+    "month": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "morandi-dock-gentle-slide"
+        }
+      }
+    },
+    "year": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "morandi-dock-gentle-slide"
+        }
+      }
+    }
+  }
+}

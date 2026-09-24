@@ -13,6 +13,7 @@ import {
   renderSidebarDetails
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
+import { initMobileSkinStore } from './modules/skin-settings';
 
 export { mobileScheduler };
 
@@ -42,6 +43,10 @@ function initMobileApp() {
   };
 
   app.innerHTML = MOBILE_TEMPLATE_HTML;
+
+  initMobileSkinStore(() => {
+    renderActiveView();
+  });
 
   function renderActiveView() {
     updatePeriodLabel(state);

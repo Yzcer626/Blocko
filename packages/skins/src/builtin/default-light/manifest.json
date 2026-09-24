@@ -1,0 +1,60 @@
+{
+  "id": "default-light",
+  "bundle_id": "com.blocko.skin.default-light",
+  "name": "经典明亮 (默认)",
+  "version": "4.7.0",
+  "author": "Blocko Design Lab",
+  "minAppVersion": "1.0.0",
+  "description": "清爽明朗的默认极简日历，平滑右侧弹性停靠展开与极简设计",
+  "tokens": {},
+  "navigation": {
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"]
+  },
+  "views": {
+    "month": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "default-dock-slide-in"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "default-dock-slide-in"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "default-dock-slide-in"
+        }
+      }
+    },
+    "year": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "default-dock-slide-in"
+        },
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "default-dock-slide-in"
+        }
+      }
+    }
+  }
+}

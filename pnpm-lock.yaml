@@ -50,6 +50,9 @@ importers:
       '@blocko/pal':
         specifier: workspace:*
         version: link:../../packages/pal
+      '@blocko/skins':
+        specifier: workspace:*
+        version: link:../../packages/skins
       '@blocko/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -69,6 +72,9 @@ importers:
       '@blocko/pal':
         specifier: workspace:*
         version: link:../../packages/pal
+      '@blocko/skins':
+        specifier: workspace:*
+        version: link:../../packages/skins
       '@blocko/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -88,6 +94,9 @@ importers:
       '@blocko/pal':
         specifier: workspace:*
         version: link:../../packages/pal
+      '@blocko/skins':
+        specifier: workspace:*
+        version: link:../../packages/skins
       '@blocko/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -128,6 +137,22 @@ importers:
         version: 5.9.3
 
   packages/pal:
+    devDependencies:
+      tsup:
+        specifier: ^8.3.6
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.28)(supports-color@7.2.0)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/skins:
+    dependencies:
+      '@blocko/core':
+        specifier: workspace:*
+        version: link:../core
+      '@blocko/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       tsup:
         specifier: ^8.3.6

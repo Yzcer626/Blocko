@@ -12,6 +12,7 @@
   "dependencies": {
     "@blocko/core": "workspace:*",
     "@blocko/pal": "workspace:*",
+    "@blocko/skins": "workspace:*",
     "@blocko/ui": "workspace:*"
   },
   "devDependencies": {

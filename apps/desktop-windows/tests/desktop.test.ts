@@ -85,4 +85,18 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
       expect(mockIpc.invoke).toHaveBeenCalledWith('minimize_to_tray');
     });
   });
+
+  describe('Desktop Shared Skins (@blocko/skins integration)', () => {
+    it('shares all 4 builtin skins from @blocko/skins with desktop', async () => {
+      const { BUILTIN_SKINS } = await import('@blocko/skins');
+      expect(BUILTIN_SKINS).toHaveLength(4);
+      expect(BUILTIN_SKINS.map(s => s.id)).toEqual([
+        'default-light',
+        'cyber-dark',
+        'morandi-nature',
+        'parchment-scrapbook'
+      ]);
+    });
+  });
 });
+

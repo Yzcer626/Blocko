@@ -96,4 +96,18 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(mockBridge.cancelAllNative).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('Mobile Shared Skins (@blocko/skins integration)', () => {
+    it('shares all 4 builtin skins from @blocko/skins with mobile', async () => {
+      const { BUILTIN_SKINS } = await import('@blocko/skins');
+      expect(BUILTIN_SKINS).toHaveLength(4);
+      expect(BUILTIN_SKINS.map(s => s.id)).toEqual([
+        'default-light',
+        'cyber-dark',
+        'morandi-nature',
+        'parchment-scrapbook'
+      ]);
+    });
+  });
 });
+

@@ -1,0 +1,60 @@
+{
+  "id": "cyber-dark",
+  "bundle_id": "com.blocko.skin.cyber-dark",
+  "name": "赛博霓虹 (暗夜)",
+  "version": "4.7.0",
+  "author": "Blocko Cyberpunk Studio",
+  "minAppVersion": "1.0.0",
+  "description": "深邃暗夜基调，霓虹青粉边缘发光脉冲与赛博数码弹入",
+  "tokens": {},
+  "navigation": {
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"]
+  },
+  "views": {
+    "month": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "cyber-dock-glow-slide"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "cyber-dock-glow-slide"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "cyber-dock-glow-slide"
+        }
+      }
+    },
+    "year": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "cyber-dock-glow-slide"
+        },
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "cyber-dock-glow-slide"
+        }
+      }
+    }
+  }
+}

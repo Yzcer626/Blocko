@@ -5,9 +5,20 @@ export const SkinTokensSchema = z.record(
   z.string()
 );
 
+/**
+ * 画布原生支持的三种提前硬编码拓扑模式白名单 (CANVAS_ENGINE_SPEC.md §2.1)
+ * 皮肤唯一可使用的引擎硬编码契约即为这三种拓扑模式之一
+ */
+export const TOPOLOGY_MODES = ['linear_grid', 'radial_ring', 'free_board'] as const;
+export type TopologyMode = (typeof TOPOLOGY_MODES)[number];
+
 // Topology Viewport & Interactive Preview configuration schema
 export const TopologyConfigSchema = z.object({
-  type: z.enum(['linear_grid', 'radial_ring', 'free_board']).default('linear_grid'),
+  type: z.enum(TOPOLOGY_MODES, {
+    errorMap: () => ({
+      message: `非法画布拓扑模式。画布引擎仅支持以下 3 种提前硬编码的拓扑模式: ${TOPOLOGY_MODES.join(', ')}`
+    })
+  }).default('linear_grid'),
   radius_px: z.number().optional(),
   center_offset: z.tuple([z.number(), z.number()]).optional()
 });
@@ -71,6 +82,7 @@ export const SkinViewDefinitionSchema = z.object({
 });
 
 export const SkinManifestSchema = z.object({
+  $schema: z.string().optional(),
   id: z.string().min(1, '皮肤唯一标识不能为空'),
   bundle_id: z.string().optional(),
   name: z.string().min(1, '皮肤名称不能为空').max(50, '皮肤名称不能超过50字符'),

@@ -23,6 +23,16 @@ Blocko 采用**双轨分层时空拓扑引擎**，彻底解耦“日历数据计
      - 内核与宿主仅向 DOM 注入标准化的状态属性（`data-preview-active="true"`, `data-slot-preview-active="true"`, `data-month-preview-active="true"`）并挂载原子语义零件（`part-*`）。
      - 皮肤包拥有完全的控制权：通过 `manifest.json` 配置锚点定位策略（原位展开、气泡浮窗、底部/侧滑抽屉、视口停靠栏、居中模态卡片等）；通过 `skin.tokens.css` 编写纯 CSS `@keyframes` 弹出动效、背景滤镜、9-Slice 纹理和颜色零件重排。
 
+4. **画布拓扑模式的唯一硬编码契约 (The Sole Hardcoded Canvas Topology Contract)**：
+   - **画布引擎原生仅提供三种提前硬编码的时空拓扑驱动器**（详见 [CANVAS_ENGINE_SPEC.md](file:///d:/Dev/Project/AI/Blocko/CANVAS_ENGINE_SPEC.md) §2.1）：
+     1. `linear_grid`：笛卡尔坐标 / CSS Grid，标准横纵向流动与行列排布，用于常规日/周/月/年视图；
+     2. `radial_ring`：极坐标系 $(\theta, r)$ 环形罗盘，槽位依角度旋转排列，用于赛博罗盘、星轨钟表；
+     3. `free_board`：自由二维平面，绝对坐标定位与磁力吸附，用于复古手账、自由拼贴与无限白板。
+   - **皮肤唯一可使用的硬编码契约**：
+     - 皮肤包**严禁携带任何 JS 动态代码**（Zero-Code Sandbox），其**唯一允许依赖和声明的宿主硬编码能力，便是这三种预置的画布拓扑模式**。
+     - 皮肤在 `manifest.json` 的 `views[view_id].topology.type` 中只能且必须指定这三者之一（`"linear_grid" | "radial_ring" | "free_board"`），沙箱校验器 `SkinSecurityScanner` 针对拓扑类型实行严格白名单校验，超出范围的定义会被立即拦截。
+     - 除这三种预置拓扑模式外，皮肤包不可假定宿主存在其它任何私有硬编码布局或交互代码；所有视效呈现、卡片外观、9-Slice 纸质质感、弹簧与流光动画、三级语义零件（`part-*`）重排与多态预览，均通过纯 CSS 变量、标准 DOM 属性（`data-*`）和静态资产实现。
+
 ---
 
 ## 2. 皮肤资产包物理结构 (Skin Package Spec)
@@ -365,6 +375,7 @@ export type Dispatcher = (action: SlotAction) => void;
 
 | 字段 | 可选值 | 说明 |
 | :--- | :--- | :--- |
+| `topology.type` | `"linear_grid"` \| `"radial_ring"` \| `"free_board"` | **宿主画布提前硬编码的拓扑驱动模式（皮肤唯一允许使用的硬编码契约）**：<br>• `linear_grid`: 标准笛卡尔线性网格<br>• `radial_ring`: 极坐标环形罗盘<br>• `free_board`: 自由二维画板平面 |
 | `trigger` | `"click"` \| `"hover_and_focus"` \| `"always_visible"` | 触发时机：点击触发 / 悬浮聚焦触发 / 始终保持可见 |
 | `anchor_mode` | `"slice_relative"` \| `"slot_center"` \| `"in_situ"` \| `"drawer_bottom"` \| `"drawer_side"` \| `"viewport_dock"` \| `"viewport_modal"` | **显示形态与锚点策略**：<br>• `slice_relative`: 相对点击切片浮动<br>• `slot_center`: 槽位正中弹跳<br>• `in_situ`: 原地卡片手风琴折叠展开<br>• `drawer_bottom`: 视口底部滑出抽屉<br>• `drawer_side`: 视口右侧/左侧滑出抽屉<br>• `viewport_dock`: 停靠在侧边栏面板<br>• `viewport_modal`: 视口全屏居中模态卡片 |
 | `teleport` | `true` \| `false` | 是否传送至顶层容器 `<div class="blocko-global-preview-host">`，防止层级溢出被裁剪 |

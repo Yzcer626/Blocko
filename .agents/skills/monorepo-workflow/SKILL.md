@@ -18,7 +18,9 @@ This skill guides the structure, dependency management, and package resolution f
 .
 ├── packages/
 │   ├── core/                  # Pure TS: Data models, CRDT, sync logic, algorithms
-│   ├── ui/                    # Shared Vue 3 components, tailwind/CSS design tokens
+│   ├── pal/                   # Platform Abstraction Layer interfaces
+│   ├── skins/                 # Independent official skin packages conforming to skin protocol
+│   ├── ui/                    # Shared canvas topology host, design tokens, DLC store manager
 │   └── tsconfig/              # Shared base tsconfig files
 ├── apps/
 │   ├── desktop/               # Tauri v2 application

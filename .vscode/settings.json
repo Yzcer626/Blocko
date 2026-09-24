@@ -1,0 +1,8 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["packages/skins/**/manifest.json"],
+      "url": "./packages/skins/schemas/skin-manifest-v4.7.json"
+    }
+  ]
+}

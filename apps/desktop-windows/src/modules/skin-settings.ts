@@ -1,0 +1,110 @@
+import { DlcStoreManager, DesignTokensInjector } from '@blocko/ui';
+import { BUILTIN_SKINS } from '@blocko/skins';
+
+export function applyDesktopSkinCssOverride(cssOverride?: string) {
+  let styleEl = document.getElementById('blocko-skin-css') as HTMLStyleElement;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'blocko-skin-css';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = cssOverride || '';
+}
+
+export function initDesktopSkinStore(onSkinChanged?: () => void) {
+  const dlcManager = new DlcStoreManager(BUILTIN_SKINS, navigator.onLine);
+  const tokensInjector = new DesignTokensInjector();
+
+  const SKIN_STORAGE_KEY = 'blocko_desktop_active_skin_id';
+  const savedSkinId = localStorage.getItem(SKIN_STORAGE_KEY) || 'default-light';
+  const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
+
+  dlcManager.setActiveSkin(initialSkin.id);
+  tokensInjector.applyTokens(initialSkin.tokens);
+  applyDesktopSkinCssOverride(initialSkin.manifest?.css_override);
+  document.documentElement.setAttribute('data-skin', initialSkin.id);
+  document.documentElement.setAttribute('data-theme', initialSkin.id === 'cyber-dark' ? 'dark' : 'light');
+
+  const skinStoreModal = document.getElementById('skin-store-modal') as HTMLElement;
+  const skinStoreGrid = document.getElementById('skin-store-grid') as HTMLElement;
+
+  function renderSkinStoreGrid() {
+    if (!skinStoreGrid) return;
+    skinStoreGrid.innerHTML = '';
+    const { available, notice } = dlcManager.getDisplaySkins();
+
+    if (notice) {
+      const noticeBanner = document.createElement('div');
+      noticeBanner.className = 'skin-store-banner';
+      noticeBanner.style.background = '#fef3c7';
+      noticeBanner.style.color = '#92400e';
+      noticeBanner.innerHTML = `<strong>离线提示</strong><p>${notice}</p>`;
+      skinStoreGrid.appendChild(noticeBanner);
+    }
+
+    const currentState = dlcManager.getState();
+
+    available.forEach((skin) => {
+      const isApplied = currentState.activeSkinId === skin.id;
+      const card = document.createElement('div');
+      card.className = `skin-card ${isApplied ? 'active-skin' : ''}`;
+
+      card.innerHTML = `
+        <div class="skin-preview-wrap">
+          <img class="skin-preview-img" alt="${skin.name}" />
+        </div>
+        <div class="skin-card-info">
+          <div class="skin-card-title">
+            <span>${skin.name}</span>
+            ${isApplied ? '<span class="skin-badge-applied">当前装配</span>' : ''}
+          </div>
+          <div class="skin-card-desc">${skin.description}</div>
+          <div class="skin-card-author">作者: ${skin.author} · v${skin.version}</div>
+        </div>
+        <div class="skin-card-actions">
+          <button class="btn btn-primary btn-apply-skin" style="flex: 1;" ${isApplied ? 'disabled' : ''}>
+            ${isApplied ? '已生效' : '装配皮肤'}
+          </button>
+        </div>
+      `;
+
+      const previewImg = card.querySelector('.skin-preview-img') as HTMLImageElement;
+      if (previewImg) {
+        previewImg.src = skin.thumbnail;
+      }
+
+      const applyBtn = card.querySelector('.btn-apply-skin') as HTMLButtonElement;
+      applyBtn?.addEventListener('click', () => {
+        tokensInjector.clearTokens();
+        tokensInjector.applyTokens(skin.tokens);
+        applyDesktopSkinCssOverride(skin.manifest?.css_override);
+        dlcManager.setActiveSkin(skin.id);
+        localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
+        document.documentElement.setAttribute('data-skin', skin.id);
+        document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
+        renderSkinStoreGrid();
+        onSkinChanged?.();
+      });
+
+      skinStoreGrid.appendChild(card);
+    });
+  }
+
+  document.getElementById('btn-skin-store')?.addEventListener('click', () => {
+    dlcManager.setOnline(navigator.onLine);
+    renderSkinStoreGrid();
+    if (skinStoreModal) skinStoreModal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-skin-modal-close')?.addEventListener('click', () => {
+    if (skinStoreModal) skinStoreModal.style.display = 'none';
+  });
+
+  skinStoreModal?.addEventListener('click', (e) => {
+    if (e.target === skinStoreModal) {
+      skinStoreModal.style.display = 'none';
+    }
+  });
+
+  return { dlcManager, tokensInjector };
+}

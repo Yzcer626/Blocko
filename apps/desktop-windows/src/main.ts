@@ -13,6 +13,7 @@ import {
   renderSidebarDetails
 } from './modules/calendar-views';
 import { initDesktopEventModal } from './modules/event-modal';
+import { initDesktopSkinStore } from './modules/skin-settings';
 
 export { windowAdapter, notificationAdapter };
 
@@ -44,6 +45,10 @@ function initDesktopApp() {
   };
 
   app.innerHTML = DESKTOP_TEMPLATE_HTML;
+
+  initDesktopSkinStore(() => {
+    renderActiveView();
+  });
 
   function renderActiveView() {
     updatePeriodLabel(state);

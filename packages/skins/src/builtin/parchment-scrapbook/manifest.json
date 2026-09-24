@@ -1,0 +1,60 @@
+{
+  "id": "parchment-scrapbook",
+  "bundle_id": "com.blocko.skin.parchment-scrapbook",
+  "name": "复古手账 · 撕纸便签",
+  "version": "4.7.0",
+  "author": "Vintage Paper Studio",
+  "minAppVersion": "1.0.0",
+  "description": "复古手账便签风格，微倾斜纸张展开动效、虚线缝合边与暖琥珀印章质感",
+  "tokens": {},
+  "navigation": {
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"]
+  },
+  "views": {
+    "month": {
+      "topology": { "type": "free_board" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "preview": {
+        "layout_archetype": "stack_overlap",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "parchment-dock-unfold"
+        }
+      }
+    },
+    "year": {
+      "topology": { "type": "free_board" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "preview": {
+        "layout_archetype": "stack_overlap",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "animation": "parchment-dock-unfold"
+        }
+      }
+    }
+  }
+}
