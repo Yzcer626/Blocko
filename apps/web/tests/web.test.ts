@@ -194,10 +194,12 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         getPropertyValue: (k: string) => string;
         [key: string]: any;
       };
+      public dataset: Record<string, string> = {};
       private listeners: Record<string, Array<(e: any) => void>> = {};
 
       constructor(tag: string) {
         this.tagName = tag.toUpperCase();
+        this.dataset = {};
         const styles: Record<string, string> = {};
         this.style = {
           setProperty: (k: string, v: string) => { styles[k] = v; },
@@ -218,8 +220,9 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         };
       }
 
-      get innerHTML() {
-        return this._innerHTML;
+      get innerHTML(): string {
+        if (this._innerHTML) return this._innerHTML;
+        return this.children.map((c) => c.innerHTML).join('');
       }
 
       set innerHTML(html: string) {
@@ -368,7 +371,10 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         createElement: (tag: string) => new MockNode(tag),
         getElementById: (id: string) => rootNode.querySelector(`#${id}`),
         querySelectorAll: (selector: string) => rootNode.querySelectorAll(selector),
-        querySelector: (selector: string) => rootNode.querySelector(selector)
+        querySelector: (selector: string) => rootNode.querySelector(selector),
+        addEventListener: (event: string, handler: any) => rootNode.addEventListener(event, handler),
+        removeEventListener: (event: string, handler: any) => rootNode.removeEventListener(event, handler),
+        dispatchEvent: (event: any) => rootNode.dispatchEvent(event)
       };
     });
 
@@ -389,6 +395,18 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       const yearGrid = new MockNode('div');
       yearGrid.id = 'year-months-grid';
       rootNode.appendChild(yearGrid);
+
+      const weekHeader = new MockNode('div');
+      weekHeader.id = 'week-header-bar';
+      rootNode.appendChild(weekHeader);
+
+      const weekHours = new MockNode('div');
+      weekHours.id = 'week-hours-col';
+      rootNode.appendChild(weekHours);
+
+      const weekColumns = new MockNode('div');
+      weekColumns.id = 'week-columns-grid';
+      rootNode.appendChild(weekColumns);
     });
 
     it('toggles preview on re-click and jumps view on double click in Year View', async () => {
@@ -575,6 +593,159 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(ctx.selectedDateKey).toBe('2026-09-06');
       expect(cell6.classList.contains('selected')).toBe(true);
       expect(cell13.classList.contains('selected')).toBe(false);
+    });
+
+    it('renders week view compressed cluster with 50% first card, stacked depth grayscale for remaining cards, zero-delay expansion and outside-click retraction', async () => {
+      const { renderWeekView } = await import('../src/modules/calendar-views');
+      const start9am = new Date(2026, 8, 24, 9, 0).getTime();
+      const end10am = new Date(2026, 8, 24, 10, 0).getTime();
+
+      const events: any[] = [
+        { id: 'evt-1', title: '日程1', start_timestamp: start9am, end_timestamp: end10am, is_all_day: false, category_id: 'work', status: 'CONFIRMED' },
+        { id: 'evt-2', title: '日程2', start_timestamp: start9am, end_timestamp: end10am, is_all_day: false, category_id: 'dev', status: 'CONFIRMED' },
+        { id: 'evt-3', title: '日程3', start_timestamp: start9am, end_timestamp: end10am, is_all_day: false, category_id: 'life', status: 'CONFIRMED' },
+        { id: 'evt-4', title: '日程4', start_timestamp: start9am, end_timestamp: end10am, is_all_day: false, category_id: 'health', status: 'CONFIRMED' },
+      ];
+
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'week',
+        selectedDateKey: '2026-09-24',
+        expandedWeekDayKey: null,
+        events,
+        activePreview: null
+      };
+
+      const handlers: any = {
+        onRefreshView: vi.fn(),
+        onSelectDate: vi.fn((dKey) => { ctx.selectedDateKey = dKey; }),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      renderWeekView(ctx, handlers);
+
+      const columns = rootNode.querySelectorAll('.week-col');
+      expect(columns.length).toBe(7);
+
+      // Thursday is index 3 (2026-09-24)
+      const thuCol = columns[3] as any;
+      expect(thuCol).toBeDefined();
+
+      const blocks = thuCol.querySelectorAll('.timeline-event-block');
+      expect(blocks.length).toBe(4);
+
+      // Verify compressed state for 4 overlapping events (>= 3):
+      // Card 0: 50% width, left 0%, shows text, no .is-stacked-behind
+      const b0 = blocks[0] as any;
+      expect(b0.classList.contains('cluster-compressed')).toBe(true);
+      expect(b0.classList.contains('is-stacked-behind')).toBe(false);
+      expect(b0.style.width).toBe('calc(50% - 2px)');
+      expect(b0.style.left).toBe('0%');
+      expect(b0.style.filter).toBe('none');
+
+      // Cards 1..3: stacked behind with increasing depth grayscale
+      const b1 = blocks[1] as any;
+      expect(b1.classList.contains('cluster-compressed')).toBe(true);
+      expect(b1.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b1.style.width).toBe('calc(50% - 2px)');
+      expect(b1.style.left).toBe('16.666666666666668%');
+      expect(b1.style.filter).toContain('grayscale(');
+
+      const b2 = blocks[2] as any;
+      expect(b2.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b2.style.left).toBe('33.333333333333336%');
+
+      const b3 = blocks[3] as any;
+      expect(b3.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b3.style.left).toBe('50%');
+
+      // Click card to expand
+      b0.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(ctx.expandedWeekDayKey).toBe('2026-09-24');
+      expect(thuCol.style.width).toBe(`${4 * 120}px`);
+      expect(b0.classList.contains('cluster-expanded')).toBe(true);
+      expect(b1.classList.contains('is-stacked-behind')).toBe(false);
+
+      // Simulate timer for outside-click listener attachment
+      vi.advanceTimersByTime(10);
+
+      // Click outside (e.g. empty timeline slot) to retract
+      thuCol.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(ctx.expandedWeekDayKey).toBeNull();
+      expect(thuCol.style.width).toBe('120px');
+      expect(b0.classList.contains('cluster-compressed')).toBe(true);
+      expect(b1.classList.contains('is-stacked-behind')).toBe(true);
+    });
+
+    it('renders event detail preview with rich fields (recurrence rule, advance reminder, notes fallback to "无")', async () => {
+      const { renderEventPreviewDOM, formatRRuleText, formatReminderText } = await import('@blocko/ui');
+
+      // 1. Test recurrence helper
+      expect(formatRRuleText(undefined)).toBe('不重复');
+      expect(formatRRuleText('')).toBe('不重复');
+      expect(formatRRuleText('RRULE:FREQ=DAILY;INTERVAL=1')).toBe('每天重复');
+      expect(formatRRuleText('RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR')).toBe('工作日 (周一至周五)');
+      expect(formatRRuleText('RRULE:FREQ=WEEKLY;INTERVAL=1')).toBe('每周重复');
+      expect(formatRRuleText('RRULE:FREQ=MONTHLY;INTERVAL=1')).toBe('每月重复');
+      expect(formatRRuleText('RRULE:FREQ=YEARLY;INTERVAL=1')).toBe('每年重复');
+
+      // 2. Test reminder helper
+      expect(formatReminderText(undefined)).toBe('无提醒');
+      expect(formatReminderText([])).toBe('无提醒');
+      expect(formatReminderText([{ minutes_before: 0 }])).toBe('正点提醒');
+      expect(formatReminderText([{ minutes_before: 15 }])).toBe('提前 15 分钟');
+      expect(formatReminderText([{ minutes_before: 60 }])).toBe('提前 1 小时');
+
+      // 3. Test event preview DOM with notes
+      const sliceWithNotes: any = {
+        slice_id: 'test_slice_1',
+        entity: {
+          id: 'evt-uuid-1',
+          title: '战略发布会',
+          status: 'pending',
+          tags: ['work'],
+          excerpt: '重要会议，需提前准备讲稿',
+          metadata: {
+            rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+            reminders: [{ minutes_before: 15 }],
+            notes: '重要会议，需提前准备讲稿'
+          }
+        },
+        geometry: { time_text: '2026-09-24 09:00 - 10:00' }
+      };
+
+      const dom1 = renderEventPreviewDOM(sliceWithNotes);
+      expect(dom1.classList.contains('part-event-detail-preview')).toBe(true);
+      expect(dom1.innerHTML).toContain('工作日 (周一至周五)');
+      expect(dom1.innerHTML).toContain('提前 15 分钟');
+      expect(dom1.innerHTML).toContain('重要会议，需提前准备讲稿');
+
+      // 4. Test event preview DOM with NO notes (must explicitly display "无")
+      const sliceWithoutNotes: any = {
+        slice_id: 'test_slice_2',
+        entity: {
+          id: 'evt-uuid-2',
+          title: '快速同步',
+          status: 'completed',
+          tags: ['dev'],
+          metadata: {
+            rrule: undefined,
+            reminders: [],
+            notes: '   ' // empty whitespace
+          }
+        },
+        geometry: { time_text: '2026-09-24 14:00 - 14:30' }
+      };
+
+      const dom2 = renderEventPreviewDOM(sliceWithoutNotes);
+      expect(dom2.innerHTML).toContain('不重复');
+      expect(dom2.innerHTML).toContain('无提醒');
+      expect(dom2.innerHTML).toContain('<div class="preview-notes-body is-empty">无</div>');
     });
   });
 });

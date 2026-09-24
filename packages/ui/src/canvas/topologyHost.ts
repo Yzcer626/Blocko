@@ -562,6 +562,26 @@ export function renderMonthPreviewDOM(ctx: MonthPreviewContext, handlers?: Month
   return container;
 }
 
+export function formatRRuleText(rrule?: string): string {
+  if (!rrule || !rrule.trim()) return '不重复';
+  if (rrule.includes('FREQ=DAILY')) return '每天重复';
+  if (rrule.includes('BYDAY=MO,TU,WE,TH,FR')) return '工作日 (周一至周五)';
+  if (rrule.includes('FREQ=WEEKLY')) return '每周重复';
+  if (rrule.includes('FREQ=MONTHLY')) return '每月重复';
+  if (rrule.includes('FREQ=YEARLY')) return '每年重复';
+  return rrule;
+}
+
+export function formatReminderText(reminders?: Array<{ minutes_before: number }>): string {
+  if (!reminders || reminders.length === 0) return '无提醒';
+  const min = reminders[0]?.minutes_before;
+  if (min === undefined || min < 0) return '无提醒';
+  if (min === 0) return '正点提醒';
+  if (min % 1440 === 0) return `提前 ${min / 1440} 天`;
+  if (min % 60 === 0) return `提前 ${min / 60} 小时`;
+  return `提前 ${min} 分钟`;
+}
+
 /**
  * Renders Event Detail preview DOM adhering to SKIN_PROTOCOL_SPEC v4.7
  */
@@ -603,6 +623,14 @@ export function renderEventPreviewDOM(slice: EventSlice, handlers?: EventPreview
   const catTag = slice.entity.tags?.[0] || 'work';
   const catMap: Record<string, string> = { work: '工作', life: '生活', dev: '开发', health: '健康' };
 
+  const rawRRule = (slice.entity.metadata?.rrule as string) || undefined;
+  const rawReminders = (slice.entity.metadata?.reminders as Array<{ minutes_before: number }>) || undefined;
+  const rawNotes = (slice.entity.metadata?.notes as string) ?? slice.entity.excerpt;
+  const notesText = rawNotes && rawNotes.trim().length > 0 ? rawNotes.trim() : '无';
+
+  const rruleText = formatRRuleText(rawRRule);
+  const reminderText = formatReminderText(rawReminders);
+
   inner.innerHTML = `
     <div class="preview-header">
       <span class="preview-tag-badge cat-${catTag}">${catMap[catTag] || catTag}</span>
@@ -613,7 +641,31 @@ export function renderEventPreviewDOM(slice: EventSlice, handlers?: EventPreview
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       <span>${slice.geometry.time_text}</span>
     </div>
-    ${slice.entity.excerpt ? `<p class="preview-excerpt">${slice.entity.excerpt}</p>` : ''}
+    <div class="preview-meta-section">
+      <div class="preview-meta-row">
+        <span class="meta-label">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          重复规则
+        </span>
+        <span class="meta-value">${rruleText}</span>
+      </div>
+      <div class="preview-meta-row">
+        <span class="meta-label">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          提前提醒
+        </span>
+        <span class="meta-value">${reminderText}</span>
+      </div>
+    </div>
+    <div class="preview-notes-section">
+      <div class="notes-header">
+        <span class="notes-label">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          详细备注
+        </span>
+      </div>
+      <div class="preview-notes-body ${notesText === '无' ? 'is-empty' : ''}">${notesText}</div>
+    </div>
     <div class="preview-actions">
       <button class="btn btn-primary preview-btn btn-toggle" data-action="toggle">${slice.entity.status === 'completed' ? '标记未完' : '标记完成'}</button>
       <button class="btn btn-secondary preview-btn btn-edit" data-action="edit">编辑详情</button>

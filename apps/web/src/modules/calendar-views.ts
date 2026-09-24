@@ -485,12 +485,18 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
 }
 
 export const TIMELINE_PAD_TOP = 12;
+let currentExpandedWeekCleanup: (() => void) | null = null;
 
 export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
   const headerBar = document.getElementById('week-header-bar');
   const hoursCol = document.getElementById('week-hours-col');
   const columnsGrid = document.getElementById('week-columns-grid');
   if (!headerBar || !hoursCol || !columnsGrid) return;
+
+  if (currentExpandedWeekCleanup) {
+    currentExpandedWeekCleanup();
+    currentExpandedWeekCleanup = null;
+  }
 
   const now = new Date();
   headerBar.innerHTML = '<div style="width: 56px; min-width: 56px; max-width: 56px; flex: 0 0 56px; box-sizing: border-box;"></div>';
@@ -523,7 +529,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     const dKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
     const isToday = dKey === todayStr;
     const isSelected = dKey === ctx.selectedDateKey;
-    const isExpanded = ctx.expandedWeekDayKey === dKey;
+    const isDayExpanded = ctx.expandedWeekDayKey === dKey;
 
     const dayEvts = getEventsForDay(ctx.events, dKey);
     const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
@@ -544,32 +550,33 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     const maxCols = allocated.reduce((m, item) => Math.max(m, item.totalColumns), 0);
 
     const BASE_COL_WIDTH = 120;
-    const targetWidth = isExpanded ? Math.max(1, maxCols) * BASE_COL_WIDTH : BASE_COL_WIDTH;
-    const targetFlex = `0 0 ${targetWidth}px`;
+    const expandedColWidth = Math.max(1, maxCols) * BASE_COL_WIDTH;
+    const initialColWidth = isDayExpanded ? expandedColWidth : BASE_COL_WIDTH;
+    const targetFlex = `0 0 ${initialColWidth}px`;
 
     const hItem = document.createElement('div');
     hItem.className = `week-header-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
     hItem.setAttribute('data-date-key', dKey);
     hItem.style.flex = targetFlex;
-    hItem.style.width = `${targetWidth}px`;
-    hItem.style.minWidth = `${targetWidth}px`;
-    hItem.style.maxWidth = `${targetWidth}px`;
+    hItem.style.width = `${initialColWidth}px`;
+    hItem.style.minWidth = `${initialColWidth}px`;
+    hItem.style.maxWidth = `${initialColWidth}px`;
     hItem.innerHTML = `
       <span>${weekDayNames[idx]}</span>
       <span class="week-header-day">${dateObj.getDate()}</span>
     `;
     hItem.addEventListener('click', () => {
       handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
-      handlers.onRefreshView();
+      updateActiveSelectionDOM(dKey);
     });
     headerBar.appendChild(hItem);
 
     const colEl = document.createElement('div');
     colEl.className = 'week-col';
     colEl.style.flex = targetFlex;
-    colEl.style.width = `${targetWidth}px`;
-    colEl.style.minWidth = `${targetWidth}px`;
-    colEl.style.maxWidth = `${targetWidth}px`;
+    colEl.style.width = `${initialColWidth}px`;
+    colEl.style.minWidth = `${initialColWidth}px`;
+    colEl.style.maxWidth = `${initialColWidth}px`;
 
     for (let h = 0; h < 24; h++) {
       const slot = document.createElement('div');
@@ -585,31 +592,161 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       colEl.appendChild(nowLine);
     }
 
+    const crowdedBlocks: HTMLElement[] = [];
+
+    function expandDayCluster() {
+      if (ctx.expandedWeekDayKey === dKey) return;
+      if (currentExpandedWeekCleanup) {
+        currentExpandedWeekCleanup();
+        currentExpandedWeekCleanup = null;
+      }
+      ctx.expandedWeekDayKey = dKey;
+      ctx.selectedDateKey = dKey;
+      updateActiveSelectionDOM(dKey);
+
+      colEl.style.flex = `0 0 ${expandedColWidth}px`;
+      colEl.style.width = `${expandedColWidth}px`;
+      colEl.style.minWidth = `${expandedColWidth}px`;
+      colEl.style.maxWidth = `${expandedColWidth}px`;
+
+      hItem.style.flex = `0 0 ${expandedColWidth}px`;
+      hItem.style.width = `${expandedColWidth}px`;
+      hItem.style.minWidth = `${expandedColWidth}px`;
+      hItem.style.maxWidth = `${expandedColWidth}px`;
+
+      crowdedBlocks.forEach((block) => {
+        block.classList.remove('cluster-compressed', 'is-stacked-behind');
+        block.classList.add('cluster-expanded');
+        block.style.left = block.dataset.expLeft!;
+        block.style.width = block.dataset.expWidth!;
+        block.style.zIndex = '1';
+        block.style.filter = 'none';
+        block.style.boxShadow = 'none';
+      });
+
+      const onOutsideClick = (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (!target) return;
+        const clickedInside = crowdedBlocks.some((b) => b === target || b.contains(target));
+        if (!clickedInside) {
+          retractDayCluster();
+        }
+      };
+
+      setTimeout(() => {
+        document.addEventListener('click', onOutsideClick, true);
+      }, 0);
+
+      currentExpandedWeekCleanup = () => {
+        document.removeEventListener('click', onOutsideClick, true);
+      };
+    }
+
+    function retractDayCluster() {
+      if (ctx.expandedWeekDayKey !== dKey) return;
+      if (currentExpandedWeekCleanup) {
+        currentExpandedWeekCleanup();
+        currentExpandedWeekCleanup = null;
+      }
+      ctx.expandedWeekDayKey = null;
+
+      colEl.style.flex = `0 0 ${BASE_COL_WIDTH}px`;
+      colEl.style.width = `${BASE_COL_WIDTH}px`;
+      colEl.style.minWidth = `${BASE_COL_WIDTH}px`;
+      colEl.style.maxWidth = `${BASE_COL_WIDTH}px`;
+
+      hItem.style.flex = `0 0 ${BASE_COL_WIDTH}px`;
+      hItem.style.width = `${BASE_COL_WIDTH}px`;
+      hItem.style.minWidth = `${BASE_COL_WIDTH}px`;
+      hItem.style.maxWidth = `${BASE_COL_WIDTH}px`;
+
+      crowdedBlocks.forEach((block) => {
+        block.classList.remove('cluster-expanded');
+        block.classList.add('cluster-compressed');
+        const colIdx = Number(block.dataset.columnIndex);
+        if (colIdx > 0) {
+          block.classList.add('is-stacked-behind');
+        }
+        block.style.left = block.dataset.compLeft!;
+        block.style.width = block.dataset.compWidth!;
+        block.style.zIndex = block.dataset.compZindex!;
+        block.style.filter = block.dataset.compFilter!;
+        block.style.boxShadow = block.dataset.compShadow!;
+      });
+    }
+
     allocated.forEach((item) => {
       const evtRaw = dayEvts.find((x) => x.id === item.id);
       const top = TIMELINE_PAD_TOP + item.startMinute;
       const height = Math.max(22, item.endMinute - item.startMinute);
 
       const isClusterCrowded = item.totalColumns >= 3;
-      const isCompressed = !isExpanded && isClusterCrowded;
+      const M = item.totalColumns;
+      const k = item.columnIndex;
 
-      const widthPercent = 100 / item.totalColumns;
-      const leftPercent = item.columnIndex * widthPercent;
+      const widthPercent = 100 / M;
+      const expLeft = `${k * widthPercent}%`;
+      const expWidth = `calc(${widthPercent}% - 2px)`;
+
+      let compLeft = expLeft;
+      let compWidth = expWidth;
+      let compZIndex = '1';
+      let compFilter = 'none';
+      let compShadow = 'none';
+      let isStackedBehind = false;
+
+      if (isClusterCrowded) {
+        if (k === 0) {
+          compLeft = '0%';
+          compWidth = 'calc(50% - 2px)';
+          compZIndex = '10';
+          compFilter = 'none';
+          compShadow = 'none';
+          isStackedBehind = false;
+        } else {
+          const step = 50 / (M - 1);
+          compLeft = `${k * step}%`;
+          compWidth = 'calc(50% - 2px)';
+          compZIndex = String(10 - k);
+          const gray = Math.min(100, Math.round(k * 28));
+          const bright = Math.max(0.68, +(1 - k * 0.08).toFixed(2));
+          compFilter = `grayscale(${gray}%) brightness(${bright})`;
+          compShadow = '-2px 0 6px rgba(0, 0, 0, 0.14)';
+          isStackedBehind = true;
+        }
+      }
+
+      const curLeft = isDayExpanded ? expLeft : compLeft;
+      const curWidth = isDayExpanded ? expWidth : compWidth;
+      const curZIndex = isDayExpanded ? '1' : compZIndex;
+      const curFilter = isDayExpanded ? 'none' : compFilter;
+      const curShadow = isDayExpanded ? 'none' : compShadow;
+      const curStacked = isDayExpanded ? false : isStackedBehind;
 
       const catColor = getCategoryColor(evtRaw?.category_id || 'work');
       const sStr = formatMinutesToTime(item.startMinute);
       const eStr = formatMinutesToTime(item.endMinute);
 
       const evtBlock = document.createElement('div');
-      evtBlock.className = `timeline-event-block blocko-slice ${isCompressed ? 'compressed' : ''}`;
+      let blockClasses = 'timeline-event-block blocko-slice';
+      if (isClusterCrowded) {
+        blockClasses += isDayExpanded ? ' cluster-expanded' : ' cluster-compressed';
+        if (curStacked) {
+          blockClasses += ' is-stacked-behind';
+        }
+      }
+      evtBlock.className = blockClasses;
       evtBlock.setAttribute('data-slice-id', item.id);
       evtBlock.setAttribute('data-entity-id', item.id);
       evtBlock.setAttribute('data-type', 'event');
       evtBlock.setAttribute('data-status', evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending');
       evtBlock.style.top = `${top}px`;
       evtBlock.style.height = `${height}px`;
-      evtBlock.style.left = `${leftPercent}%`;
-      evtBlock.style.width = `calc(${widthPercent}% - 2px)`;
+      evtBlock.style.left = curLeft;
+      evtBlock.style.width = curWidth;
+      evtBlock.style.zIndex = curZIndex;
+      evtBlock.style.filter = curFilter;
+      evtBlock.style.boxShadow = curShadow;
       evtBlock.style.borderLeftColor = catColor.border;
       evtBlock.style.background = catColor.bg;
       evtBlock.style.setProperty('--entity-color', catColor.border);
@@ -617,27 +754,27 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
       evtBlock.title = `${item.title} (${sStr} - ${eStr})`;
 
-      if (!isCompressed) {
-        evtBlock.innerHTML = `
-          <div class="part-priority" data-level="0"></div>
-          <div class="part-title">${item.title}</div>
-          <div class="part-time" style="display:block;">${sStr} - ${eStr}</div>
-          <div class="part-preview-card">
-            <div class="preview-inner">
-              <div class="preview-header">
-                <span class="preview-tag-badge">${evtRaw?.category_id || '默认'}</span>
-                <span class="preview-status-badge ${evtRaw?.status === 'COMPLETED' ? 'completed' : 'pending'}">${evtRaw?.status === 'COMPLETED' ? '已完成' : '待办'}</span>
-              </div>
-              <h4 class="preview-title">${item.title}</h4>
-              <div class="preview-time-bar">🕒 ${sStr} - ${eStr}</div>
-              ${evtRaw?.notes ? `<p class="preview-excerpt">${evtRaw.notes}</p>` : ''}
-              <div class="preview-actions">
-                <button class="preview-btn" data-action="toggle">${evtRaw?.status === 'COMPLETED' ? '设为未完成' : '标记完成'}</button>
-                <button class="preview-btn danger" data-action="delete">删除</button>
-              </div>
-            </div>
-          </div>
-        `;
+      evtBlock.dataset.compLeft = compLeft;
+      evtBlock.dataset.compWidth = compWidth;
+      evtBlock.dataset.compZindex = compZIndex;
+      evtBlock.dataset.compFilter = compFilter;
+      evtBlock.dataset.compShadow = compShadow;
+      evtBlock.dataset.expLeft = expLeft;
+      evtBlock.dataset.expWidth = expWidth;
+      evtBlock.dataset.expZindex = '1';
+      evtBlock.dataset.expFilter = 'none';
+      evtBlock.dataset.expShadow = 'none';
+      evtBlock.dataset.isCrowded = String(isClusterCrowded);
+      evtBlock.dataset.columnIndex = String(k);
+
+      evtBlock.innerHTML = `
+        <div class="part-priority" data-level="0"></div>
+        <div class="part-title">${item.title}</div>
+        <div class="part-time" style="display:block;">${sStr} - ${eStr}</div>
+      `;
+
+      if (isClusterCrowded) {
+        crowdedBlocks.push(evtBlock);
       }
 
       evtBlock.addEventListener('click', (e) => {
@@ -660,23 +797,56 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           return;
         }
 
-        if (isCompressed) {
-          ctx.expandedWeekDayKey = dKey;
-          ctx.selectedDateKey = dKey;
-          handlers.onRefreshView();
+        if (isClusterCrowded && ctx.expandedWeekDayKey !== dKey) {
+          expandDayCluster();
         } else {
-          if (evtRaw) handlers.onOpenEditModal(evtRaw);
+          handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+          updateActiveSelectionDOM(dKey);
+          const sliceKey = `event-${item.id}`;
+          linearGridTogglePreview(
+            ctx,
+            { type: 'event', eventId: item.id },
+            handlers,
+            sliceKey,
+            e,
+            true,
+            undefined,
+            () => {
+              if (evtRaw) handlers.onOpenEditModal(evtRaw);
+            }
+          );
         }
+      });
+
+      evtBlock.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (evtRaw) handlers.onOpenEditModal(evtRaw);
       });
 
       colEl.appendChild(evtBlock);
     });
 
+    if (isDayExpanded && crowdedBlocks.length > 0) {
+      const onOutsideClick = (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (!target) return;
+        const clickedInside = crowdedBlocks.some((b) => b === target || b.contains(target));
+        if (!clickedInside) {
+          retractDayCluster();
+        }
+      };
+      setTimeout(() => {
+        document.addEventListener('click', onOutsideClick, true);
+      }, 0);
+      currentExpandedWeekCleanup = () => {
+        document.removeEventListener('click', onOutsideClick, true);
+      };
+    }
+
     colEl.addEventListener('click', (e) => {
       if (e.target === colEl || (e.target as HTMLElement).classList.contains('timeline-hour-slot')) {
         if (ctx.expandedWeekDayKey === dKey) {
-          ctx.expandedWeekDayKey = null;
-          handlers.onRefreshView();
+          retractDayCluster();
         }
       }
     });
@@ -1140,7 +1310,12 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRend
         status: evt.status === 'COMPLETED' ? 'completed' : 'pending',
         color: catColor.border,
         tags: [evt.category_id || 'work'],
-        excerpt: evt.notes
+        excerpt: evt.notes,
+        metadata: {
+          rrule: evt.rrule,
+          reminders: evt.reminders,
+          notes: evt.notes
+        }
       },
       phase: 'single',
       is_main: true,
