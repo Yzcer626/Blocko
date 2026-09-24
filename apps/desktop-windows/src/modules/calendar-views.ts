@@ -3,7 +3,9 @@ import {
   generateYearData,
   layoutOverlappingTimeline,
   TimelineEventItem,
-  ColumnAllocatedItem
+  ColumnAllocatedItem,
+  type MonthMatrixCell,
+  type YearMonthSummary
 } from '@blocko/ui';
 import {
   CalendarEvent,
@@ -47,8 +49,10 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
   grid.innerHTML = '';
 
   const cells = generateMonthMatrix(ctx.currentYear, ctx.currentMonth, true);
+  const rowCount = Math.ceil(cells.length / 7);
+  grid.style.setProperty('--month-rows', String(rowCount));
 
-  cells.forEach((cell) => {
+  cells.forEach((cell: MonthMatrixCell) => {
     const cellEl = document.createElement('div');
     const isSelected = cell.dateKey === ctx.selectedDateKey;
     cellEl.className = `calendar-cell ${!cell.isCurrentMonth ? 'other-month' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
@@ -158,15 +162,15 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
     const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(timelineItems);
     const maxCols = allocated.reduce((m, item) => Math.max(m, item.totalColumns), 0);
 
+    const targetFlex = isExpanded ? `${Math.max(1, maxCols)} 1 0%` : '1 1 0%';
+    const targetMinWidth = isExpanded ? `${Math.max(1, maxCols) * 90}px` : '70px';
+
     const hItem = document.createElement('div');
     hItem.className = `week-header-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
-    if (isExpanded) {
-      hItem.style.flex = `${Math.max(1, maxCols)}`;
-      hItem.style.minWidth = `${Math.max(1, maxCols) * 110}px`;
-    } else {
-      hItem.style.flex = '1';
-      hItem.style.minWidth = '90px';
-    }
+    hItem.style.flex = targetFlex;
+    hItem.style.width = isExpanded ? `${Math.max(1, maxCols) * 110}px` : '90px';
+    hItem.style.minWidth = targetMinWidth;
+    hItem.style.maxWidth = 'none';
     hItem.innerHTML = `
       <span>${weekDayNames[idx]}</span>
       <span class="week-header-day">${dateObj.getDate()}</span>
@@ -179,13 +183,10 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
 
     const colEl = document.createElement('div');
     colEl.className = 'week-col';
-    if (isExpanded) {
-      colEl.style.flex = `${Math.max(1, maxCols)}`;
-      colEl.style.minWidth = `${Math.max(1, maxCols) * 110}px`;
-    } else {
-      colEl.style.flex = '1';
-      colEl.style.minWidth = '90px';
-    }
+    colEl.style.flex = targetFlex;
+    colEl.style.width = isExpanded ? `${Math.max(1, maxCols) * 110}px` : '90px';
+    colEl.style.minWidth = targetMinWidth;
+    colEl.style.maxWidth = 'none';
 
     for (let h = 0; h < 24; h++) {
       const slot = document.createElement('div');
@@ -269,6 +270,30 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
   const scrollContainer = document.getElementById('week-timeline-scroll');
   if (scrollContainer) {
     scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
+    const updateScrollbarPad = () => {
+      const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
+      headerBar.style.paddingRight = `${scrollbarWidth}px`;
+    };
+    updateScrollbarPad();
+    headerBar.scrollLeft = scrollContainer.scrollLeft;
+
+    if (!scrollContainer.dataset.hasWeekScrollHandler) {
+      scrollContainer.addEventListener('scroll', () => {
+        const hb = document.getElementById('week-header-bar');
+        if (hb) {
+          hb.scrollLeft = scrollContainer.scrollLeft;
+        }
+      });
+      window.addEventListener('resize', () => {
+        const sc = document.getElementById('week-timeline-scroll');
+        const hb = document.getElementById('week-header-bar');
+        if (sc && hb) {
+          const sw = sc.offsetWidth - sc.clientWidth;
+          hb.style.paddingRight = `${sw}px`;
+        }
+      }, { passive: true });
+      scrollContainer.dataset.hasWeekScrollHandler = 'true';
+    }
   }
 }
 
@@ -399,12 +424,12 @@ export function renderYearView(ctx: CalendarAppContext, handlers: DesktopViewHan
   const yearData = generateYearData(ctx.currentYear);
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-  yearData.months.forEach((monthData) => {
+  yearData.months.forEach((monthData: YearMonthSummary) => {
     const card = document.createElement('div');
     card.className = 'year-month-card';
 
     let monthEventCount = 0;
-    monthData.cells.forEach((cell) => {
+    monthData.cells.forEach((cell: MonthMatrixCell) => {
       if (cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0) {
         monthEventCount++;
       }
@@ -426,7 +451,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: DesktopViewHan
 
     const miniGrid = card.querySelector(`#mini-grid-${monthData.month}`);
     if (miniGrid) {
-      monthData.cells.forEach((cell) => {
+      monthData.cells.forEach((cell: MonthMatrixCell) => {
         const miniDay = document.createElement('div');
         const hasEvents = cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0;
         const isToday = cell.dateKey === todayStr;

@@ -351,7 +351,8 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       }
     }
 
-    class MockMouseEvent {
+    class MockMouseEvent implements Event {
+      [key: string]: any;
       public type: string;
       public detail: number;
       public bubbles: boolean;
@@ -359,6 +360,19 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       public target: any = null;
       public currentTarget: any = null;
       public _stopPropagation: boolean = false;
+      public cancelBubble: boolean = false;
+      public cancelable: boolean = true;
+      public composed: boolean = false;
+      public defaultPrevented: boolean = false;
+      public eventPhase: number = 0;
+      public isTrusted: boolean = false;
+      public returnValue: boolean = true;
+      public srcElement: EventTarget | null = null;
+      public timeStamp: number = 0;
+      public readonly NONE = 0;
+      public readonly CAPTURING_PHASE = 1;
+      public readonly AT_TARGET = 2;
+      public readonly BUBBLING_PHASE = 3;
 
       constructor(type: string, init?: any) {
         this.type = type;
@@ -369,6 +383,18 @@ describe('Web PWA Adapters (CP 5.1)', () => {
 
       stopPropagation() {
         this._stopPropagation = true;
+      }
+      stopImmediatePropagation() {
+        this._stopPropagation = true;
+      }
+      preventDefault() {}
+      composedPath(): EventTarget[] {
+        return [];
+      }
+      initEvent(type: string, bubbles?: boolean, cancelable?: boolean) {
+        this.type = type;
+        if (bubbles !== undefined) this.bubbles = bubbles;
+        if (cancelable !== undefined) this.cancelable = cancelable;
       }
     }
 
@@ -641,6 +667,16 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       const columns = rootNode.querySelectorAll('.week-col');
       expect(columns.length).toBe(7);
 
+      // Verify all columns and header items use flexible stretching (flex: 1 1 0%)
+      columns.forEach((col: any) => {
+        expect(col.style.flex).toBe('1 1 0%');
+      });
+      const headerItems = rootNode.querySelectorAll('.week-header-item');
+      expect(headerItems.length).toBe(7);
+      headerItems.forEach((h: any) => {
+        expect(h.style.flex).toBe('1 1 0%');
+      });
+
       // Thursday is index 3 (2026-09-24)
       const thuCol = columns[3] as any;
       expect(thuCol).toBeDefined();
@@ -700,6 +736,7 @@ describe('Web PWA Adapters (CP 5.1)', () => {
 
       expect(ctx.expandedWeekDayKey).toBe('2026-09-24');
       expect(thuCol.style.width).toBe(`${4 * 120}px`);
+      expect(thuCol.style.flex).toBe('4 1 0%');
       expect(b0.classList.contains('cluster-expanded')).toBe(true);
       expect(b1.classList.contains('is-stacked-behind')).toBe(false);
 
@@ -711,6 +748,7 @@ describe('Web PWA Adapters (CP 5.1)', () => {
 
       expect(ctx.expandedWeekDayKey).toBeNull();
       expect(thuCol.style.width).toBe('120px');
+      expect(thuCol.style.flex).toBe('1 1 0%');
       expect(b0.classList.contains('cluster-compressed')).toBe(true);
       expect(b1.classList.contains('is-stacked-behind')).toBe(true);
     });

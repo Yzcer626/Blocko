@@ -6,5 +6,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
     "types": ["node"]
   },
-  "include": ["src/**/*", "public/**/*"]
+  "include": ["src/**/*", "public/**/*", "tests/**/*"]
 }

@@ -312,6 +312,8 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
   grid.innerHTML = '';
 
   const cells = generateMonthMatrix(ctx.currentYear, ctx.currentMonth, true);
+  const rowCount = Math.ceil(cells.length / 7);
+  grid.style.setProperty('--month-rows', String(rowCount));
 
   cells.forEach((cell) => {
     const cellEl = document.createElement('div');
@@ -552,15 +554,16 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     const BASE_COL_WIDTH = 120;
     const expandedColWidth = Math.max(1, maxCols) * BASE_COL_WIDTH;
     const initialColWidth = isDayExpanded ? expandedColWidth : BASE_COL_WIDTH;
-    const targetFlex = `0 0 ${initialColWidth}px`;
+    const targetFlex = isDayExpanded ? `${Math.max(1, maxCols)} 1 0%` : '1 1 0%';
+    const targetMinWidth = isDayExpanded ? `${Math.max(1, maxCols) * 90}px` : '70px';
 
     const hItem = document.createElement('div');
     hItem.className = `week-header-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
     hItem.setAttribute('data-date-key', dKey);
     hItem.style.flex = targetFlex;
     hItem.style.width = `${initialColWidth}px`;
-    hItem.style.minWidth = `${initialColWidth}px`;
-    hItem.style.maxWidth = `${initialColWidth}px`;
+    hItem.style.minWidth = targetMinWidth;
+    hItem.style.maxWidth = 'none';
     hItem.innerHTML = `
       <span>${weekDayNames[idx]}</span>
       <span class="week-header-day">${dateObj.getDate()}</span>
@@ -575,8 +578,8 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     colEl.className = 'week-col';
     colEl.style.flex = targetFlex;
     colEl.style.width = `${initialColWidth}px`;
-    colEl.style.minWidth = `${initialColWidth}px`;
-    colEl.style.maxWidth = `${initialColWidth}px`;
+    colEl.style.minWidth = targetMinWidth;
+    colEl.style.maxWidth = 'none';
 
     for (let h = 0; h < 24; h++) {
       const slot = document.createElement('div');
@@ -604,15 +607,18 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       ctx.selectedDateKey = dKey;
       updateActiveSelectionDOM(dKey);
 
-      colEl.style.flex = `0 0 ${expandedColWidth}px`;
-      colEl.style.width = `${expandedColWidth}px`;
-      colEl.style.minWidth = `${expandedColWidth}px`;
-      colEl.style.maxWidth = `${expandedColWidth}px`;
+      const expFlex = `${Math.max(1, maxCols)} 1 0%`;
+      const expMinWidth = `${Math.max(1, maxCols) * 90}px`;
 
-      hItem.style.flex = `0 0 ${expandedColWidth}px`;
+      colEl.style.flex = expFlex;
+      colEl.style.width = `${expandedColWidth}px`;
+      colEl.style.minWidth = expMinWidth;
+      colEl.style.maxWidth = 'none';
+
+      hItem.style.flex = expFlex;
       hItem.style.width = `${expandedColWidth}px`;
-      hItem.style.minWidth = `${expandedColWidth}px`;
-      hItem.style.maxWidth = `${expandedColWidth}px`;
+      hItem.style.minWidth = expMinWidth;
+      hItem.style.maxWidth = 'none';
 
       crowdedBlocks.forEach((block) => {
         block.classList.remove('cluster-compressed', 'is-stacked-behind', 'is-cluster-hovered');
@@ -651,15 +657,15 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       }
       ctx.expandedWeekDayKey = null;
 
-      colEl.style.flex = `0 0 ${BASE_COL_WIDTH}px`;
+      colEl.style.flex = '1 1 0%';
       colEl.style.width = `${BASE_COL_WIDTH}px`;
-      colEl.style.minWidth = `${BASE_COL_WIDTH}px`;
-      colEl.style.maxWidth = `${BASE_COL_WIDTH}px`;
+      colEl.style.minWidth = '70px';
+      colEl.style.maxWidth = 'none';
 
-      hItem.style.flex = `0 0 ${BASE_COL_WIDTH}px`;
+      hItem.style.flex = '1 1 0%';
       hItem.style.width = `${BASE_COL_WIDTH}px`;
-      hItem.style.minWidth = `${BASE_COL_WIDTH}px`;
-      hItem.style.maxWidth = `${BASE_COL_WIDTH}px`;
+      hItem.style.minWidth = '70px';
+      hItem.style.maxWidth = 'none';
 
       crowdedBlocks.forEach((block) => {
         block.classList.remove('cluster-expanded', 'is-cluster-hovered');
@@ -899,8 +905,11 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
   const scrollContainer = document.getElementById('week-timeline-scroll');
   if (scrollContainer) {
     scrollContainer.scrollTop = TIMELINE_PAD_TOP + 480;
-    const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
-    headerBar.style.paddingRight = `${scrollbarWidth}px`;
+    const updateScrollbarPad = () => {
+      const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
+      headerBar.style.paddingRight = `${scrollbarWidth}px`;
+    };
+    updateScrollbarPad();
     headerBar.scrollLeft = scrollContainer.scrollLeft;
 
     if (!scrollContainer.dataset.hasWeekScrollHandler) {
@@ -910,6 +919,14 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           hb.scrollLeft = scrollContainer.scrollLeft;
         }
       });
+      window.addEventListener('resize', () => {
+        const sc = document.getElementById('week-timeline-scroll');
+        const hb = document.getElementById('week-header-bar');
+        if (sc && hb) {
+          const sw = sc.offsetWidth - sc.clientWidth;
+          hb.style.paddingRight = `${sw}px`;
+        }
+      }, { passive: true });
       scrollContainer.dataset.hasWeekScrollHandler = 'true';
     }
   }
