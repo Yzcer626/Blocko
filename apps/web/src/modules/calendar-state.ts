@@ -2,6 +2,12 @@ import { CalendarEvent, expandOccurrences } from '@blocko/core';
 
 export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
 
+export type ActivePreviewState =
+  | { type: 'day'; dateKey: string }
+  | { type: 'month'; year: number; month: number }
+  | { type: 'event'; eventId: string }
+  | null;
+
 export interface CalendarAppContext {
   currentYear: number;
   currentMonth: number;
@@ -11,6 +17,7 @@ export interface CalendarAppContext {
   expandedWeekDayKey: string | null;
   events: CalendarEvent[];
   editingEventId: string | null;
+  activePreview: ActivePreviewState;
 }
 
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {

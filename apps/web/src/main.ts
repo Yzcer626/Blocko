@@ -49,7 +49,8 @@ function initAppUI() {
     selectedDateKey: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
     expandedWeekDayKey: null,
     events: loadStoredEvents(),
-    editingEventId: null
+    editingEventId: null,
+    activePreview: null
   };
 
   app.innerHTML = APP_TEMPLATE_HTML;

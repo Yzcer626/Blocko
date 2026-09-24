@@ -10,7 +10,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.default-light',
     name: '经典明亮 (默认)',
     author: 'Blocko Design Lab',
-    description: '清爽明朗的默认日历风格，清晰呈现每日日程与规划',
+    description: '清爽明朗的默认极简日历，平滑右侧弹性停靠展开与极简设计',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#f8fafc"/>
@@ -21,7 +21,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       </svg>
     `),
     isDownloaded: true,
-    version: '4.6.0',
+    version: '4.7.0',
     tokens: {
       '--bg': '#f8fafc',
       '--card-bg': '#ffffff',
@@ -59,7 +59,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       id: 'default-light',
       bundle_id: 'com.blocko.skin.default-light',
       name: '经典明亮 (默认)',
-      version: '4.6.0',
+      version: '4.7.0',
       author: 'Blocko Design Lab',
       minAppVersion: '1.0.0',
       tokens: {},
@@ -73,10 +73,57 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
           viewport: { pannable: false, pan_bounds: 'unlimited', zoomable: false },
           preview: {
             layout_archetype: 'linear_flow',
-            interactive_preview: { trigger: 'hover_and_focus', anchor_mode: 'slice_relative', teleport: false }
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'default-dock-slide-in' },
+            day_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'default-dock-slide-in' },
+            event_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'default-dock-slide-in' }
+          }
+        },
+        year: {
+          topology: { type: 'linear_grid' },
+          viewport: { pannable: false, pan_bounds: 'unlimited', zoomable: false },
+          preview: {
+            layout_archetype: 'linear_flow',
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'default-dock-slide-in' },
+            month_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'default-dock-slide-in' }
           }
         }
-      }
+      },
+      css_override: `
+        @keyframes default-dock-slide-in {
+          0% {
+            opacity: 0;
+            transform: translateX(32px) scale(0.98);
+          }
+          100% {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+          }
+        }
+
+        .blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
+        .blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+          animation: default-dock-slide-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .blocko-global-preview-host .blocko-card {
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+          border-radius: 12px;
+        }
+        .blocko-global-preview-host .card-header h3 {
+          color: #0f172a;
+          font-weight: 600;
+        }
+        .blocko-global-preview-host .part-agenda-item {
+          border: 1px solid #e2e8f0;
+          transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .blocko-global-preview-host .part-agenda-item:hover {
+          border-color: #2563eb;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+        }
+      `
     }
   },
   {
@@ -84,7 +131,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.cyber-dark',
     name: '赛博霓虹 (暗夜)',
     author: 'Blocko Cyberpunk Studio',
-    description: '深邃暗夜基调，霓虹流光与高对比度几何切片',
+    description: '深邃暗夜基调，霓虹青粉边缘发光脉冲与赛博数码弹入',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#090d16"/>
@@ -95,7 +142,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       </svg>
     `),
     isDownloaded: true,
-    version: '4.6.0',
+    version: '4.7.0',
     tokens: {
       '--bg': '#090d16',
       '--card-bg': '#0f172a',
@@ -133,7 +180,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       id: 'cyber-dark',
       bundle_id: 'com.blocko.skin.cyber-dark',
       name: '赛博霓虹 (暗夜)',
-      version: '4.6.0',
+      version: '4.7.0',
       author: 'Blocko Cyberpunk Studio',
       minAppVersion: '1.0.0',
       tokens: {},
@@ -147,10 +194,82 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
           viewport: { pannable: true, pan_bounds: 'unlimited', zoomable: true },
           preview: {
             layout_archetype: 'freeform_canvas',
-            interactive_preview: { trigger: 'hover_and_focus', anchor_mode: 'slice_relative', teleport: true }
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'cyber-dock-glow-slide' },
+            day_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'cyber-dock-glow-slide' },
+            event_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'cyber-dock-glow-slide' }
+          }
+        },
+        year: {
+          topology: { type: 'linear_grid' },
+          viewport: { pannable: true, pan_bounds: 'unlimited', zoomable: true },
+          preview: {
+            layout_archetype: 'freeform_canvas',
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'cyber-dock-glow-slide' },
+            month_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'cyber-dock-glow-slide' }
           }
         }
-      }
+      },
+      css_override: `
+        @keyframes cyber-dock-glow-slide {
+          0% {
+            opacity: 0;
+            transform: translateX(36px) skewX(-2deg);
+            filter: drop-shadow(0 0 18px rgba(6, 182, 212, 0.85));
+          }
+          70% {
+            transform: translateX(-4px) skewX(0.5deg);
+          }
+          100% {
+            opacity: 1;
+            transform: translateX(0) skewX(0);
+            filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.25));
+          }
+        }
+
+        .blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
+        .blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+          animation: cyber-dock-glow-slide 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+        }
+
+        .blocko-global-preview-host .blocko-card {
+          background: rgba(15, 23, 42, 0.88);
+          backdrop-filter: blur(16px);
+          border: 1px solid rgba(6, 182, 212, 0.35);
+          box-shadow: 0 0 24px rgba(6, 182, 212, 0.15), inset 0 0 16px rgba(6, 182, 212, 0.05);
+          border-radius: 12px;
+        }
+        .blocko-global-preview-host .card-header h3 {
+          color: #22d3ee;
+          text-shadow: 0 0 8px rgba(34, 211, 238, 0.5);
+          letter-spacing: 0.5px;
+        }
+        .blocko-global-preview-host .part-day-date,
+        .blocko-global-preview-host .part-month-title {
+          color: #06b6d4;
+          text-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
+        }
+        .blocko-global-preview-host .part-day-lunar-group {
+          background: rgba(11, 19, 41, 0.9);
+          border: 1px solid rgba(236, 72, 153, 0.3);
+          box-shadow: inset 0 0 8px rgba(236, 72, 153, 0.1);
+        }
+        .blocko-global-preview-host .part-month-stats {
+          background: rgba(11, 19, 41, 0.9);
+          border: 1px solid rgba(6, 182, 212, 0.3);
+        }
+        .blocko-global-preview-host .part-agenda-item,
+        .blocko-global-preview-host .part-month-agenda-item {
+          background: rgba(11, 19, 41, 0.7);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          transition: all 0.2s ease;
+        }
+        .blocko-global-preview-host .part-agenda-item:hover,
+        .blocko-global-preview-host .part-month-agenda-item:hover {
+          border-color: #ec4899;
+          box-shadow: 0 0 14px rgba(236, 72, 153, 0.4);
+          transform: translateX(-2px);
+        }
+      `
     }
   },
   {
@@ -158,7 +277,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.morandi-nature',
     name: '莫兰迪 · 舒缓自然',
     author: 'Nordic Palette Lab',
-    description: '低饱和度大地与鼠尾草绿，温柔护眼舒缓日常视效',
+    description: '低饱和度大地与鼠尾草绿，轻柔垂直微浮展开与有机圆角美学',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#f4f1ea"/>
@@ -169,7 +288,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       </svg>
     `),
     isDownloaded: true,
-    version: '4.6.0',
+    version: '4.7.0',
     tokens: {
       '--bg': '#f4f1ea',
       '--card-bg': '#faf8f5',
@@ -207,7 +326,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       id: 'morandi-nature',
       bundle_id: 'com.blocko.skin.morandi-nature',
       name: '莫兰迪 · 舒缓自然',
-      version: '4.6.0',
+      version: '4.7.0',
       author: 'Nordic Palette Lab',
       minAppVersion: '1.0.0',
       tokens: {},
@@ -221,10 +340,72 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
           viewport: { pannable: false, pan_bounds: 'unlimited', zoomable: false },
           preview: {
             layout_archetype: 'linear_flow',
-            interactive_preview: { trigger: 'hover_and_focus', anchor_mode: 'slot_center', teleport: false }
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'morandi-dock-gentle-slide' },
+            day_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'morandi-dock-gentle-slide' },
+            event_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'morandi-dock-gentle-slide' }
+          }
+        },
+        year: {
+          topology: { type: 'linear_grid' },
+          viewport: { pannable: false, pan_bounds: 'unlimited', zoomable: false },
+          preview: {
+            layout_archetype: 'linear_flow',
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'morandi-dock-gentle-slide' },
+            month_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'morandi-dock-gentle-slide' }
           }
         }
-      }
+      },
+      css_override: `
+        @keyframes morandi-dock-gentle-slide {
+          0% {
+            opacity: 0;
+            transform: translateY(24px) scale(0.97);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
+        .blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+          animation: morandi-dock-gentle-slide 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .blocko-global-preview-host .blocko-card {
+          background: #faf8f5;
+          border: 1.5px solid #ded0b6;
+          border-radius: 16px;
+          box-shadow: 0 6px 20px rgba(96, 114, 116, 0.08);
+        }
+        .blocko-global-preview-host .card-header h3 {
+          color: #2c3333;
+          font-weight: 600;
+        }
+        .blocko-global-preview-host .part-day-date,
+        .blocko-global-preview-host .part-month-title {
+          color: #607274;
+        }
+        .blocko-global-preview-host .part-day-lunar-group {
+          background: #ece7dd;
+          border: 1px solid #ded0b6;
+          border-radius: 12px;
+          color: #607274;
+        }
+        .blocko-global-preview-host .part-agenda-item,
+        .blocko-global-preview-host .part-month-agenda-item {
+          background: #ffffff;
+          border: 1px solid #e2ded5;
+          border-radius: 12px;
+          transition: all 0.25s ease;
+        }
+        .blocko-global-preview-host .part-agenda-item:hover,
+        .blocko-global-preview-host .part-month-agenda-item:hover {
+          border-color: #607274;
+          background: #f9f8f4;
+          transform: translateY(-2px);
+        }
+      `
     }
   },
   {
@@ -232,7 +413,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
     bundle_id: 'com.blocko.skin.parchment-scrapbook',
     name: '复古手账 · 撕纸便签',
     author: 'Vintage Paper Studio',
-    description: '复古手账便签风格，温润柔和的纸质感与精致便签排布',
+    description: '复古手账便签风格，微倾斜纸张展开动效、虚线缝合边与暖琥珀印章质感',
     thumbnail: svgToDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
         <rect width="160" height="90" fill="#fdfbf7"/>
@@ -243,7 +424,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       </svg>
     `),
     isDownloaded: false,
-    version: '4.6.0',
+    version: '4.7.0',
     tokens: {
       '--bg': '#fbf8f1',
       '--card-bg': '#fffdf9',
@@ -281,7 +462,7 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
       id: 'parchment-scrapbook',
       bundle_id: 'com.blocko.skin.parchment-scrapbook',
       name: '复古手账 · 撕纸便签',
-      version: '4.6.0',
+      version: '4.7.0',
       author: 'Vintage Paper Studio',
       minAppVersion: '1.0.0',
       tokens: {},
@@ -295,10 +476,85 @@ export const BUILTIN_SKINS: DlcSkinItem[] = [
           viewport: { pannable: true, pan_bounds: 'unlimited', zoomable: true },
           preview: {
             layout_archetype: 'stack_overlap',
-            interactive_preview: { trigger: 'hover_and_focus', anchor_mode: 'slice_relative', teleport: true }
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'parchment-dock-unfold' },
+            day_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'parchment-dock-unfold' },
+            event_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'parchment-dock-unfold' }
+          }
+        },
+        year: {
+          topology: { type: 'free_board' },
+          viewport: { pannable: true, pan_bounds: 'unlimited', zoomable: true },
+          preview: {
+            layout_archetype: 'stack_overlap',
+            interactive_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'parchment-dock-unfold' },
+            month_preview: { trigger: 'click', anchor_mode: 'viewport_dock', teleport: true, animation: 'parchment-dock-unfold' }
           }
         }
-      }
+      },
+      css_override: `
+        @keyframes parchment-dock-unfold {
+          0% {
+            opacity: 0;
+            transform: translateX(28px) rotate(2.5deg) scale(0.95);
+          }
+          70% {
+            transform: translateX(-3px) rotate(-0.5deg) scale(1.01);
+          }
+          100% {
+            opacity: 1;
+            transform: translateX(0) rotate(0deg) scale(1);
+          }
+        }
+
+        .blocko-global-preview-host[data-preview-active="true"] .part-slot-preview,
+        .blocko-global-preview-host[data-preview-active="true"] .part-month-preview {
+          animation: parchment-dock-unfold 0.38s cubic-bezier(0.34, 1.4, 0.64, 1) forwards;
+          transform-origin: top right;
+        }
+
+        .blocko-global-preview-host .blocko-card {
+          background: #fffdf9;
+          border: 2px dashed #d6caa9;
+          border-radius: 6px;
+          box-shadow: 0 8px 24px rgba(180, 83, 9, 0.08);
+          position: relative;
+        }
+        .blocko-global-preview-host .card-header {
+          border-bottom: 2px dashed #e7dfcb;
+          padding-bottom: 8px;
+        }
+        .blocko-global-preview-host .card-header h3 {
+          color: #b45309;
+          font-family: serif, "Noto Serif SC", sans-serif;
+          font-weight: 700;
+          letter-spacing: 1px;
+        }
+        .blocko-global-preview-host .part-day-date,
+        .blocko-global-preview-host .part-month-title {
+          color: #78350f;
+          font-family: serif, "Noto Serif SC", sans-serif;
+        }
+        .blocko-global-preview-host .part-day-lunar-group {
+          background: #fbf6ec;
+          border: 1px solid #e7dfcb;
+          border-radius: 4px;
+          color: #78716c;
+        }
+        .blocko-global-preview-host .part-agenda-item,
+        .blocko-global-preview-host .part-month-agenda-item {
+          background: #fefce8;
+          border: 1px solid #fef08a;
+          border-radius: 4px;
+          box-shadow: 0 2px 6px rgba(180, 83, 9, 0.05);
+          transition: all 0.2s ease;
+        }
+        .blocko-global-preview-host .part-agenda-item:hover,
+        .blocko-global-preview-host .part-month-agenda-item:hover {
+          border-color: #b45309;
+          transform: translateY(-2px) rotate(-0.5deg);
+          box-shadow: 0 4px 10px rgba(180, 83, 9, 0.12);
+        }
+      `
     }
   }
 ];

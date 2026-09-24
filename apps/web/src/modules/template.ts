@@ -45,7 +45,7 @@ export const APP_TEMPLATE_HTML = `
       </div>
     </header>
 
-    <main class="blocko-main">
+    <main class="blocko-main" id="blocko-main" data-preview-active="false">
       <section class="blocko-card calendar-workspace">
         <!-- Month View Container -->
         <div id="view-container-month" class="view-container active">
@@ -79,28 +79,8 @@ export const APP_TEMPLATE_HTML = `
         </div>
       </section>
 
-      <aside class="blocko-sidebar">
-        <div class="blocko-card status-card">
-          <div class="card-header">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <h3>当日详情与中国历法</h3>
-          </div>
-          <div id="selected-day-details" class="day-details-content">
-            点击左侧任意日期以查看公历、农历、廿四节气与法定节假日调休状态。
-          </div>
-        </div>
-
-        <div class="blocko-card events-agenda-card">
-          <div class="card-header">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <h3 id="agenda-card-title">选中日期日程列表</h3>
-          </div>
-          <div id="selected-day-events" class="day-events-list">
-            暂无日程
-          </div>
-        </div>
-
-      </aside>
+      <!-- Skin-Driven Global Preview Host conforming to SKIN_PROTOCOL_SPEC v4.7 -->
+      <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite"></div>
     </main>
 
     <!-- Event Modal (Create / Edit) -->

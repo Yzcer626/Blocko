@@ -170,6 +170,8 @@ describe('UI & Canvas Core - Module 4 Quality Gate Tests', () => {
           setAttribute(k: string, v: string) { this.attributes[k] = v; }
           getAttribute(k: string) { return this.attributes[k] ?? null; }
           appendChild(child: MockNode) { this.children.push(child); return child; }
+          addEventListener(_event: string, _handler: (e: any) => void) {}
+          removeEventListener(_event: string, _handler: (e: any) => void) {}
 
           querySelector(selector: string): MockNode | null {
             const match = (node: MockNode): boolean => {
@@ -206,8 +208,7 @@ describe('UI & Canvas Core - Module 4 Quality Gate Tests', () => {
           }
         }
 
-        // @ts-expect-error Mock minimal document
-        globalThis.document = {
+        (globalThis as any).document = {
           createElement: (tag: string) => new MockNode(tag)
         };
       }

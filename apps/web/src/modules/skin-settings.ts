@@ -4,6 +4,16 @@ import { BUILTIN_SKINS } from '../adapters/builtin-skins';
 import { CalendarAppContext } from './calendar-state';
 import { STORAGE_KEY } from './event-store';
 
+export function applySkinCssOverride(cssOverride?: string) {
+  let styleEl = document.getElementById('blocko-skin-css') as HTMLStyleElement;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'blocko-skin-css';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = cssOverride || '';
+}
+
 export function initSkinStoreAndSettings(
   ctx: CalendarAppContext,
   onSkinOrDataChanged: () => void
@@ -16,6 +26,7 @@ export function initSkinStoreAndSettings(
   const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
   dlcManager.setActiveSkin(initialSkin.id);
   tokensInjector.applyTokens(initialSkin.tokens);
+  applySkinCssOverride(initialSkin.manifest?.css_override);
   document.documentElement.setAttribute('data-skin', initialSkin.id);
   document.documentElement.setAttribute('data-theme', initialSkin.id === 'cyber-dark' ? 'dark' : 'light');
 
@@ -72,6 +83,7 @@ export function initSkinStoreAndSettings(
       applyBtn?.addEventListener('click', () => {
         tokensInjector.clearTokens();
         tokensInjector.applyTokens(skin.tokens);
+        applySkinCssOverride(skin.manifest?.css_override);
         dlcManager.setActiveSkin(skin.id);
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);

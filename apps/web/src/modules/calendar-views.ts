@@ -4,8 +4,14 @@ import {
   layoutOverlappingTimeline,
   TimelineEventItem,
   ColumnAllocatedItem,
-  renderSliceDOM
+  renderSliceDOM,
+  renderDayPreviewDOM,
+  renderMonthPreviewDOM,
+  renderEventPreviewDOM,
+  DayPreviewContext,
+  MonthPreviewContext
 } from '@blocko/ui';
+import type { EventSlice } from '@blocko/core';
 import {
   CalendarEvent,
   getLunarDateInfo,
@@ -108,7 +114,7 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
     const sliceContainer = cellEl.querySelector('.blocko-slice-container');
     if (sliceContainer && slotCtx.events.length > 0) {
       if (slotCtx.events.length <= 2) {
-        slotCtx.events.forEach((slice) => {
+        slotCtx.events.forEach((slice: EventSlice) => {
           const sliceEl = renderSliceDOM(slice, { showToggle: false, showPreview: false });
           sliceContainer.appendChild(sliceEl);
         });
@@ -139,6 +145,18 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererH
         return;
       }
 
+      const sliceEl = target.closest('.blocko-slice');
+      if (sliceEl) {
+        const entityId = sliceEl.getAttribute('data-entity-id');
+        if (entityId) {
+          e.stopPropagation();
+          ctx.activePreview = { type: 'event', eventId: entityId };
+          handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+          return;
+        }
+      }
+
+      ctx.activePreview = { type: 'day', dateKey: cell.dateKey };
       handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
     });
 
@@ -561,9 +579,20 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
       <div class="year-month-mini-grid" id="mini-grid-${monthData.month}"></div>
     `;
 
+    const isSelectedMonth = ctx.activePreview?.type === 'month' && ctx.activePreview.year === ctx.currentYear && ctx.activePreview.month === monthData.month;
+    if (isSelectedMonth) {
+      card.classList.add('selected');
+    }
+
     card.addEventListener('click', () => {
+      ctx.activePreview = { type: 'month', year: ctx.currentYear, month: monthData.month };
+      handlers.onRefreshView();
+    });
+
+    card.addEventListener('dblclick', () => {
       ctx.currentMonth = monthData.month;
       ctx.currentView = 'month';
+      ctx.activePreview = null;
       handlers.onRefreshView();
     });
 
@@ -586,73 +615,216 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
 }
 
 export function renderSidebarDetails(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
-  const detailsContainer = document.getElementById('selected-day-details');
-  const eventsContainer = document.getElementById('selected-day-events');
-  const agendaTitle = document.getElementById('agenda-card-title');
+  const mainEl = document.getElementById('blocko-main');
+  const previewHost = document.getElementById('blocko-global-preview-host');
+  if (!mainEl || !previewHost) return;
 
-  const [y, m, d] = ctx.selectedDateKey.split('-').map(Number);
-  if (!y || !m || !d) return;
+  if (!ctx.activePreview) {
+    mainEl.setAttribute('data-preview-active', 'false');
+    previewHost.setAttribute('data-preview-active', 'false');
+    previewHost.replaceChildren();
+    return;
+  }
 
-  const lunar = getLunarDateInfo(y, m, d);
-  const holiday = getHolidayStatus(y, m, d);
+  mainEl.setAttribute('data-preview-active', 'true');
+  previewHost.setAttribute('data-preview-active', 'true');
 
-  if (detailsContainer) {
+  if (ctx.activePreview.type === 'day') {
+    previewHost.setAttribute('data-preview-level', 'day');
+    const [y, m, d] = ctx.activePreview.dateKey.split('-').map(Number);
+    if (!y || !m || !d) return;
+
+    const lunar = getLunarDateInfo(y, m, d);
+    const holiday = getHolidayStatus(y, m, d);
+    const dayEvts = getEventsForDay(ctx.events, ctx.activePreview.dateKey);
+
+    const slotStart = new Date(y, m - 1, d, 0, 0, 0).getTime();
+    const slotEnd = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+
+    const temporalEntities: TemporalEntity[] = dayEvts.map((e) => {
+      const catColor = getCategoryColor(e.category_id || 'work');
+      const entity: TemporalEntity = {
+        id: e.id,
+        title: e.title,
+        start_at: e.start_timestamp,
+        end_at: e.end_timestamp,
+        is_all_day: e.is_all_day,
+        status: e.status === 'COMPLETED' ? 'completed' : e.status === 'CANCELLED' ? 'cancelled' : 'pending',
+        priority: 0,
+        color: catColor.border,
+        tags: [e.category_id || 'work']
+      };
+      if (e.notes) entity.excerpt = e.notes;
+      return entity;
+    });
+
+    const slotCtx = buildSlotSlices(ctx.activePreview.dateKey, slotStart, slotEnd, temporalEntities);
+
     const holidayDesc = holiday
       ? `${holiday.name} (${holiday.isWork ? '需调休补班' : '法定公休放假'})`
-      : '无特殊法定节假日';
+      : undefined;
 
-    detailsContainer.innerHTML = `
-      <div style="font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--text-main);">
-        ${ctx.selectedDateKey}
-      </div>
-      <div style="margin-bottom: 4px;"><strong>农历：</strong>${lunar.lunarMonthChinese}${lunar.lunarDayChinese}</div>
-      <div style="margin-bottom: 4px;"><strong>干支生肖：</strong>${lunar.yearGanZhi}年 【${lunar.yearShengXiao}】</div>
-      <div style="margin-bottom: 4px;"><strong>廿四节气：</strong>${lunar.solarTerm || '无节气'}</div>
-      <div style="margin-bottom: 4px;"><strong>休假状态：</strong>${holidayDesc}</div>
-    `;
-  }
+    const dayCtx: DayPreviewContext = {
+      slotId: ctx.activePreview.dateKey,
+      dateKey: ctx.activePreview.dateKey,
+      lunarText: `${lunar.lunarMonthChinese}${lunar.lunarDayChinese}`,
+      ganZhiYear: `${lunar.yearGanZhi}年`,
+      shengXiao: lunar.yearShengXiao,
+      solarTerm: lunar.solarTerm || undefined,
+      holidayText: holidayDesc,
+      isWorkAdjust: holiday?.isWork,
+      events: slotCtx.events
+    };
 
-  if (agendaTitle) {
-    agendaTitle.textContent = `${ctx.selectedDateKey} 日程列表`;
-  }
+    const dayDom = renderDayPreviewDOM(dayCtx, {
+      onClose: () => {
+        ctx.activePreview = null;
+        renderSidebarDetails(ctx, handlers);
+      },
+      onOpenEdit: (slice) => {
+        const raw = ctx.events.find((x) => x.id === slice.entity.id);
+        if (raw) handlers.onOpenEditModal(raw);
+      }
+    });
 
-  if (eventsContainer) {
-    const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
-    if (dayEvts.length === 0) {
-      eventsContainer.innerHTML = `<div style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px 0;">当日暂无日程安排</div>`;
-    } else {
-      eventsContainer.innerHTML = '';
-      dayEvts.forEach((evt) => {
-        const itemEl = document.createElement('div');
-        itemEl.className = 'event-agenda-item';
+    previewHost.replaceChildren(dayDom);
+  } else if (ctx.activePreview.type === 'month') {
+    previewHost.setAttribute('data-preview-level', 'month');
+    const { year, month } = ctx.activePreview;
+    const monthId = `${year}-${String(month).padStart(2, '0')}`;
 
-        const sDate = new Date(evt.start_timestamp);
-        const eDate = new Date(evt.end_timestamp);
-        const timeStr = evt.is_all_day
-          ? '全天'
-          : `${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
+    const startOfMonth = new Date(year, month - 1, 1).getTime();
+    const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999).getTime();
 
-        const catNameMap: Record<string, string> = {
-          work: '工作',
-          life: '生活',
-          dev: '开发',
-          health: '健康'
-        };
+    const monthEvents = ctx.events.filter((e) => {
+      return (
+        (e.start_timestamp >= startOfMonth && e.start_timestamp <= endOfMonth) ||
+        (e.end_timestamp >= startOfMonth && e.end_timestamp <= endOfMonth) ||
+        (e.start_timestamp < startOfMonth && e.end_timestamp > endOfMonth)
+      );
+    });
 
-        itemEl.innerHTML = `
-          <div class="event-agenda-meta">
-            <span class="event-agenda-title">${evt.title}</span>
-            <span class="event-agenda-time">${timeStr} ${evt.rrule ? '· 重复' : ''}</span>
-          </div>
-          <span class="event-cat-tag cat-${evt.category_id}">${catNameMap[evt.category_id] || '日常'}</span>
-        `;
+    const completedCount = monthEvents.filter((e) => e.status === 'COMPLETED').length;
+    const slices: EventSlice[] = monthEvents.map((e) => {
+      const catColor = getCategoryColor(e.category_id || 'work');
+      const sDate = new Date(e.start_timestamp);
+      const eDate = new Date(e.end_timestamp);
+      const timeStr = e.is_all_day
+        ? `${sDate.getDate()}日 全天`
+        : `${sDate.getDate()}日 ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
 
-        itemEl.addEventListener('click', () => {
-          handlers.onOpenEditModal(evt);
-        });
+      return {
+        slice_id: `${e.id}_slice`,
+        entity: {
+          id: e.id,
+          title: e.title,
+          start_at: e.start_timestamp,
+          end_at: e.end_timestamp,
+          is_all_day: e.is_all_day,
+          status: e.status === 'COMPLETED' ? 'completed' : 'pending',
+          color: catColor.border,
+          tags: [e.category_id || 'work'],
+          excerpt: e.notes
+        },
+        phase: 'single',
+        is_main: true,
+        tense: 'now',
+        progress: '1/1',
+        geometry: {
+          start_ratio: 0,
+          duration_ratio: 1,
+          lane_index: 0,
+          lane_total: 1,
+          time_text: timeStr
+        }
+      };
+    });
 
-        eventsContainer.appendChild(itemEl);
-      });
+    const monthCtx: MonthPreviewContext = {
+      monthId,
+      year,
+      month,
+      totalEvents: monthEvents.length,
+      completedEvents: completedCount,
+      events: slices
+    };
+
+    const monthDom = renderMonthPreviewDOM(monthCtx, {
+      onClose: () => {
+        ctx.activePreview = null;
+        renderSidebarDetails(ctx, handlers);
+      },
+      onOpenEdit: (slice) => {
+        const raw = ctx.events.find((x) => x.id === slice.entity.id);
+        if (raw) handlers.onOpenEditModal(raw);
+      }
+    });
+
+    previewHost.replaceChildren(monthDom);
+  } else if (ctx.activePreview.type === 'event') {
+    previewHost.setAttribute('data-preview-level', 'event');
+    const eventId = ctx.activePreview.eventId;
+    const evt = ctx.events.find((x) => x.id === eventId);
+    if (!evt) {
+      ctx.activePreview = null;
+      renderSidebarDetails(ctx, handlers);
+      return;
     }
+
+    const sDate = new Date(evt.start_timestamp);
+    const eDate = new Date(evt.end_timestamp);
+    const timeStr = evt.is_all_day
+      ? `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} 全天`
+      : `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
+
+    const catColor = getCategoryColor(evt.category_id || 'work');
+    const slice: EventSlice = {
+      slice_id: `${evt.id}_slice`,
+      entity: {
+        id: evt.id,
+        title: evt.title,
+        start_at: evt.start_timestamp,
+        end_at: evt.end_timestamp,
+        is_all_day: evt.is_all_day,
+        status: evt.status === 'COMPLETED' ? 'completed' : 'pending',
+        color: catColor.border,
+        tags: [evt.category_id || 'work'],
+        excerpt: evt.notes
+      },
+      phase: 'single',
+      is_main: true,
+      tense: 'now',
+      progress: '1/1',
+      geometry: {
+        start_ratio: 0,
+        duration_ratio: 1,
+        lane_index: 0,
+        lane_total: 1,
+        time_text: timeStr
+      }
+    };
+
+    const eventDom = renderEventPreviewDOM(slice, {
+      onClose: () => {
+        ctx.activePreview = null;
+        renderSidebarDetails(ctx, handlers);
+      },
+      onOpenEdit: () => {
+        handlers.onOpenEditModal(evt);
+      },
+      onToggleStatus: () => {
+        evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+        saveStoredEvents(ctx.events);
+        handlers.onRefreshView();
+      },
+      onDelete: () => {
+        ctx.events = ctx.events.filter((x) => x.id !== evt.id);
+        saveStoredEvents(ctx.events);
+        ctx.activePreview = null;
+        handlers.onRefreshView();
+      }
+    });
+
+    previewHost.replaceChildren(eventDom);
   }
 }

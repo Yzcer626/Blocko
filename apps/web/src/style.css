@@ -151,9 +151,20 @@
     .btn-danger { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
     .btn-danger:hover { background: #fecaca; }
 
-    .blocko-main { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+    .blocko-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+      transition: grid-template-columns 0.25s cubic-bezier(0.16, 1, 0.3, 1), gap 0.25s ease;
+    }
+    .blocko-main[data-preview-active="true"] {
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+    }
     @media (max-width: 980px) {
-      .blocko-main { grid-template-columns: 1fr; }
+      .blocko-main[data-preview-active="true"] {
+        grid-template-columns: 1fr;
+      }
     }
     .blocko-card {
       background: var(--card-bg);
@@ -556,10 +567,48 @@
     }
     .year-mini-day.other-month { opacity: 0.2; }
 
-    /* Sidebar & Details */
-    .blocko-sidebar { display: flex; flex-direction: column; gap: 16px; }
-    .blocko-sidebar h3 { font-size: 14.5px; font-weight: 600; color: var(--text-main); }
-    .day-details-content {
+    /* Skin Protocol Preview Host & Primitives */
+    .blocko-global-preview-host {
+      display: none;
+    }
+    .blocko-main[data-preview-active="true"] .blocko-global-preview-host {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .part-slot-preview,
+    .part-month-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+    .part-preview-close {
+      margin-left: auto;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 4px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .part-preview-close:hover {
+      background: var(--cell-hover);
+      color: var(--text-main);
+    }
+    .part-day-date {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: block;
+      margin-bottom: 8px;
+    }
+    .part-day-lunar-group {
       font-size: 13px;
       line-height: 1.6;
       color: var(--text-main);
@@ -567,37 +616,66 @@
       border: 1px solid var(--card-border);
       padding: 14px;
       border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    .day-details-content strong {
-      color: var(--primary);
+    .part-day-holiday.rest { color: var(--badge-rest-text, #15803d); font-weight: 600; }
+    .part-day-holiday.work-adjust { color: var(--badge-work-text, #b91c1c); font-weight: 600; }
+
+    .part-month-header {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
     }
-    .day-events-list {
+    .part-month-stats {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--cell-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+
+    .part-day-agenda-list,
+    .part-month-agenda-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 240px;
+      max-height: 360px;
       overflow-y: auto;
     }
-    .event-agenda-item {
+    .part-agenda-empty {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 24px 0;
+    }
+    .part-agenda-item,
+    .part-month-agenda-item {
       background: var(--cell-bg);
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 10px;
+      padding: 10px 12px;
       cursor: pointer;
       transition: all 0.15s ease;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-    .event-agenda-item:hover {
+    .part-agenda-item:hover,
+    .part-month-agenda-item:hover {
       background: var(--cell-hover);
       border-color: var(--primary);
       box-shadow: 0 2px 6px rgba(0,0,0,0.05);
     }
-    .event-agenda-meta { display: flex; flex-direction: column; gap: 3px; }
-    .event-agenda-title { font-size: 13.5px; font-weight: 600; color: var(--text-main); }
-    .event-agenda-time { font-size: 11.5px; color: var(--text-sub); }
-    .event-cat-tag {
+    .part-agenda-meta { display: flex; flex-direction: column; gap: 3px; }
+    .part-title { font-size: 13.5px; font-weight: 600; color: var(--text-main); }
+    .part-time { font-size: 11.5px; color: var(--text-sub); }
+    .part-tag {
       font-size: 11px;
       padding: 2px 6px;
       border-radius: 4px;
@@ -607,6 +685,75 @@
     .cat-life { background: var(--cat-life-bg); color: var(--cat-life-border); border: 1px solid var(--cat-life-border); }
     .cat-dev { background: var(--cat-dev-bg); color: var(--cat-dev-border); border: 1px solid var(--cat-dev-border); }
     .cat-health { background: var(--cat-health-bg); color: var(--cat-health-border); border: 1px solid var(--cat-health-border); }
+
+    /* Event Detail Preview Card in Host */
+    .part-event-detail-preview .part-preview-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .part-event-detail-preview .preview-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .part-event-detail-preview .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .part-event-detail-preview .preview-tag-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .part-event-detail-preview .preview-status-badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--text-sub);
+      background: var(--cell-bg);
+      border: 1px solid var(--card-border);
+    }
+    .part-event-detail-preview .preview-status-badge.completed {
+      color: #15803d;
+      background: #dcfce7;
+      border-color: #86efac;
+    }
+    .part-event-detail-preview .preview-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .part-event-detail-preview .preview-time-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+    .part-event-detail-preview .preview-excerpt {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      background: var(--cell-bg);
+      border: 1px solid var(--card-border);
+      padding: 10px;
+      border-radius: 8px;
+      margin: 0;
+    }
+    .part-event-detail-preview .preview-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .part-event-detail-preview .preview-actions button {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
 
     .feature-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--text-sub); }
     .feature-list strong { color: var(--text-main); }

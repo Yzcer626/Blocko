@@ -6,16 +6,16 @@
 export interface TemporalEntity {
   id: string;
   title: string;
-  excerpt?: string;
+  excerpt?: string | undefined;
   start_at: number; // UTC millisecond timestamp
   end_at: number;   // UTC millisecond timestamp
-  is_all_day?: boolean;
-  type?: 'event' | 'task';
+  is_all_day?: boolean | undefined;
+  type?: ('event' | 'task') | undefined;
   status: 'pending' | 'completed' | 'cancelled';
-  color?: string;
-  priority?: 0 | 1 | 2 | 3; // 0 none, 1 low, 2 medium, 3 urgent
-  tags?: string[];
-  metadata?: Record<string, unknown>;
+  color?: string | undefined;
+  priority?: (0 | 1 | 2 | 3) | undefined; // 0 none, 1 low, 2 medium, 3 urgent
+  tags?: string[] | undefined;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 export interface EventSlice {

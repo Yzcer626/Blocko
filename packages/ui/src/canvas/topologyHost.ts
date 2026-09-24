@@ -259,12 +259,12 @@ export class CanvasTopologyHost {
 export interface DayPreviewContext {
   slotId: string;
   dateKey: string;
-  lunarText?: string;
-  ganZhiYear?: string;
-  shengXiao?: string;
-  solarTerm?: string;
-  holidayText?: string;
-  isWorkAdjust?: boolean;
+  lunarText?: string | undefined;
+  ganZhiYear?: string | undefined;
+  shengXiao?: string | undefined;
+  solarTerm?: string | undefined;
+  holidayText?: string | undefined;
+  isWorkAdjust?: boolean | undefined;
   events: EventSlice[];
 }
 
@@ -276,15 +276,33 @@ export interface MonthPreviewContext {
   year: number;
   month: number;
   totalEvents: number;
-  completedEvents?: number;
+  completedEvents?: number | undefined;
   events: EventSlice[];
+}
+
+export interface DayPreviewHandlers {
+  onClose?: () => void;
+  onOpenEdit?: (slice: EventSlice) => void;
+  onToggleStatus?: (slice: EventSlice) => void;
+}
+
+export interface MonthPreviewHandlers {
+  onClose?: () => void;
+  onOpenEdit?: (slice: EventSlice) => void;
+}
+
+export interface EventPreviewHandlers {
+  onClose?: () => void;
+  onOpenEdit?: (slice: EventSlice) => void;
+  onToggleStatus?: (slice: EventSlice) => void;
+  onDelete?: (slice: EventSlice) => void;
 }
 
 /**
  * Renders Day and Day-Agenda preview DOM with atomic semantic primitives (part-*)
  * Display, placement and popup animations are 100% defined by the skin package's CSS.
  */
-export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
+export function renderDayPreviewDOM(ctx: DayPreviewContext, handlers?: DayPreviewHandlers): HTMLElement {
   const container = document.createElement('div');
   container.className = 'part-slot-preview';
   container.setAttribute('role', 'dialog');
@@ -292,16 +310,42 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
   container.setAttribute('data-slot-id', ctx.slotId);
   container.setAttribute('data-preview-active', 'true');
 
-  // 1. Day Header
+  // Card 1: Day Details & Lunar Calendar
+  const dayCard = document.createElement('div');
+  dayCard.className = 'part-day-card blocko-card';
+
+  const dayCardHeader = document.createElement('div');
+  dayCardHeader.className = 'card-header';
+  dayCardHeader.innerHTML = `
+    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <h3>当日详情与中国历法</h3>
+  `;
+
+  // Close button
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'part-preview-close';
+  closeBtn.setAttribute('data-action', 'close-preview');
+  closeBtn.setAttribute('title', '关闭预览');
+  closeBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  `;
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers?.onClose?.();
+  });
+  dayCardHeader.appendChild(closeBtn);
+  dayCard.appendChild(dayCardHeader);
+
+  // Day Header Date
   const header = document.createElement('div');
   header.className = 'part-day-header';
   const dateSpan = document.createElement('span');
   dateSpan.className = 'part-day-date';
   dateSpan.textContent = ctx.dateKey;
   header.appendChild(dateSpan);
-  container.appendChild(header);
+  dayCard.appendChild(header);
 
-  // 2. Lunar & Traditional Calendar Primitives
+  // Lunar & Traditional Calendar Primitives
   const lunarGroup = document.createElement('div');
   lunarGroup.className = 'part-day-lunar-group';
 
@@ -332,9 +376,21 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
     holidaySpan.textContent = ctx.holidayText;
     lunarGroup.appendChild(holidaySpan);
   }
-  container.appendChild(lunarGroup);
+  dayCard.appendChild(lunarGroup);
+  container.appendChild(dayCard);
 
-  // 3. Day Agenda List
+  // Card 2: Day Agenda List
+  const agendaCard = document.createElement('div');
+  agendaCard.className = 'part-agenda-card blocko-card';
+
+  const agendaCardHeader = document.createElement('div');
+  agendaCardHeader.className = 'card-header';
+  agendaCardHeader.innerHTML = `
+    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <h3 class="part-agenda-title">${ctx.dateKey} 日程列表</h3>
+  `;
+  agendaCard.appendChild(agendaCardHeader);
+
   const agendaList = document.createElement('div');
   agendaList.className = 'part-day-agenda-list';
 
@@ -351,6 +407,9 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
       itemEl.setAttribute('data-entity-id', slice.entity.id);
       itemEl.setAttribute('data-status', slice.entity.status);
 
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'part-agenda-meta';
+
       const titleSpan = document.createElement('span');
       titleSpan.className = 'part-title';
       titleSpan.textContent = slice.entity.title;
@@ -359,22 +418,31 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
       timeElem.className = 'part-time';
       timeElem.textContent = slice.geometry.time_text;
 
+      metaDiv.appendChild(titleSpan);
+      metaDiv.appendChild(timeElem);
+
       const tagsEl = document.createElement('div');
       tagsEl.className = 'part-tags';
       if (slice.entity.tags?.[0]) {
         const tag = document.createElement('span');
-        tag.className = 'part-tag';
-        tag.textContent = slice.entity.tags[0];
+        tag.className = `part-tag cat-${slice.entity.tags[0]}`;
+        const catMap: Record<string, string> = { work: '工作', life: '生活', dev: '开发', health: '健康' };
+        tag.textContent = catMap[slice.entity.tags[0]] || slice.entity.tags[0];
         tagsEl.appendChild(tag);
       }
 
-      itemEl.appendChild(titleSpan);
-      itemEl.appendChild(timeElem);
+      itemEl.appendChild(metaDiv);
       itemEl.appendChild(tagsEl);
+
+      itemEl.addEventListener('click', () => {
+        handlers?.onOpenEdit?.(slice);
+      });
+
       agendaList.appendChild(itemEl);
     }
   }
-  container.appendChild(agendaList);
+  agendaCard.appendChild(agendaList);
+  container.appendChild(agendaCard);
 
   return container;
 }
@@ -383,7 +451,7 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext): HTMLElement {
  * Renders Month Agenda preview DOM in Year View with atomic semantic primitives (part-*)
  * Display, layout and popup animations are 100% defined by the skin package's CSS.
  */
-export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
+export function renderMonthPreviewDOM(ctx: MonthPreviewContext, handlers?: MonthPreviewHandlers): HTMLElement {
   const container = document.createElement('div');
   container.className = 'part-month-preview';
   container.setAttribute('role', 'dialog');
@@ -391,16 +459,42 @@ export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
   container.setAttribute('data-month-id', ctx.monthId);
   container.setAttribute('data-preview-active', 'true');
 
-  // 1. Month Header
+  // Card 1: Month Overview
+  const monthCard = document.createElement('div');
+  monthCard.className = 'part-month-card blocko-card';
+
+  const monthCardHeader = document.createElement('div');
+  monthCardHeader.className = 'card-header';
+  monthCardHeader.innerHTML = `
+    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <h3>${ctx.year}年${ctx.month}月 概览</h3>
+  `;
+
+  // Close button
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'part-preview-close';
+  closeBtn.setAttribute('data-action', 'close-preview');
+  closeBtn.setAttribute('title', '关闭预览');
+  closeBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  `;
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers?.onClose?.();
+  });
+  monthCardHeader.appendChild(closeBtn);
+  monthCard.appendChild(monthCardHeader);
+
+  // Month Header
   const header = document.createElement('div');
   header.className = 'part-month-header';
   const titleSpan = document.createElement('span');
   titleSpan.className = 'part-month-title';
   titleSpan.textContent = `${ctx.year}年${ctx.month}月`;
   header.appendChild(titleSpan);
-  container.appendChild(header);
+  monthCard.appendChild(header);
 
-  // 2. Month Statistics & Completion Metrics
+  // Month Statistics & Completion Metrics
   const statsEl = document.createElement('div');
   statsEl.className = 'part-month-stats';
   const completed = ctx.completedEvents ?? 0;
@@ -410,9 +504,21 @@ export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
     <span class="part-stat-total">总日程: ${ctx.totalEvents} 项</span>
     <span class="part-stat-completed">已完成: ${completed} 项 (${rate}%)</span>
   `;
-  container.appendChild(statsEl);
+  monthCard.appendChild(statsEl);
+  container.appendChild(monthCard);
 
-  // 3. Month Agenda Summary List
+  // Card 2: Month Agenda List
+  const agendaCard = document.createElement('div');
+  agendaCard.className = 'part-month-agenda-card blocko-card';
+
+  const agendaCardHeader = document.createElement('div');
+  agendaCardHeader.className = 'card-header';
+  agendaCardHeader.innerHTML = `
+    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <h3>${ctx.month}月日程列表</h3>
+  `;
+  agendaCard.appendChild(agendaCardHeader);
+
   const agendaList = document.createElement('div');
   agendaList.className = 'part-month-agenda-list';
 
@@ -428,6 +534,9 @@ export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
       itemEl.setAttribute('data-slice-id', slice.slice_id);
       itemEl.setAttribute('data-entity-id', slice.entity.id);
 
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'part-agenda-meta';
+
       const titleSpan = document.createElement('span');
       titleSpan.className = 'part-title';
       titleSpan.textContent = slice.entity.title;
@@ -436,12 +545,93 @@ export function renderMonthPreviewDOM(ctx: MonthPreviewContext): HTMLElement {
       timeElem.className = 'part-time';
       timeElem.textContent = slice.geometry.time_text;
 
-      itemEl.appendChild(titleSpan);
-      itemEl.appendChild(timeElem);
+      metaDiv.appendChild(titleSpan);
+      metaDiv.appendChild(timeElem);
+      itemEl.appendChild(metaDiv);
+
+      itemEl.addEventListener('click', () => {
+        handlers?.onOpenEdit?.(slice);
+      });
+
       agendaList.appendChild(itemEl);
     }
   }
-  container.appendChild(agendaList);
+  agendaCard.appendChild(agendaList);
+  container.appendChild(agendaCard);
 
+  return container;
+}
+
+/**
+ * Renders Event Detail preview DOM adhering to SKIN_PROTOCOL_SPEC v4.7
+ */
+export function renderEventPreviewDOM(slice: EventSlice, handlers?: EventPreviewHandlers): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'part-slot-preview part-event-detail-preview';
+  container.setAttribute('role', 'dialog');
+  container.setAttribute('data-preview-level', 'event');
+  container.setAttribute('data-preview-active', 'true');
+  container.setAttribute('data-entity-id', slice.entity.id);
+
+  const card = document.createElement('div');
+  card.className = 'part-preview-card blocko-card';
+
+  const cardHeader = document.createElement('div');
+  cardHeader.className = 'card-header';
+  cardHeader.innerHTML = `
+    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    <h3>日程详情</h3>
+  `;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'part-preview-close';
+  closeBtn.setAttribute('data-action', 'close-preview');
+  closeBtn.setAttribute('title', '关闭预览');
+  closeBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  `;
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers?.onClose?.();
+  });
+  cardHeader.appendChild(closeBtn);
+  card.appendChild(cardHeader);
+
+  const inner = document.createElement('div');
+  inner.className = 'preview-inner';
+
+  const catTag = slice.entity.tags?.[0] || 'work';
+  const catMap: Record<string, string> = { work: '工作', life: '生活', dev: '开发', health: '健康' };
+
+  inner.innerHTML = `
+    <div class="preview-header">
+      <span class="preview-tag-badge cat-${catTag}">${catMap[catTag] || catTag}</span>
+      <span class="preview-status-badge ${slice.entity.status}">${slice.entity.status === 'completed' ? '已完成' : '进行中'}</span>
+    </div>
+    <h4 class="preview-title">${slice.entity.title}</h4>
+    <div class="preview-time-bar">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>${slice.geometry.time_text}</span>
+    </div>
+    ${slice.entity.excerpt ? `<p class="preview-excerpt">${slice.entity.excerpt}</p>` : ''}
+    <div class="preview-actions">
+      <button class="btn btn-primary preview-btn btn-toggle" data-action="toggle">${slice.entity.status === 'completed' ? '标记未完' : '标记完成'}</button>
+      <button class="btn btn-secondary preview-btn btn-edit" data-action="edit">编辑详情</button>
+      <button class="btn btn-danger preview-btn btn-delete" data-action="delete">删除</button>
+    </div>
+  `;
+
+  inner.querySelector('[data-action="toggle"]')?.addEventListener('click', () => {
+    handlers?.onToggleStatus?.(slice);
+  });
+  inner.querySelector('[data-action="edit"]')?.addEventListener('click', () => {
+    handlers?.onOpenEdit?.(slice);
+  });
+  inner.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+    handlers?.onDelete?.(slice);
+  });
+
+  card.appendChild(inner);
+  container.appendChild(card);
   return container;
 }
