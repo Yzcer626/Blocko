@@ -701,7 +701,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           compWidth = 'calc(50% - 2px)';
           compZIndex = '10';
           compFilter = 'none';
-          compShadow = 'none';
+          compShadow = '2px 0 6px rgba(0, 0, 0, 0.14)';
           isStackedBehind = false;
         } else {
           const step = 50 / (M - 1);
@@ -711,7 +711,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           const gray = Math.min(100, Math.round(k * 28));
           const bright = Math.max(0.68, +(1 - k * 0.08).toFixed(2));
           compFilter = `grayscale(${gray}%) brightness(${bright})`;
-          compShadow = '-2px 0 6px rgba(0, 0, 0, 0.14)';
+          compShadow = k === M - 1 ? 'none' : '2px 0 6px rgba(0, 0, 0, 0.12)';
           isStackedBehind = true;
         }
       }
@@ -748,7 +748,9 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       evtBlock.style.filter = curFilter;
       evtBlock.style.boxShadow = curShadow;
       evtBlock.style.borderLeftColor = catColor.border;
-      evtBlock.style.background = catColor.bg;
+      evtBlock.style.backgroundColor = 'var(--card-bg, #ffffff)';
+      evtBlock.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
+      evtBlock.style.backgroundRepeat = 'no-repeat';
       evtBlock.style.setProperty('--entity-color', catColor.border);
       evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
       evtBlock.style.setProperty('--lane-total', String(item.totalColumns));
@@ -974,7 +976,9 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
     evtBlock.style.left = `${leftPercent}%`;
     evtBlock.style.width = `calc(${widthPercent}% - 6px)`;
     evtBlock.style.borderLeftColor = catColor.border;
-    evtBlock.style.background = catColor.bg;
+    evtBlock.style.backgroundColor = 'var(--card-bg, #ffffff)';
+    evtBlock.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
+    evtBlock.style.backgroundRepeat = 'no-repeat';
     evtBlock.style.setProperty('--entity-color', catColor.border);
     evtBlock.style.setProperty('--lane-index', String(item.columnIndex));
     evtBlock.style.setProperty('--lane-total', String(item.totalColumns));

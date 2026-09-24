@@ -460,9 +460,10 @@
       cursor: pointer;
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
       border-left: 3px solid;
-      background: var(--slice-bg);
+      background-color: var(--card-bg, #ffffff);
+      background-image: linear-gradient(var(--slice-bg, rgba(100, 116, 139, 0.12)), var(--slice-bg, rgba(100, 116, 139, 0.12)));
       color: var(--text-main);
-      transition: transform 0.15s ease, width 0.28s cubic-bezier(0.16, 1, 0.3, 1), left 0.28s cubic-bezier(0.16, 1, 0.3, 1), filter 0.28s ease, box-shadow 0.28s ease;
+      transition: transform 0.15s ease, width 0.28s cubic-bezier(0.16, 1, 0.3, 1), left 0.28s cubic-bezier(0.16, 1, 0.3, 1), filter 0.28s ease, box-shadow 0.28s ease, border-left-color 0.2s ease;
       transition-delay: 0s !important;
       z-index: 10;
       box-sizing: border-box;
@@ -490,6 +491,9 @@
       filter: brightness(0.96) !important;
       box-shadow: 0 4px 10px rgba(0,0,0,0.18) !important;
       z-index: 30 !important;
+    }
+    .timeline-event-block.is-stacked-behind {
+      border-left-color: transparent !important;
     }
     .timeline-event-block.is-stacked-behind .part-title,
     .timeline-event-block.is-stacked-behind .part-time,
