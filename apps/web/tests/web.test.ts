@@ -300,6 +300,15 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         return null;
       }
 
+      contains(node: any): boolean {
+        let curr = node;
+        while (curr) {
+          if (curr === this) return true;
+          curr = curr.parentNode;
+        }
+        return false;
+      }
+
       matches(selector: string): boolean {
         if (selector.startsWith('.')) {
           const cls = selector.slice(1);
@@ -346,6 +355,7 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       public type: string;
       public detail: number;
       public bubbles: boolean;
+      public relatedTarget: any = null;
       public target: any = null;
       public currentTarget: any = null;
       public _stopPropagation: boolean = false;
@@ -354,6 +364,7 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         this.type = type;
         this.detail = init?.detail ?? (type === 'dblclick' ? 2 : 1);
         this.bubbles = init?.bubbles ?? true;
+        this.relatedTarget = init?.relatedTarget ?? null;
       }
 
       stopPropagation() {
@@ -661,6 +672,28 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       const b3 = blocks[3] as any;
       expect(b3.classList.contains('is-stacked-behind')).toBe(true);
       expect(b3.style.left).toBe('50%');
+
+      // Verify unified hover behavior: hovering any underlying card triggers cluster-level hover on all cards
+      // without altering their relative z-index hierarchy
+      b1.dispatchEvent(new MockMouseEvent('mouseenter', { bubbles: false }));
+      expect(b0.classList.contains('is-cluster-hovered')).toBe(true);
+      expect(b1.classList.contains('is-cluster-hovered')).toBe(true);
+      expect(b2.classList.contains('is-cluster-hovered')).toBe(true);
+      expect(b3.classList.contains('is-cluster-hovered')).toBe(true);
+      expect(b0.style.zIndex).toBe('10');
+      expect(b1.style.zIndex).toBe('9');
+
+      // Moving cursor between cards in cluster retains hover state
+      b1.dispatchEvent(new MockMouseEvent('mouseleave', { bubbles: false, relatedTarget: b0 }));
+      expect(b0.classList.contains('is-cluster-hovered')).toBe(true);
+      expect(b1.classList.contains('is-cluster-hovered')).toBe(true);
+
+      // Leaving cluster entirely removes hover state from all cards
+      b0.dispatchEvent(new MockMouseEvent('mouseleave', { bubbles: false, relatedTarget: thuCol }));
+      expect(b0.classList.contains('is-cluster-hovered')).toBe(false);
+      expect(b1.classList.contains('is-cluster-hovered')).toBe(false);
+      expect(b2.classList.contains('is-cluster-hovered')).toBe(false);
+      expect(b3.classList.contains('is-cluster-hovered')).toBe(false);
 
       // Click card to expand
       b0.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));

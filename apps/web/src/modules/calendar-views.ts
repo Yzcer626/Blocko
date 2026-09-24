@@ -615,13 +615,14 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       hItem.style.maxWidth = `${expandedColWidth}px`;
 
       crowdedBlocks.forEach((block) => {
-        block.classList.remove('cluster-compressed', 'is-stacked-behind');
+        block.classList.remove('cluster-compressed', 'is-stacked-behind', 'is-cluster-hovered');
         block.classList.add('cluster-expanded');
         block.style.left = block.dataset.expLeft!;
         block.style.width = block.dataset.expWidth!;
         block.style.zIndex = '1';
         block.style.filter = 'none';
         block.style.boxShadow = 'none';
+        block.style.transform = 'none';
       });
 
       const onOutsideClick = (e: MouseEvent) => {
@@ -661,7 +662,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       hItem.style.maxWidth = `${BASE_COL_WIDTH}px`;
 
       crowdedBlocks.forEach((block) => {
-        block.classList.remove('cluster-expanded');
+        block.classList.remove('cluster-expanded', 'is-cluster-hovered');
         block.classList.add('cluster-compressed');
         const colIdx = Number(block.dataset.columnIndex);
         if (colIdx > 0) {
@@ -672,6 +673,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
         block.style.zIndex = block.dataset.compZindex!;
         block.style.filter = block.dataset.compFilter!;
         block.style.boxShadow = block.dataset.compShadow!;
+        block.style.transform = 'none';
       });
     }
 
@@ -768,6 +770,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       evtBlock.dataset.expShadow = 'none';
       evtBlock.dataset.isCrowded = String(isClusterCrowded);
       evtBlock.dataset.columnIndex = String(k);
+      evtBlock.dataset.clusterId = item.clusterId || 'cluster_0';
 
       evtBlock.innerHTML = `
         <div class="part-priority" data-level="0"></div>
@@ -826,6 +829,36 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
       });
 
       colEl.appendChild(evtBlock);
+    });
+
+    // Group crowded blocks by cluster for unified hover interaction
+    const clusterMap = new Map<string, HTMLElement[]>();
+    crowdedBlocks.forEach((block) => {
+      const cId = block.dataset.clusterId || 'default';
+      if (!clusterMap.has(cId)) clusterMap.set(cId, []);
+      clusterMap.get(cId)!.push(block);
+    });
+
+    clusterMap.forEach((blocks) => {
+      blocks.forEach((block) => {
+        block.addEventListener('mouseenter', () => {
+          if (block.classList.contains('cluster-compressed')) {
+            blocks.forEach((b) => b.classList.add('is-cluster-hovered'));
+          }
+        });
+
+        block.addEventListener('mouseleave', (e) => {
+          const related = e.relatedTarget as Node | null;
+          if (related && blocks.some((b) => b === related || (typeof b.contains === 'function' && b.contains(related)))) {
+            return;
+          }
+          blocks.forEach((b) => b.classList.remove('is-cluster-hovered'));
+        });
+      });
+    });
+
+    colEl.addEventListener('mouseleave', () => {
+      crowdedBlocks.forEach((b) => b.classList.remove('is-cluster-hovered'));
     });
 
     if (isDayExpanded && crowdedBlocks.length > 0) {

@@ -478,7 +478,7 @@
       flex-direction: column;
       align-items: flex-start;
     }
-    .timeline-event-block:hover {
+    .timeline-event-block:not(.cluster-compressed):hover {
       transform: translateY(-1px);
       box-shadow: 0 4px 8px rgba(0,0,0,0.12);
       z-index: 25;
@@ -486,11 +486,20 @@
     .timeline-event-block.cluster-compressed {
       cursor: pointer;
     }
+    /* In compressed state, individual cards must NOT alter z-index or lift alone */
     .timeline-event-block.cluster-compressed:hover {
-      transform: translateY(-1px);
-      filter: brightness(0.96) !important;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.18) !important;
-      z-index: 30 !important;
+      z-index: inherit;
+    }
+    /* Unified hover state: all cards in the compressed cluster elevate together as a single unit */
+    .timeline-event-block.cluster-compressed.is-cluster-hovered {
+      transform: translateY(-2px) !important;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
+    }
+    .timeline-event-block.cluster-compressed.is-cluster-hovered:not(.is-stacked-behind) {
+      box-shadow: 3px 2px 10px rgba(0, 0, 0, 0.18) !important;
+    }
+    .timeline-event-block.cluster-compressed.is-cluster-hovered.is-stacked-behind {
+      box-shadow: 3px 2px 8px rgba(0, 0, 0, 0.14) !important;
     }
     .timeline-event-block.is-stacked-behind {
       border-left-color: transparent !important;

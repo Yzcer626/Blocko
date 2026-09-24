@@ -8,6 +8,7 @@ export interface TimelineEventItem {
 export interface ColumnAllocatedItem extends TimelineEventItem {
   columnIndex: number;
   totalColumns: number;
+  clusterId?: string;
 }
 
 /**
@@ -54,7 +55,9 @@ export function layoutOverlappingTimeline(events: TimelineEventItem[]): ColumnAl
   // Allocate columns for each cluster using greedy coloring
   const result: ColumnAllocatedItem[] = [];
 
-  for (const cluster of clusters) {
+  for (let cIdx = 0; cIdx < clusters.length; cIdx++) {
+    const cluster = clusters[cIdx]!;
+    const clusterId = `cluster_${cluster[0]?.startMinute ?? 0}_${cIdx}`;
     const columns: number[] = []; // tracks the endMinute of event in column i
     const allocatedInCluster: { event: TimelineEventItem; col: number }[] = [];
 
@@ -80,7 +83,8 @@ export function layoutOverlappingTimeline(events: TimelineEventItem[]): ColumnAl
       result.push({
         ...item.event,
         columnIndex: item.col,
-        totalColumns
+        totalColumns,
+        clusterId
       });
     }
   }
