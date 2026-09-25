@@ -13,9 +13,12 @@
     "@blocko/core": "workspace:*",
     "@blocko/pal": "workspace:*",
     "@blocko/skins": "workspace:*",
-    "@blocko/ui": "workspace:*"
+    "@blocko/ui": "workspace:*",
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/core": "^8.5.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.2",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
   }
