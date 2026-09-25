@@ -10,10 +10,29 @@ export function initAuthUI(onAuthChanged?: () => void) {
   let countdownTimer: any = null;
   let remainingSeconds = 0;
   let cachedDebugCode = '';
+  let isEditingNickname = false;
+  let isConfirmingLogout = false;
+
+  // Single global click listener to close popover when clicking outside
+  document.addEventListener('click', (e) => {
+    const popover = document.getElementById('user-dropdown-popover');
+    const capsule = document.getElementById('user-profile-capsule');
+    if (!popover || popover.style.display === 'none') return;
+
+    const target = e.target as Node;
+    if (!capsule?.contains(target) && !popover.contains(target)) {
+      popover.style.display = 'none';
+      isEditingNickname = false;
+      isConfirmingLogout = false;
+      renderHeaderUser();
+    }
+  });
 
   // Render Header User Info / Login Button
   function renderHeaderUser() {
     const state = authState.getState();
+
+    // 1. Unauthenticated state
     if (!state.isAuthenticated || !state.user) {
       container!.innerHTML = `
         <button id="btn-open-auth-modal" class="btn btn-ghost user-login-btn" title="登录 / 注册云端账号">
@@ -24,132 +43,285 @@ export function initAuthUI(onAuthChanged?: () => void) {
           <span>登录 / 注册</span>
         </button>
       `;
+      return;
+    }
 
-      document.getElementById('btn-open-auth-modal')?.addEventListener('click', () => {
-        openModal();
+    // 2. Authenticated state
+    const syncDotClass =
+      state.syncStatus === 'syncing'
+        ? 'sync-dot-syncing'
+        : state.syncStatus === 'synced'
+          ? 'sync-dot-synced'
+          : state.syncStatus === 'error'
+            ? 'sync-dot-error'
+            : 'sync-dot-offline';
+
+    const syncTooltip =
+      state.syncStatus === 'syncing'
+        ? '正在同步...'
+        : state.syncStatus === 'synced'
+          ? '云端数据已同步'
+          : state.syncStatus === 'error'
+            ? '同步遇到问题，点击重试'
+            : '当前处于离线模式';
+
+    const initial = state.user.nickname ? state.user.nickname.charAt(0).toUpperCase() : '时';
+
+    // If popover already exists, do in-place update to preserve open/close state and avoid recreation
+    const existingPopover = document.getElementById('user-dropdown-popover');
+    if (existingPopover && document.getElementById('user-profile-capsule')) {
+      const nicknameEl = container!.querySelector('.user-nickname-text');
+      if (nicknameEl) nicknameEl.textContent = state.user.nickname;
+
+      const badgeEls = container!.querySelectorAll('.user-sync-badge');
+      badgeEls.forEach((b) => {
+        b.className = `user-sync-badge ${syncDotClass}`;
+        b.setAttribute('title', syncTooltip);
       });
-    } else {
-      const syncDotClass =
-        state.syncStatus === 'syncing'
-          ? 'sync-dot-syncing'
-          : state.syncStatus === 'synced'
-            ? 'sync-dot-synced'
-            : state.syncStatus === 'error'
-              ? 'sync-dot-error'
-              : 'sync-dot-offline';
 
-      const syncTooltip =
-        state.syncStatus === 'syncing'
-          ? '正在同步...'
-          : state.syncStatus === 'synced'
-            ? '云端数据已同步'
-            : state.syncStatus === 'error'
-              ? '同步遇到问题，点击重试'
-              : '当前处于离线模式';
+      const syncBadgeEl = document.getElementById('dropdown-sync-badge');
+      if (syncBadgeEl) {
+        syncBadgeEl.className = `sync-status-badge ${syncDotClass}`;
+        syncBadgeEl.textContent = syncTooltip;
+      }
 
-      const initial = state.user.nickname ? state.user.nickname.charAt(0).toUpperCase() : '时';
+      const syncTimeEl = document.getElementById('sync-last-time');
+      if (syncTimeEl) {
+        syncTimeEl.textContent = formatLastSyncTime(state.lastSyncedAt);
+      }
 
-      container!.innerHTML = `
-        <div class="user-profile-capsule" id="user-profile-capsule" tabindex="0">
-          <div class="user-avatar-circle" title="${state.user.nickname}">
-            ${initial}
-            <span class="user-sync-badge ${syncDotClass}" title="${syncTooltip}"></span>
-          </div>
-          <span class="user-nickname-text">${escapeHtml(state.user.nickname)}</span>
-          <svg class="dropdown-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M6 9l6 6 6-6"/>
-          </svg>
+      const initialEls = container!.querySelectorAll('.dropdown-avatar, .user-avatar-circle');
+      initialEls.forEach((el) => {
+        if (el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) {
+          el.firstChild.textContent = initial;
+        }
+      });
+
+      const nameEl = document.getElementById('dropdown-nickname');
+      if (nameEl) nameEl.textContent = state.user.nickname;
+
+      // Update actions panel if edit or logout confirm is active
+      renderDropdownActions(state);
+      return;
+    }
+
+    // Initial render of authenticated DOM structure
+    container!.innerHTML = `
+      <div class="user-profile-capsule" id="user-profile-capsule" tabindex="0">
+        <div class="user-avatar-circle" title="${escapeHtml(state.user.nickname)}">
+          ${initial}
+          <span class="user-sync-badge ${syncDotClass}" title="${syncTooltip}"></span>
         </div>
+        <span class="user-nickname-text">${escapeHtml(state.user.nickname)}</span>
+        <svg class="dropdown-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </div>
 
-        <!-- User Dropdown Popover -->
-        <div class="user-dropdown-popover" id="user-dropdown-popover" style="display: none;">
-          <div class="dropdown-header">
-            <div class="dropdown-avatar">${initial}</div>
-            <div class="dropdown-user-meta">
-              <div class="dropdown-name" id="dropdown-nickname">${escapeHtml(state.user.nickname)}</div>
-              <div class="dropdown-phone">${maskPhone(state.user.phone)}</div>
-            </div>
+      <!-- User Dropdown Popover -->
+      <div class="user-dropdown-popover" id="user-dropdown-popover" style="display: none;">
+        <div class="dropdown-header">
+          <div class="dropdown-avatar">${initial}</div>
+          <div class="dropdown-user-meta" id="dropdown-user-meta">
+            <div class="dropdown-name" id="dropdown-nickname">${escapeHtml(state.user.nickname)}</div>
+            <div class="dropdown-phone">${maskPhone(state.user.phone)}</div>
           </div>
-          <div class="dropdown-sync-panel">
-            <div class="sync-status-row">
-              <span class="sync-indicator-label">云端同步</span>
-              <span class="sync-status-badge ${syncDotClass}">${syncTooltip}</span>
-            </div>
-            <div class="sync-time-hint" id="sync-last-time">
-              ${formatLastSyncTime(state.lastSyncedAt)}
-            </div>
+        </div>
+        <div class="dropdown-sync-panel">
+          <div class="sync-status-row">
+            <span class="sync-indicator-label">云端同步</span>
+            <span class="sync-status-badge ${syncDotClass}" id="dropdown-sync-badge">${syncTooltip}</span>
           </div>
-          <div class="dropdown-actions">
-            <button id="btn-manual-sync" class="dropdown-item-btn">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-              </svg>
-              <span>立即同步</span>
-            </button>
-            <button id="btn-edit-profile" class="dropdown-item-btn">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-              </svg>
-              <span>修改昵称</span>
-            </button>
-            <button id="btn-logout" class="dropdown-item-btn danger-item">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
-              </svg>
-              <span>退出登录</span>
-            </button>
+          <div class="sync-time-hint" id="sync-last-time">
+            ${formatLastSyncTime(state.lastSyncedAt)}
+          </div>
+        </div>
+        <div class="dropdown-actions" id="dropdown-actions-container">
+          <button id="btn-manual-sync" class="dropdown-item-btn" type="button">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+            </svg>
+            <span>立即同步</span>
+          </button>
+          <button id="btn-edit-profile" class="dropdown-item-btn" type="button">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+            <span>修改昵称</span>
+          </button>
+          <button id="btn-logout" class="dropdown-item-btn danger-item" type="button">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+            </svg>
+            <span>退出登录</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (isEditingNickname || isConfirmingLogout) {
+      renderDropdownActions(state);
+    }
+  }
+
+  function renderDropdownActions(state: any) {
+    const actionsBox = document.getElementById('dropdown-actions-container');
+    if (!actionsBox) return;
+
+    if (isEditingNickname) {
+      actionsBox.innerHTML = `
+        <div class="dropdown-edit-row">
+          <input type="text" id="input-edit-nickname" class="form-input dropdown-edit-input" value="${escapeHtml(state.user?.nickname || '')}" maxlength="20" placeholder="新昵称" autofocus />
+          <div class="dropdown-edit-buttons">
+            <button type="button" id="btn-save-nickname" class="btn btn-primary dropdown-edit-btn">保存</button>
+            <button type="button" id="btn-cancel-nickname" class="btn btn-ghost dropdown-edit-btn">取消</button>
           </div>
         </div>
       `;
-
-      // Popover toggling
-      const capsule = document.getElementById('user-profile-capsule');
-      const popover = document.getElementById('user-dropdown-popover');
-
-      capsule?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const isHidden = popover?.style.display === 'none';
-        if (popover) popover.style.display = isHidden ? 'block' : 'none';
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!capsule?.contains(e.target as Node) && !popover?.contains(e.target as Node)) {
-          if (popover) popover.style.display = 'none';
-        }
-      });
-
-      // Manual sync
-      document.getElementById('btn-manual-sync')?.addEventListener('click', async () => {
-        const btn = document.getElementById('btn-manual-sync');
-        btn?.classList.add('syncing');
-        await syncManager.sync();
-        btn?.classList.remove('syncing');
-      });
-
-      // Edit nickname
-      document.getElementById('btn-edit-profile')?.addEventListener('click', async () => {
-        const currentName = state.user?.nickname || '';
-        const newName = window.prompt('请输入新的用户昵称（最多20字）：', currentName);
-        if (newName && newName.trim() && newName.trim() !== currentName) {
-          try {
-            await authState.updateProfile(newName.trim());
-            renderHeaderUser();
-          } catch (err: any) {
-            alert(err.message || '修改昵称失败');
-          }
-        }
-      });
-
-      // Logout
-      document.getElementById('btn-logout')?.addEventListener('click', () => {
-        if (window.confirm('确定要退出当前账号吗？离线日历数据将妥善保存在本地。')) {
-          authState.logout();
-          if (popover) popover.style.display = 'none';
-          if (onAuthChanged) onAuthChanged();
-        }
-      });
+      const input = document.getElementById('input-edit-nickname') as HTMLInputElement | null;
+      input?.focus();
+      return;
     }
+
+    if (isConfirmingLogout) {
+      actionsBox.innerHTML = `
+        <div class="dropdown-logout-confirm">
+          <div class="logout-confirm-title">确定要退出当前账号吗？</div>
+          <div class="logout-confirm-sub">离线日历数据将安全保存在本地</div>
+          <div class="logout-confirm-buttons">
+            <button type="button" id="btn-confirm-logout-yes" class="btn btn-danger dropdown-confirm-btn">确定退出</button>
+            <button type="button" id="btn-confirm-logout-no" class="btn btn-ghost dropdown-confirm-btn">取消</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    actionsBox.innerHTML = `
+      <button id="btn-manual-sync" class="dropdown-item-btn" type="button">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+        </svg>
+        <span>立即同步</span>
+      </button>
+      <button id="btn-edit-profile" class="dropdown-item-btn" type="button">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+        <span>修改昵称</span>
+      </button>
+      <button id="btn-logout" class="dropdown-item-btn danger-item" type="button">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+        </svg>
+        <span>退出登录</span>
+      </button>
+    `;
   }
+
+  // Event Delegation on container: Guarantees button clicks always execute even after re-rendering!
+  container.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+
+    // 1. Guest login button
+    if (target.closest('#btn-open-auth-modal')) {
+      e.stopPropagation();
+      openModal();
+      return;
+    }
+
+    // 2. User Capsule toggle
+    if (target.closest('#user-profile-capsule')) {
+      e.stopPropagation();
+      const popover = document.getElementById('user-dropdown-popover');
+      if (popover) {
+        const isHidden = popover.style.display === 'none';
+        popover.style.display = isHidden ? 'block' : 'none';
+        if (isHidden) {
+          isEditingNickname = false;
+          isConfirmingLogout = false;
+          renderDropdownActions(authState.getState());
+        }
+      }
+      return;
+    }
+
+    // 3. Manual Sync button
+    if (target.closest('#btn-manual-sync')) {
+      e.stopPropagation();
+      const btn = document.getElementById('btn-manual-sync');
+      btn?.classList.add('syncing');
+      await syncManager.sync();
+      btn?.classList.remove('syncing');
+      return;
+    }
+
+    // 4. Edit profile button
+    if (target.closest('#btn-edit-profile')) {
+      e.stopPropagation();
+      isEditingNickname = true;
+      renderDropdownActions(authState.getState());
+      return;
+    }
+
+    // 4.1 Save Nickname button
+    if (target.closest('#btn-save-nickname')) {
+      e.stopPropagation();
+      const input = document.getElementById('input-edit-nickname') as HTMLInputElement | null;
+      const newName = input?.value.trim();
+      if (newName) {
+        try {
+          await authState.updateProfile(newName);
+        } catch (err: any) {
+          alert(err.message || '修改昵称失败');
+        }
+      }
+      isEditingNickname = false;
+      renderHeaderUser();
+      return;
+    }
+
+    // 4.2 Cancel Nickname button
+    if (target.closest('#btn-cancel-nickname')) {
+      e.stopPropagation();
+      isEditingNickname = false;
+      renderDropdownActions(authState.getState());
+      return;
+    }
+
+    // 5. Logout button
+    if (target.closest('#btn-logout')) {
+      e.stopPropagation();
+      isConfirmingLogout = true;
+      renderDropdownActions(authState.getState());
+      return;
+    }
+
+    // 5.1 Confirm Logout Yes button
+    if (target.closest('#btn-confirm-logout-yes')) {
+      e.stopPropagation();
+      authState.logout();
+      isConfirmingLogout = false;
+      isEditingNickname = false;
+      renderHeaderUser();
+      if (onAuthChanged) onAuthChanged();
+      return;
+    }
+
+    // 5.2 Confirm Logout No button
+    if (target.closest('#btn-confirm-logout-no')) {
+      e.stopPropagation();
+      isConfirmingLogout = false;
+      renderDropdownActions(authState.getState());
+      return;
+    }
+
+    // Stop propagation inside popover to keep it open when clicking inside
+    const popover = document.getElementById('user-dropdown-popover');
+    if (popover && popover.contains(target)) {
+      e.stopPropagation();
+    }
+  });
 
   // Subscribe to auth state changes
   authState.subscribe(() => {
@@ -285,7 +457,7 @@ export function initAuthUI(onAuthChanged?: () => void) {
       </div>
     `;
 
-    // Bind event listeners
+    // Bind modal event listeners
     document.getElementById('btn-auth-modal-close')?.addEventListener('click', closeModal);
 
     // Tab buttons
