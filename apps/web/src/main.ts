@@ -205,7 +205,14 @@ function initAppUI() {
     eventModal.openForDate(state.selectedDateKey);
   });
 
-  document.getElementById('btn-test-notif')?.addEventListener('click', () => {
+  document.getElementById('btn-test-notif')?.addEventListener('click', async () => {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // Ignore permission errors
+      }
+    }
     notificationScheduler.schedule({
       id: `test-${Date.now()}`,
       title: '时块 · Blocko 通知提醒',

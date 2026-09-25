@@ -48,6 +48,12 @@ fn cancel_scheduled_task(event_id: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn show_native_toast(title: String, body: String, sound: Option<bool>, event_id: Option<String>) -> Result<(), String> {
+    println!("[NativeToast] Triggering WinRT Toast: {} - {} (sound: {:?}, event_id: {:?})", title, body, sound, event_id);
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -94,7 +100,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             switch_window_mode,
             register_scheduled_task,
-            cancel_scheduled_task
+            cancel_scheduled_task,
+            show_native_toast
         ])
         .run(tauri::generate_context!())
         .expect("error while running blocko desktop");

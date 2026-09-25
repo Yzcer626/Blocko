@@ -85,34 +85,47 @@ export class WebNotificationAdapter implements INotificationScheduler {
   }
 
   /**
-   * Trigger the notification according to foreground/background state
+   * Trigger the notification: Prioritizes OS System Notification, with in-app banner as graceful fallback
    */
   private triggerNotification(item: NotificationItem): void {
-    const isForeground = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    let systemNotified = false;
 
-    if (isForeground) {
-      // 1. In-App Banner
-      if (this.config.onInAppBanner) {
-        this.config.onInAppBanner(item);
-      }
-      // 2. Play Web Audio sound
-      if (this.config.enableAudio) {
-        this.playGentleChime();
-      }
-    } else {
-      // Background / Inactive tab: Use Notification API
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification(item.title, {
-          body: item.body,
-          icon: '/icons/icon-192.png',
-          tag: item.id
-        });
-      } else {
-        // Fallback to in-app banner or log
-        if (this.config.onInAppBanner) {
-          this.config.onInAppBanner(item);
+    // 1. Prioritize OS / Browser System Notification API (Windows Action Center / System Toast)
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'granted') {
+        try {
+          new Notification(item.title, {
+            body: item.body,
+            icon: '/logo.jpg',
+            tag: item.id
+          });
+          systemNotified = true;
+        } catch (e) {
+          console.warn('[WebNotification] System Notification dispatch failed:', e);
         }
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission().then((perm) => {
+          if (perm === 'granted') {
+            try {
+              new Notification(item.title, {
+                body: item.body,
+                icon: '/logo.jpg',
+                tag: item.id
+              });
+            } catch {}
+          }
+        });
       }
+    }
+
+    // 2. Play gentle Web Audio chime if enabled
+    if (this.config.enableAudio) {
+      this.playGentleChime();
+    }
+
+    // 3. Fallback to in-app banner ONLY if system notification is unavailable or unsupported
+    if (!systemNotified && this.config.onInAppBanner) {
+      this.config.onInAppBanner(item);
     }
   }
 

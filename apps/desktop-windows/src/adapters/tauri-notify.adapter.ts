@@ -80,7 +80,26 @@ export class TauriNotificationAdapter implements INotificationScheduler {
       sound: notification.sound,
       eventId: notification.id
     }).catch(() => {
-      // Graceful fallback
+      // Graceful fallback to HTML5 Notification in WebView2
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        if (Notification.permission === 'granted') {
+          try {
+            new Notification(notification.title, { body: notification.body });
+          } catch {
+            // Ignore notification construction errors in untrusted contexts
+          }
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then((perm) => {
+            if (perm === 'granted') {
+              try {
+                new Notification(notification.title, { body: notification.body });
+              } catch {
+                // Ignore
+              }
+            }
+          });
+        }
+      }
     });
   }
 }
