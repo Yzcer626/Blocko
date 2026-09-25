@@ -64,9 +64,11 @@ apps/mobile/ios/App/DerivedData/
 
 # 6. 本地数据库与日志 (Runtime Databases & Logs)
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 *-journal
+apps/server/data/
 logs/
 *.log
 

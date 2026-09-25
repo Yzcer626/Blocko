@@ -1,7 +1,7 @@
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { notificationScheduler, windowService } from './modules/services';
-import { loadStoredEvents } from './modules/event-store';
+import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
 import { APP_TEMPLATE_HTML } from './modules/template';
 import {
@@ -15,6 +15,8 @@ import {
 } from './modules/calendar-views';
 import { initEventModal } from './modules/event-modal';
 import { initSkinStoreAndSettings } from './modules/skin-settings';
+import { initAuthUI } from './modules/auth-modal';
+import { syncManager } from './modules/sync-manager';
 
 // Export Platform Adapters
 export { notificationScheduler, windowService };
@@ -113,6 +115,22 @@ function initAppUI() {
     renderActiveView();
   });
 
+  const authUI = initAuthUI(() => {
+    renderActiveView();
+  });
+
+  // Listen to remote changes pulled by sync manager
+  syncManager.onSyncUpdated((syncedEvents) => {
+    state.events = syncedEvents;
+    renderActiveView();
+  });
+
+  // Initialize IndexedDB offline-first storage and auto-migrate legacy data
+  initStorageEngine((loadedEvents) => {
+    state.events = loadedEvents;
+    renderActiveView();
+  });
+
   // Navigation & Toolbar Listeners
   document.querySelectorAll('.view-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -202,6 +220,7 @@ function initAppUI() {
       if (eventModal.isOpen()) eventModal.close();
       if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
       if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
+      if (authUI?.isOpen()) authUI.closeModal();
     }
   });
 

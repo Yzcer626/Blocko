@@ -41,6 +41,7 @@ export const APP_TEMPLATE_HTML = `
           <button id="btn-test-notif" class="btn btn-ghost" title="测试提醒通知">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           </button>
+          <div id="user-header-container" class="user-header-container"></div>
         </div>
       </div>
     </header>
@@ -240,5 +241,8 @@ export const APP_TEMPLATE_HTML = `
         </div>
       </div>
     </div>
+
+    <!-- Auth Modal Backdrop -->
+    <div id="auth-modal" class="blocko-modal-backdrop" style="display: none;"></div>
   </div>
 `;
