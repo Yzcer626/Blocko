@@ -1,7 +1,7 @@
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { mobileScheduler } from './modules/services';
-import { loadStoredEvents } from './modules/event-store';
+import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
 import { MOBILE_TEMPLATE_HTML } from './modules/template';
 import {
@@ -14,6 +14,8 @@ import {
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
 import { initMobileSkinStore } from './modules/skin-settings';
+import { initAuthUI } from './modules/auth-modal';
+import { syncManager } from './modules/sync-manager';
 
 export { mobileScheduler };
 
@@ -43,10 +45,6 @@ function initMobileApp() {
   };
 
   app.innerHTML = MOBILE_TEMPLATE_HTML;
-
-  initMobileSkinStore(() => {
-    renderActiveView();
-  });
 
   function renderActiveView() {
     updatePeriodLabel(state);
@@ -85,6 +83,26 @@ function initMobileApp() {
   }
 
   const eventModal = initMobileEventModal(state, () => {
+    renderActiveView();
+  });
+
+  const skinSettings = initMobileSkinStore(state, () => {
+    renderActiveView();
+  });
+
+  const authUI = initAuthUI(() => {
+    renderActiveView();
+  });
+
+  // Listen to remote changes pulled by sync manager
+  syncManager.onSyncUpdated((syncedEvents) => {
+    state.events = syncedEvents;
+    renderActiveView();
+  });
+
+  // Initialize IndexedDB offline-first storage and auto-migrate legacy data
+  initStorageEngine((loadedEvents) => {
+    state.events = loadedEvents;
     renderActiveView();
   });
 
@@ -158,6 +176,17 @@ function initMobileApp() {
 
   document.getElementById('m-btn-add')?.addEventListener('click', () => {
     eventModal.openForDate(state.selectedDateKey);
+  });
+
+  // Global Keyboard / Back key
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (eventModal.isOpen()) eventModal.close();
+      if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
+      if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
+      if (authUI?.isOpen()) authUI.closeModal();
+      if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
+    }
   });
 
   renderActiveView();

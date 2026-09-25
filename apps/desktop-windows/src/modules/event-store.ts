@@ -1,4 +1,6 @@
 import { CalendarEvent, CalendarEventSchema, generateUUID } from '@blocko/core';
+import { localDB } from '../adapters/indexeddb-storage.adapter';
+import { syncManager } from './sync-manager';
 
 export const STORAGE_KEY = 'blocko_desktop_events_v1';
 
@@ -68,5 +70,40 @@ export function loadStoredEvents(): CalendarEvent[] {
 }
 
 export function saveStoredEvents(events: CalendarEvent[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  // 1. Fast synchronous save to localStorage as cache
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  } catch (e) {
+    console.warn('[EventStore] localStorage save warning:', e);
+  }
+
+  // 2. Asynchronous persistent save to IndexedDB local-first database
+  localDB.saveEvents(events).catch((err) => {
+    console.warn('[EventStore] IndexedDB save warning:', err);
+  });
+
+  // 3. Trigger cloud sync if authenticated
+  syncManager.triggerSync();
+}
+
+/**
+ * Initialize IndexedDB and migrate legacy localStorage data
+ */
+export async function initStorageEngine(onEventsLoaded?: (events: CalendarEvent[]) => void): Promise<void> {
+  try {
+    await localDB.init();
+    const idbEvents = await localDB.getAllEvents();
+    if (idbEvents.length > 0) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(idbEvents));
+      if (onEventsLoaded) onEventsLoaded(idbEvents);
+    } else {
+      // Migrate from localStorage to IndexedDB
+      const migrated = await localDB.migrateFromLocalStorage(STORAGE_KEY);
+      if (migrated.length > 0 && onEventsLoaded) {
+        onEventsLoaded(migrated);
+      }
+    }
+  } catch (err) {
+    console.warn('[EventStore] Failed to initialize local storage engine:', err);
+  }
 }

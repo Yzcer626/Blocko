@@ -1,5 +1,8 @@
 import { DlcStoreManager, DesignTokensInjector } from '@blocko/ui';
-import { BUILTIN_SKINS } from '@blocko/skins';
+import { CalendarExporter } from '@blocko/core';
+import { BUILTIN_SKINS } from '../adapters/builtin-skins';
+import { CalendarAppContext } from './calendar-state';
+import { STORAGE_KEY } from './event-store';
 
 export function applyMobileSkinCssOverride(cssOverride?: string) {
   let styleEl = document.getElementById('blocko-skin-css') as HTMLStyleElement;
@@ -11,7 +14,10 @@ export function applyMobileSkinCssOverride(cssOverride?: string) {
   styleEl.textContent = cssOverride || '';
 }
 
-export function initMobileSkinStore(onSkinChanged?: () => void) {
+export function initMobileSkinStore(
+  ctx: CalendarAppContext,
+  onSkinOrDataChanged?: () => void
+) {
   const dlcManager = new DlcStoreManager(BUILTIN_SKINS, navigator.onLine);
   const tokensInjector = new DesignTokensInjector();
 
@@ -19,6 +25,7 @@ export function initMobileSkinStore(onSkinChanged?: () => void) {
   const savedSkinId = localStorage.getItem(SKIN_STORAGE_KEY) || 'default-light';
   const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
 
+  ctx.activeSkinId = initialSkin.id;
   dlcManager.setActiveSkin(initialSkin.id);
   tokensInjector.applyTokens(initialSkin.tokens);
   applyMobileSkinCssOverride(initialSkin.manifest?.css_override);
@@ -27,6 +34,7 @@ export function initMobileSkinStore(onSkinChanged?: () => void) {
 
   const skinModal = document.getElementById('m-skin-modal') as HTMLElement;
   const skinList = document.getElementById('m-skin-list') as HTMLElement;
+  const settingsModal = document.getElementById('settings-modal') as HTMLElement;
 
   function renderMobileSkinList() {
     if (!skinList) return;
@@ -66,11 +74,12 @@ export function initMobileSkinStore(onSkinChanged?: () => void) {
         tokensInjector.applyTokens(skin.tokens);
         applyMobileSkinCssOverride(skin.manifest?.css_override);
         dlcManager.setActiveSkin(skin.id);
+        ctx.activeSkinId = skin.id;
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);
         document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
         renderMobileSkinList();
-        onSkinChanged?.();
+        onSkinOrDataChanged?.();
       });
 
       skinList.appendChild(card);
@@ -93,5 +102,55 @@ export function initMobileSkinStore(onSkinChanged?: () => void) {
     }
   });
 
-  return { dlcManager, tokensInjector };
+  // Settings & Data Privacy Modal bindings
+  document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
+    if (settingsModal) settingsModal.style.display = 'none';
+  });
+
+  settingsModal?.addEventListener('click', (e) => {
+    if (e.target === settingsModal) {
+      settingsModal.style.display = 'none';
+    }
+  });
+
+  document.getElementById('btn-export-ics')?.addEventListener('click', () => {
+    const icsContent = CalendarExporter.exportToIcs(ctx.events);
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-mobile-calendar-${new Date().toISOString().split('T')[0]}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    const jsonContent = CalendarExporter.exportToJson({ events: ctx.events });
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-mobile-events-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
+    const confirmed = confirm('确定要物理擦除移动端本地所有日程与配置数据吗？此操作无法撤销！');
+    if (!confirmed) return;
+    localStorage.removeItem(STORAGE_KEY);
+    ctx.events = [];
+    if (settingsModal) settingsModal.style.display = 'none';
+    onSkinOrDataChanged?.();
+    alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+  });
+
+  return {
+    dlcManager,
+    tokensInjector,
+    isSkinModalOpen: () => skinModal?.style.display === 'flex',
+    closeSkinModal: () => { if (skinModal) skinModal.style.display = 'none'; },
+    isSettingsModalOpen: () => settingsModal?.style.display === 'flex',
+    closeSettingsModal: () => { if (settingsModal) settingsModal.style.display = 'none'; }
+  };
 }

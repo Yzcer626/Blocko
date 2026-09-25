@@ -1,7 +1,7 @@
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { windowAdapter, notificationAdapter } from './modules/services';
-import { loadStoredEvents } from './modules/event-store';
+import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
 import { DESKTOP_TEMPLATE_HTML } from './modules/template';
 import {
@@ -14,6 +14,8 @@ import {
 } from './modules/calendar-views';
 import { initDesktopEventModal } from './modules/event-modal';
 import { initDesktopSkinStore } from './modules/skin-settings';
+import { initAuthUI } from './modules/auth-modal';
+import { syncManager } from './modules/sync-manager';
 
 export { windowAdapter, notificationAdapter };
 
@@ -45,10 +47,6 @@ function initDesktopApp() {
   };
 
   app.innerHTML = DESKTOP_TEMPLATE_HTML;
-
-  initDesktopSkinStore(() => {
-    renderActiveView();
-  });
 
   function renderActiveView() {
     updatePeriodLabel(state);
@@ -91,6 +89,26 @@ function initDesktopApp() {
   }
 
   const eventModal = initDesktopEventModal(state, () => {
+    renderActiveView();
+  });
+
+  const skinSettings = initDesktopSkinStore(state, () => {
+    renderActiveView();
+  });
+
+  const authUI = initAuthUI(() => {
+    renderActiveView();
+  });
+
+  // Listen to remote changes pulled by sync manager
+  syncManager.onSyncUpdated((syncedEvents) => {
+    state.events = syncedEvents;
+    renderActiveView();
+  });
+
+  // Initialize IndexedDB offline-first storage and auto-migrate legacy data
+  initStorageEngine((loadedEvents) => {
+    state.events = loadedEvents;
     renderActiveView();
   });
 
@@ -175,8 +193,12 @@ function initDesktopApp() {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && eventModal.isOpen()) {
-      eventModal.close();
+    if (e.key === 'Escape') {
+      if (eventModal.isOpen()) eventModal.close();
+      if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
+      if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
+      if (authUI?.isOpen()) authUI.closeModal();
+      if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
     }
   });
 

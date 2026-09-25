@@ -1,5 +1,8 @@
 import { DlcStoreManager, DesignTokensInjector } from '@blocko/ui';
-import { BUILTIN_SKINS } from '@blocko/skins';
+import { CalendarExporter } from '@blocko/core';
+import { BUILTIN_SKINS } from '../adapters/builtin-skins';
+import { CalendarAppContext } from './calendar-state';
+import { STORAGE_KEY } from './event-store';
 
 export function applyDesktopSkinCssOverride(cssOverride?: string) {
   let styleEl = document.getElementById('blocko-skin-css') as HTMLStyleElement;
@@ -11,7 +14,10 @@ export function applyDesktopSkinCssOverride(cssOverride?: string) {
   styleEl.textContent = cssOverride || '';
 }
 
-export function initDesktopSkinStore(onSkinChanged?: () => void) {
+export function initDesktopSkinStore(
+  ctx: CalendarAppContext,
+  onSkinOrDataChanged?: () => void
+) {
   const dlcManager = new DlcStoreManager(BUILTIN_SKINS, navigator.onLine);
   const tokensInjector = new DesignTokensInjector();
 
@@ -19,6 +25,7 @@ export function initDesktopSkinStore(onSkinChanged?: () => void) {
   const savedSkinId = localStorage.getItem(SKIN_STORAGE_KEY) || 'default-light';
   const initialSkin = BUILTIN_SKINS.find((s) => s.id === savedSkinId) || BUILTIN_SKINS[0]!;
 
+  ctx.activeSkinId = initialSkin.id;
   dlcManager.setActiveSkin(initialSkin.id);
   tokensInjector.applyTokens(initialSkin.tokens);
   applyDesktopSkinCssOverride(initialSkin.manifest?.css_override);
@@ -27,6 +34,7 @@ export function initDesktopSkinStore(onSkinChanged?: () => void) {
 
   const skinStoreModal = document.getElementById('skin-store-modal') as HTMLElement;
   const skinStoreGrid = document.getElementById('skin-store-grid') as HTMLElement;
+  const settingsModal = document.getElementById('settings-modal') as HTMLElement;
 
   function renderSkinStoreGrid() {
     if (!skinStoreGrid) return;
@@ -79,11 +87,12 @@ export function initDesktopSkinStore(onSkinChanged?: () => void) {
         tokensInjector.applyTokens(skin.tokens);
         applyDesktopSkinCssOverride(skin.manifest?.css_override);
         dlcManager.setActiveSkin(skin.id);
+        ctx.activeSkinId = skin.id;
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);
         document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
         renderSkinStoreGrid();
-        onSkinChanged?.();
+        onSkinOrDataChanged?.();
       });
 
       skinStoreGrid.appendChild(card);
@@ -106,5 +115,55 @@ export function initDesktopSkinStore(onSkinChanged?: () => void) {
     }
   });
 
-  return { dlcManager, tokensInjector };
+  // Settings & Data Privacy Modal bindings
+  document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
+    if (settingsModal) settingsModal.style.display = 'none';
+  });
+
+  settingsModal?.addEventListener('click', (e) => {
+    if (e.target === settingsModal) {
+      settingsModal.style.display = 'none';
+    }
+  });
+
+  document.getElementById('btn-export-ics')?.addEventListener('click', () => {
+    const icsContent = CalendarExporter.exportToIcs(ctx.events);
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-windows-calendar-${new Date().toISOString().split('T')[0]}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    const jsonContent = CalendarExporter.exportToJson({ events: ctx.events });
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocko-windows-events-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
+    const confirmed = confirm('确定要物理擦除所有本地日程与配置数据吗？此操作无法撤销！');
+    if (!confirmed) return;
+    localStorage.removeItem(STORAGE_KEY);
+    ctx.events = [];
+    if (settingsModal) settingsModal.style.display = 'none';
+    onSkinOrDataChanged?.();
+    alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+  });
+
+  return {
+    dlcManager,
+    tokensInjector,
+    isSkinModalOpen: () => skinStoreModal?.style.display === 'flex',
+    closeSkinModal: () => { if (skinStoreModal) skinStoreModal.style.display = 'none'; },
+    isSettingsModalOpen: () => settingsModal?.style.display === 'flex',
+    closeSettingsModal: () => { if (settingsModal) settingsModal.style.display = 'none'; }
+  };
 }

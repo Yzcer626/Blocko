@@ -10,10 +10,13 @@ export const MOBILE_TEMPLATE_HTML = `
 
       <header class="mobile-header">
         <div class="header-main">
-          <img class="mobile-logo-img" src="/logo.jpg" alt="时块" />
-          <div>
-            <h1 class="mobile-title">时块</h1>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <img class="mobile-logo-img" src="/logo.jpg" alt="时块" />
+            <div>
+              <h1 class="mobile-title">时块</h1>
+            </div>
           </div>
+          <div class="user-header-container" id="user-header-container"></div>
         </div>
 
         <div class="m-view-switcher" role="tablist">
@@ -203,5 +206,49 @@ export const MOBILE_TEMPLATE_HTML = `
           <div class="m-skin-body" id="m-skin-list"></div>
         </div>
       </div>
+
+      <!-- Settings & GDPR Data Privacy Modal -->
+      <div id="settings-modal" class="blocko-modal-backdrop" style="display: none;">
+        <div class="blocko-modal">
+          <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <h3>数据备份与隐私安全</h3>
+            </div>
+            <button id="btn-settings-modal-close" class="modal-close-btn" title="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="modal-form">
+            <div class="form-group">
+              <label>数据备份与导出</label>
+              <div style="display: flex; gap: 10px; margin-top: 4px;">
+                <button type="button" id="btn-export-ics" class="btn btn-ghost" style="flex: 1;">
+                  导出标准 .ics (Apple/Google 日历)
+                </button>
+                <button type="button" id="btn-export-json" class="btn btn-ghost" style="flex: 1;">
+                  导出全量 JSON 数据
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label style="color: var(--holiday-work, #ef4444);">重置与清除本地数据</label>
+              <p style="font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-top: 2px;">
+                执行后将清空本地存储的所有日程与缓存数据，恢复至出厂初始状态。此操作不可逆。
+              </p>
+              <button type="button" id="btn-wipe-data" class="btn btn-danger" style="margin-top: 8px;">
+                清空本地所有数据
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth Modal Backdrop -->
+      <div id="auth-modal" class="blocko-modal-backdrop" style="display: none;"></div>
+
+      <!-- Account Deregistration Modal Backdrop -->
+      <div id="deregister-modal" class="blocko-modal-backdrop" style="display: none;"></div>
     </div>
 `;
