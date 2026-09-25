@@ -2,7 +2,7 @@ export const DESKTOP_TEMPLATE_HTML = `
     <div class="desktop-container">
       <header class="desktop-header">
         <div class="desktop-brand">
-          <img class="desktop-logo-img" src="/logo.jpg" alt="时块" />
+          <img class="desktop-logo-img" src="/logo.png" alt="时块" />
           <div>
             <h1 class="desktop-title">时块</h1>
           </div>

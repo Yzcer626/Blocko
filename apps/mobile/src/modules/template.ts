@@ -3,7 +3,7 @@ export const MOBILE_TEMPLATE_HTML = `
       <header class="mobile-header">
         <div class="header-main">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <img class="mobile-logo-img" src="/logo.jpg" alt="时块" />
+            <img class="mobile-logo-img" src="/logo.png" alt="时块" />
             <div>
               <h1 class="mobile-title">时块</h1>
             </div>

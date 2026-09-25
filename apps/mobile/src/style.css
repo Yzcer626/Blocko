@@ -59,7 +59,7 @@
       flex-shrink: 0;
     }
     .header-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-    .mobile-logo-img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+    .mobile-logo-img { width: 34px; height: 34px; object-fit: contain; }
     .mobile-title { font-size: 17px; font-weight: 700; color: var(--m-text); }
     .mobile-subtitle { font-size: 10.5px; color: var(--m-sub); }
 

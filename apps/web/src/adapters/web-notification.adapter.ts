@@ -96,7 +96,7 @@ export class WebNotificationAdapter implements INotificationScheduler {
         try {
           new Notification(item.title, {
             body: item.body,
-            icon: '/logo.jpg',
+            icon: '/logo.png',
             tag: item.id
           });
           systemNotified = true;
@@ -109,7 +109,7 @@ export class WebNotificationAdapter implements INotificationScheduler {
             try {
               new Notification(item.title, {
                 body: item.body,
-                icon: '/logo.jpg',
+                icon: '/logo.png',
                 tag: item.id
               });
             } catch {}

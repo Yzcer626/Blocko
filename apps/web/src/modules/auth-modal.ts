@@ -426,7 +426,7 @@ export function initAuthUI(onAuthChanged?: () => void) {
       <div class="blocko-modal auth-modal-card">
         <div class="modal-header">
           <div class="auth-header-brand">
-            <img class="auth-logo-img" src="/logo.jpg" alt="时块" />
+            <img class="auth-logo-img" src="/logo.png" alt="时块" />
             <div>
               <h3 class="auth-title">时块 · 云端账号</h3>
               <p class="auth-subtitle">多端安全同步，漫游你的时间块</p>

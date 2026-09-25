@@ -52,7 +52,7 @@
       flex-shrink: 0;
     }
     .desktop-brand { display: flex; align-items: center; gap: 14px; }
-    .desktop-logo-img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1px solid var(--card-border); }
+    .desktop-logo-img { width: 44px; height: 44px; object-fit: contain; }
     .desktop-title { font-size: 22px; font-weight: 700; color: var(--text-main); line-height: 1.15; }
     .desktop-subtitle { font-size: 12.5px; color: var(--text-sub); margin-top: 2px; }
     .desktop-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }

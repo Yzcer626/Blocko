@@ -2,7 +2,7 @@ export const APP_TEMPLATE_HTML = `
   <div class="blocko-container">
     <header class="blocko-header">
       <div class="blocko-brand">
-        <img class="blocko-logo-img" src="/logo.jpg" alt="时块" />
+        <img class="blocko-logo-img" src="/logo.png" alt="时块" />
         <div>
           <h1 class="blocko-title">时块</h1>
         </div>
