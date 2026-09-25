@@ -93,7 +93,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
   if (!headerBar || !hoursCol || !columnsGrid) return;
 
   const now = new Date();
-  headerBar.innerHTML = '<div style="width: 40px;"></div>';
+  headerBar.innerHTML = '<div style="width: 36px; flex-shrink: 0;"></div>';
   hoursCol.innerHTML = '';
   columnsGrid.innerHTML = '';
 
@@ -144,12 +144,13 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     const maxCols = allocated.reduce((m, item) => Math.max(m, item.totalColumns), 0);
 
     const targetFlex = isExpanded ? `${Math.max(1, maxCols)} 1 0%` : '1 1 0%';
-    const targetMinWidth = isExpanded ? `${Math.max(48, maxCols * 44)}px` : '40px';
+    const targetMinWidth = isExpanded ? `${Math.max(48, maxCols * 44)}px` : '0';
+    const targetWidth = isExpanded ? `${Math.max(48, maxCols * 48)}px` : 'auto';
 
     const hItem = document.createElement('div');
     hItem.className = `m-week-h-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
     hItem.style.flex = targetFlex;
-    hItem.style.width = isExpanded ? `${Math.max(48, maxCols * 48)}px` : '48px';
+    hItem.style.width = targetWidth;
     hItem.style.minWidth = targetMinWidth;
     hItem.style.maxWidth = 'none';
     hItem.innerHTML = `
@@ -165,7 +166,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     const colEl = document.createElement('div');
     colEl.className = 'm-week-c';
     colEl.style.flex = targetFlex;
-    colEl.style.width = isExpanded ? `${Math.max(48, maxCols * 48)}px` : '48px';
+    colEl.style.width = targetWidth;
     colEl.style.minWidth = targetMinWidth;
     colEl.style.maxWidth = 'none';
 
@@ -282,10 +283,21 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
   const targetDate = new Date(y!, m! - 1, d!);
   const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const lunarInfo = getLunarDateInfo(y!, m!, d!);
+  const holiday = getHolidayStatus(y!, m!, d!);
+
+  let holidayBadge = '';
+  if (holiday) {
+    holidayBadge = `<span class="m-badge ${holiday.isWork ? 'work' : 'rest'}" style="position: static; margin-left: 6px; transform: none; display: inline-block;">${holiday.name} (${holiday.isWork ? '班' : '休'})</span>`;
+  }
 
   headerBar.innerHTML = `
-    <span>${ctx.selectedDateKey} · ${dayNames[targetDate.getDay()]}</span>
-    <span style="font-size: 11px; color: var(--m-sub); font-weight: normal;">农历${lunarInfo.lunarMonthChinese}${lunarInfo.lunarDayChinese}</span>
+    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+      <div style="display: flex; align-items: center;">
+        <span style="font-weight: 700;">${ctx.selectedDateKey} · ${dayNames[targetDate.getDay()]}</span>
+        ${holidayBadge}
+      </div>
+      <span style="font-size: 11px; color: var(--m-sub); font-weight: normal;">农历${lunarInfo.lunarMonthChinese}${lunarInfo.lunarDayChinese}${lunarInfo.solarTerm ? ` · ${lunarInfo.solarTerm}` : ''}</span>
+    </div>
   `;
 
   for (let h = 0; h < 24; h++) {
@@ -296,6 +308,9 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
 
     const slot = document.createElement('div');
     slot.className = 'm-hour-slot';
+    slot.addEventListener('click', () => {
+      handlers.onOpenCreateModal(ctx.selectedDateKey);
+    });
     colArea.appendChild(slot);
   }
 

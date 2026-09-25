@@ -1,13 +1,5 @@
 export const MOBILE_TEMPLATE_HTML = `
     <div class="mobile-device-wrapper">
-      <div class="mobile-status-bar">
-        <span>09:41</span>
-        <div class="mobile-status-icons">
-          <svg class="status-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-          <svg class="status-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="2" ry="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
-        </div>
-      </div>
-
       <header class="mobile-header">
         <div class="header-main">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -47,10 +39,35 @@ export const MOBILE_TEMPLATE_HTML = `
       <main class="mobile-body">
         <!-- Month View -->
         <div id="m-view-container-month" class="m-view-container active">
-          <div class="m-weekdays">
-            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
+          <div class="m-month-matrix-wrapper">
+            <div class="m-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
+            </div>
+            <div id="m-calendar-grid" class="m-grid"></div>
           </div>
-          <div id="m-calendar-grid" class="m-grid"></div>
+
+          <div class="m-month-bottom-sheet">
+            <!-- Details Card -->
+            <section class="mobile-card m-detail-card">
+              <div class="card-title">
+                <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                选中日期历法与调休
+              </div>
+              <div id="m-selected-details" class="card-desc">
+                轻触上方日期单元格，查看农历、节气与放假安排。
+              </div>
+            </section>
+
+            <!-- Events Agenda Card -->
+            <section class="mobile-card m-agenda-card">
+              <div class="card-title" id="m-agenda-title">
+                当日日程
+              </div>
+              <div id="m-selected-events" class="m-events-list">
+                当日暂无日程
+              </div>
+            </section>
+          </div>
         </div>
 
         <!-- Week View -->
@@ -75,28 +92,6 @@ export const MOBILE_TEMPLATE_HTML = `
         <div id="m-view-container-year" class="m-view-container">
           <div id="m-year-grid" class="m-year-grid"></div>
         </div>
-
-        <!-- Details Card -->
-        <section class="mobile-card m-detail-card">
-          <div class="card-title">
-            <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            选中日期历法与调休
-          </div>
-          <div id="m-selected-details" class="card-desc">
-            轻触上方日期单元格，查看农历、节气与放假安排。
-          </div>
-        </section>
-
-        <!-- Events Agenda Card -->
-        <section class="mobile-card m-agenda-card">
-          <div class="card-title" id="m-agenda-title">
-            当日日程
-          </div>
-          <div id="m-selected-events" class="m-events-list">
-            当日暂无日程
-          </div>
-        </section>
-
       </main>
 
       <!-- Event Modal -->
