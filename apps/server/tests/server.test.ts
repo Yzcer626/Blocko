@@ -207,6 +207,87 @@ describe('Blocko Server - Auth & Database Suite', () => {
       const meData = await meRes.json();
       expect(meData.user.phone).toBe('13611112222');
     });
+
+    it('deregisters account with both password and SMS verification', async () => {
+      // 1. Register a user with password
+      const sendCodeRes = await app.request('/api/auth/send-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: '13955556666', purpose: 'register' })
+      });
+      const { debugCode } = await sendCodeRes.json();
+
+      const regRes = await app.request('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: '13955556666',
+          code: debugCode,
+          password: 'SecretPassword99!',
+          nickname: '待注销用户'
+        })
+      });
+      const { token } = await regRes.json();
+
+      // 2. Request SMS code for deregistration
+      const delCodeRes = await app.request('/api/auth/send-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: '13955556666', purpose: 'deregister' })
+      });
+      const delDebugCode = (await delCodeRes.json()).debugCode;
+
+      // 3. Attempt deregistration with WRONG password
+      const wrongPwdRes = await app.request('/api/auth/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          password: 'WrongPassword!',
+          code: delDebugCode
+        })
+      });
+      expect(wrongPwdRes.status).toBe(400);
+      expect((await wrongPwdRes.json()).error).toContain('密码');
+
+      // 4. Attempt deregistration with WRONG SMS code
+      const wrongCodeRes = await app.request('/api/auth/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          password: 'SecretPassword99!',
+          code: '000000'
+        })
+      });
+      expect(wrongCodeRes.status).toBe(400);
+      expect((await wrongCodeRes.json()).error).toContain('验证码');
+
+      // 5. Successful deregistration with BOTH correct password and correct SMS code
+      const successRes = await app.request('/api/auth/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          password: 'SecretPassword99!',
+          code: delDebugCode
+        })
+      });
+      expect(successRes.status).toBe(200);
+      expect((await successRes.json()).success).toBe(true);
+
+      // 6. User is now deleted; /api/auth/me should fail
+      const meAfterRes = await app.request('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      expect(meAfterRes.status).toBe(404);
+    });
   });
 
   describe('API Endpoints - Cloud Sync Engine', () => {

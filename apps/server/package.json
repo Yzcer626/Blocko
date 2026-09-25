@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alicloud/dypnsapi20170525": "^2.0.0",
+    "@alicloud/openapi-client": "^0.4.15",
     "@blocko/core": "workspace:*",
     "@hono/node-server": "^1.13.8",
     "better-sqlite3": "^13.0.3",

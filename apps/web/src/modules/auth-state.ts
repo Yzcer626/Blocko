@@ -239,6 +239,26 @@ class AuthStateManager {
     return data.user;
   }
 
+  async deleteAccount(password: string, code: string): Promise<void> {
+    if (!this.state.token) throw new Error('未登录');
+
+    const res = await fetch('/api/auth/delete-account', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.state.token}`
+      },
+      body: JSON.stringify({ password, code })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || '注销账号失败');
+    }
+
+    this.clearAuth();
+  }
+
   logout(): void {
     this.clearAuth();
   }

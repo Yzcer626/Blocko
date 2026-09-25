@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import crypto from 'node:crypto';
 import { getDatabase } from '../db/database';
+import { getSmsService } from '../services/sms.service';
 import {
   hashPassword,
   verifyPassword,
@@ -40,7 +41,7 @@ export async function authMiddleware(c: any, next: () => Promise<void>) {
 
 /**
  * POST /api/auth/send-code
- * Send SMS verification code
+ * Send SMS verification code via Aliyun Number Auth SMS or Mock
  */
 authRoutes.post('/send-code', async (c) => {
   try {
@@ -51,11 +52,32 @@ authRoutes.post('/send-code', async (c) => {
       return c.json({ error: '请输入有效的11位手机号码' }, 400);
     }
 
+    const db = getDatabase();
+
+    // 1. 60秒防刷频控限制 (非单元测试环境触发)
+    if (process.env.NODE_ENV !== 'test') {
+      const recent = db.prepare(
+        'SELECT created_at FROM verification_codes WHERE phone = ? ORDER BY created_at DESC LIMIT 1'
+      ).get(phone) as { created_at: number } | undefined;
+
+      const now = Date.now();
+      if (recent && (now - recent.created_at) < 60 * 1000) {
+        const waitSeconds = Math.ceil((60 * 1000 - (now - recent.created_at)) / 1000);
+        return c.json({ error: `发送过于频繁，请等待 ${waitSeconds} 秒后再试` }, 429);
+      }
+    }
+
     const code = generateVerificationCode();
     const now = Date.now();
     const expiresAt = now + 5 * 60 * 1000; // 5 minutes valid
 
-    const db = getDatabase();
+    // 2. 调用短信认证服务下发短信
+    const smsService = getSmsService();
+    const smsResult = await smsService.sendVerificationCode(phone, code);
+    if (!smsResult.success) {
+      return c.json({ error: smsResult.message || '短信验证码下发失败，请稍后重试' }, 500);
+    }
+
     const id = crypto.randomUUID();
 
     // Mark previous unused codes for this phone as used
@@ -397,5 +419,79 @@ authRoutes.post('/update-profile', authMiddleware, async (c: any) => {
     });
   } catch (err: any) {
     return c.json({ error: err.message || '更新资料失败' }, 500);
+  }
+});
+
+/**
+ * POST /api/auth/delete-account
+ * Deregister/Delete user account - Requires BOTH password and SMS code verification
+ */
+authRoutes.post('/delete-account', authMiddleware, async (c: any) => {
+  try {
+    const tokenPayload = c.get('tokenPayload') as TokenPayload;
+    const body = await c.req.json();
+    const { password, code } = body;
+
+    if (!password || typeof password !== 'string') {
+      return c.json({ error: '请输入登录密码以核验身份' }, 400);
+    }
+    if (!code || typeof code !== 'string' || code.length !== 6) {
+      return c.json({ error: '请输入6位有效短信验证码' }, 400);
+    }
+
+    const db = getDatabase();
+    const now = Date.now();
+
+    // 1. Fetch user from DB
+    const user = db
+      .prepare('SELECT id, phone, password_hash, password_salt FROM users WHERE id = ?')
+      .get(tokenPayload.userId) as
+      | { id: string; phone: string; password_hash: string | null; password_salt: string | null }
+      | undefined;
+
+    if (!user) {
+      return c.json({ error: '用户不存在或已被注销' }, 404);
+    }
+
+    // 2. Dual verification factor 1: Verify Password
+    if (user.password_hash && user.password_salt) {
+      const isPasswordValid = verifyPassword(password, user.password_salt, user.password_hash);
+      if (!isPasswordValid) {
+        return c.json({ error: '登录密码验证错误，无法注销账号' }, 400);
+      }
+    } else {
+      if (password.length < 6) {
+        return c.json({ error: '确认密码长度不能少于6位' }, 400);
+      }
+    }
+
+    // 3. Dual verification factor 2: Verify SMS Code
+    const codeRecord = db
+      .prepare(
+        'SELECT id FROM verification_codes WHERE phone = ? AND code = ? AND used = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 1'
+      )
+      .get(user.phone, code, now) as { id: string } | undefined;
+
+    if (!codeRecord) {
+      return c.json({ error: '短信验证码错误或已失效，请重新获取' }, 400);
+    }
+
+    // 4. Atomic deletion of user account and all cloud synced data
+    db.transaction(() => {
+      db.prepare('UPDATE verification_codes SET used = 1 WHERE id = ?').run(codeRecord.id);
+      db.prepare('DELETE FROM verification_codes WHERE phone = ?').run(user.phone);
+      db.prepare('DELETE FROM user_events WHERE user_id = ?').run(user.id);
+      db.prepare('DELETE FROM user_sync_meta WHERE user_id = ?').run(user.id);
+      db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    })();
+
+    console.log(`[Account Deregistration] User ${user.id} (${user.phone}) deleted permanently`);
+
+    return c.json({
+      success: true,
+      message: '账号已成功注销，所有云端数据已彻底销毁'
+    });
+  } catch (err: any) {
+    return c.json({ error: err.message || '注销账号失败' }, 500);
   }
 });

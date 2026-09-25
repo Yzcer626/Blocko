@@ -150,6 +150,7 @@ describe('Web Auth & Cloud Sync Suite', () => {
   let rootElement: MockElement;
   let userContainer: MockElement;
   let authModal: MockElement;
+  let deregisterModal: MockElement;
 
   beforeEach(() => {
     mockStorage = new MockLocalStorage();
@@ -162,14 +163,20 @@ describe('Web Auth & Cloud Sync Suite', () => {
     authModal.id = 'auth-modal';
     authModal.style.display = 'none';
 
+    deregisterModal = new MockElement('DIV');
+    deregisterModal.id = 'deregister-modal';
+    deregisterModal.style.display = 'none';
+
     rootElement = new MockElement('DIV');
     rootElement.appendChild(userContainer);
     rootElement.appendChild(authModal);
+    rootElement.appendChild(deregisterModal);
 
     (global as any).document = {
       getElementById: (id: string) => {
         if (id === 'user-header-container') return userContainer;
         if (id === 'auth-modal') return authModal;
+        if (id === 'deregister-modal') return deregisterModal;
         return rootElement.querySelector('#' + id);
       },
       addEventListener: vi.fn()
@@ -345,7 +352,65 @@ describe('Web Auth & Cloud Sync Suite', () => {
       expect(userContainer.innerHTML).toContain('user-dropdown-popover');
       expect(userContainer.innerHTML).toContain('138****9999');
       expect(userContainer.innerHTML).toContain('立即同步');
+      expect(userContainer.innerHTML).toContain('数据备份与隐私安全');
       expect(userContainer.innerHTML).toContain('退出登录');
+      expect(userContainer.innerHTML).toContain('注销账号');
+    });
+
+    it('renders data backup entry in guest mode', () => {
+      initAuthUI();
+      expect(userContainer.innerHTML).toContain('btn-user-settings-guest');
+      expect(userContainer.innerHTML).toContain('数据备份');
+    });
+
+    it('opens and closes deregister modal', () => {
+      const authUI = initAuthUI();
+      authUI?.openDeregisterModal();
+      expect(deregisterModal.style.display).toBe('flex');
+      expect(authUI?.isDeregisterOpen()).toBe(true);
+      expect(deregisterModal.innerHTML).toContain('deregister-password');
+      expect(deregisterModal.innerHTML).toContain('deregister-code');
+      expect(deregisterModal.innerHTML).toContain('btn-confirm-deregister');
+
+      authUI?.closeDeregisterModal();
+      expect(deregisterModal.style.display).toBe('none');
+      expect(authUI?.isDeregisterOpen()).toBe(false);
+    });
+
+    it('performs deleteAccount and clears authentication', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          token: 'token-to-delete',
+          user: { id: 'u-del', phone: '13812345678', nickname: '注销测试', avatar: null, createdAt: Date.now() }
+        })
+      });
+
+      await authState.loginWithPassword('13812345678', 'password123');
+      expect(authState.getState().isAuthenticated).toBe(true);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, message: '账号已注销' })
+      });
+
+      await authState.deleteAccount('password123', '123456');
+
+      expect(mockFetch).toHaveBeenLastCalledWith(
+        '/api/auth/delete-account',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer token-to-delete'
+          }),
+          body: JSON.stringify({ password: 'password123', code: '123456' })
+        })
+      );
+
+      expect(authState.getState().isAuthenticated).toBe(false);
+      expect(authState.getState().user).toBeNull();
+      expect(authState.getState().token).toBeNull();
     });
   });
 });

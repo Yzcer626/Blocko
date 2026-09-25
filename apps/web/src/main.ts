@@ -228,6 +228,7 @@ function initAppUI() {
       if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
       if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
       if (authUI?.isOpen()) authUI.closeModal();
+      if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
     }
   });
 
