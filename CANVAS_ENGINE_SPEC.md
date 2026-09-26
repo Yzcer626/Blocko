@@ -72,9 +72,14 @@ Blocko 画布（Canvas Engine）并非普通的静态日历网格，而是**承�
 | **收回预览** | `linear_grid.retract_preview` | **绝不瞬间销毁 DOM**；先将宿主标记为 `data-preview-state="closing"`，保持 DOM 挂载以完整执行皮肤定义的退场动画与平滑宽度收缩，待动画结束（`animationend` / 240ms）后解挂 DOM 并重置为 `closed` | 皮肤在 `manifest.json` 中配置 `toggle_on_reclick: true`，或用户点击卡片右上角收回按钮 |
 | **切换预览** | `linear_grid.toggle_preview` | 封装单双击防冲突与防抖状态机：初次点击 0ms 秒开；对已激活元素再次点击时启动 220ms 延时收回定时器；若侦测到快速双击则自动拦截取消收回 | 皮肤在视图配置中声明 `toggle_on_reclick: true`，画布引擎自动接管该槽位的防抖与流转 |
 | **层级跳转** | `linear_grid.jump_view` | 执行下钻视图切换（如年视图双击跳转月视图、月视图双击跳转日视图），并协调清理当前视图的预览抽屉 | 皮肤在 `navigation_jump` 中声明 `target_view` 与 `trigger` |
+| **行数自适应与卡片顺延** | `linear_grid.dynamic_month_rows` | **行高恒定不减小**：若整行为非本月日期则彻底丢弃不显（动态为 5 行）。当需显示 6 行时（如 11 月），保持基准行高（48px），驱动网格容器自适应伸展，下方卡片（日程/农历）自动下滑顺延，第 6 行平滑浮现 | 引擎自动根据日期矩阵动态计算 `--month-rows` 并协调视口高度拉伸，皮肤通过 CSS 变量定制基准行高 |
+| **全页无级折叠与还原** | `linear_grid.continuous_collapse` | 从整个视口捕获垂直滑动手势，驱动网格在全月展开态与选中行单周折叠态之间做**连续可逆的动态高度压缩与还原**，预留选中边框与高亮阴影净空 | 引擎实时计算 `collapseProgress` 并驱动几何变换，皮肤无需任何 JS |
+| **横向多月手势滑动同步** | `linear_grid.horizontal_swipe_sync` | 左右滑动手势切换时，实时同步左右相邻月份视图位移；当滑向不同行数月份时，视口高度随滑动手势比例实时做线性高度插值过渡 | 引擎三槽滑动视口（Track）硬编码驱动 |
+| **单元格文字与省略号排版** | `linear_grid.cell_typography` | 公历大数字与农历小字号严格分层；超长节日名称硬编码格式化为首 3 字加专属底基线三点下省略号 `<span class="m-dots">...</span>`（杜绝 CJK 居中省略号 `···`）；休/班角标默认硬编码透明背景仅保留极简纯色文字 | 引擎硬编码保证排版一致性，皮肤仅需通过 CSS 变量定义颜色 |
 
 > **能力与风格的解耦契约**：
-> 画布引擎硬编码负责事件捕获、时序防抖、状态机流转（`closed` -> `opening` -> `active` -> `closing` -> `closed`）及 DOM 挂载生命周期；
+> 画布引擎硬编码负责事件捕获、时序防抖、状态机流转（`closed` -> `opening` -> `active` -> `closing` -> `closed`）、5/6 行动态自适应伸展、手势平滑折叠及 DOM 挂载生命周期；
+> **上述所有操作与动力学规范严格仅硬编码于 `linear_grid` 拓扑驱动器内部，严禁扩散至 `radial_ring` 或 `free_board`**；
 > 皮肤包则无需（亦禁止）包含任何 JS 交互逻辑，仅需通过 `manifest.json` 声明调用哪项操作，并通过纯 CSS `@keyframes` 提供独有的进场与退场动画（如 `slide-in` 与 `slide-out`），实现零代码与极佳美学的统一。
 
 ### 2.3 视口根容器规范

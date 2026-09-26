@@ -35,22 +35,14 @@ export function initAuthUI(onAuthChanged?: () => void) {
   function renderHeaderUser() {
     const state = authState.getState();
 
-    // 1. Unauthenticated state
+    // 1. Unauthenticated state: circular gray board with user figure silhouette
     if (!state.isAuthenticated || !state.user) {
       container!.innerHTML = `
-        <div class="user-guest-wrap" id="user-guest-wrap">
-          <button id="btn-open-auth-modal" class="btn btn-ghost user-login-btn" title="登录 / 注册云端账号">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
-            </svg>
-            <span>登录 / 注册</span>
-          </button>
-          <button id="btn-user-settings-guest" class="btn btn-ghost user-backup-btn" title="数据备份与隐私安全">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>数据备份</span>
-          </button>
-        </div>
+        <button id="btn-open-auth-modal" class="m-avatar-btn m-avatar-guest" title="点击登录 / 注册云端账号" aria-label="用户登录">
+          <svg class="m-avatar-svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+          </svg>
+        </button>
       `;
       return;
     }
@@ -114,17 +106,13 @@ export function initAuthUI(onAuthChanged?: () => void) {
       return;
     }
 
-    // Initial render of authenticated DOM structure
+    // Initial render of authenticated DOM structure (compact circular avatar)
     container!.innerHTML = `
-      <div class="user-profile-capsule" id="user-profile-capsule" tabindex="0">
+      <div class="user-profile-capsule m-avatar-capsule" id="user-profile-capsule" tabindex="0" title="${escapeHtml(state.user.nickname)}">
         <div class="user-avatar-circle" title="${escapeHtml(state.user.nickname)}">
           ${initial}
           <span class="user-sync-badge ${syncDotClass}" title="${syncTooltip}"></span>
         </div>
-        <span class="user-nickname-text">${escapeHtml(state.user.nickname)}</span>
-        <svg class="dropdown-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M6 9l6 6 6-6"/>
-        </svg>
       </div>
 
       <!-- User Dropdown Popover -->

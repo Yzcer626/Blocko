@@ -43,18 +43,38 @@ export function updatePeriodLabel(ctx: CalendarAppContext) {
   }
 }
 
-export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
-  const grid = document.getElementById('m-calendar-grid');
-  if (!grid) return;
-  grid.innerHTML = '';
+export function getMonthMatrix(year: number, month: number): MonthMatrixCell[] {
+  const rawCells = generateMonthMatrix(year, month, true);
+  const cells: MonthMatrixCell[] = [];
+  for (let i = 0; i < rawCells.length; i += 7) {
+    const row = rawCells.slice(i, i + 7);
+    // 如果一整行为非本月时，该行不显示
+    if (row.some((c) => c.isCurrentMonth)) {
+      cells.push(...row);
+    }
+  }
+  return cells;
+}
 
-  const cells = generateMonthMatrix(ctx.currentYear, ctx.currentMonth, true);
+function renderSingleMonthGrid(
+  gridEl: HTMLElement,
+  year: number,
+  month: number,
+  selectedDateKey: string,
+  events: CalendarEvent[],
+  handlers: MobileViewHandlers,
+  isCurrent: boolean
+) {
+  gridEl.innerHTML = '';
+  const cells = getMonthMatrix(year, month);
   const rowCount = Math.ceil(cells.length / 7);
-  grid.style.setProperty('--month-rows', String(rowCount));
+  gridEl.style.setProperty('--month-rows', String(rowCount));
+  gridEl.style.setProperty('--grid-rows', String(rowCount));
+  gridEl.dataset.rows = String(rowCount);
 
   cells.forEach((cell: MonthMatrixCell) => {
     const cellEl = document.createElement('div');
-    const isSelected = cell.dateKey === ctx.selectedDateKey;
+    const isSelected = isCurrent && cell.dateKey === selectedDateKey;
     cellEl.className = `m-cell ${!cell.isCurrentMonth ? 'other' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
 
     let badgeHtml = '';
@@ -64,24 +84,90 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHan
         : `<span class="m-badge rest">休</span>`;
     }
 
-    const dayEvts = getEventsForDay(ctx.events, cell.dateKey);
+    const dayEvts = getEventsForDay(events, cell.dateKey);
     const dotHtml = dayEvts.length > 0 ? `<span class="m-cell-dot"></span>` : '';
+
+    // 只有节日当天才显示节日全名，其余放假调休天不显示
+    const cellFestivals: string[] = cell.lunar.festivals || [];
+    const hasFestival = cellFestivals.length > 0;
+    const hasTerm = Boolean(cell.lunar.solarTerm);
+
+    let lunarText: string = cell.displayLunarText || '';
+    let lunarClass = 'm-lunar';
+    if (hasFestival && cellFestivals[0]) {
+      const fName = cellFestivals[0];
+      // 节日全名显示，若长于3个字（如“全民国防教育日”），截取前3字并加上专属下省略号“...”
+      lunarText = fName.length > 3 ? `${fName.slice(0, 3)}<span class="m-dots">...</span>` : fName;
+      lunarClass = 'm-lunar festival';
+    } else if (hasTerm) {
+      lunarClass = 'm-lunar term';
+    }
 
     cellEl.innerHTML = `
       ${badgeHtml}
       <strong>${cell.day}</strong>
-      <span class="m-lunar ${cell.lunar.solarTerm ? 'term' : ''}">${cell.displayLunarText}</span>
+      <span class="${lunarClass}">${lunarText}</span>
       ${dotHtml}
     `;
 
-    cellEl.addEventListener('click', () => {
-      document.querySelectorAll('.m-cell').forEach((c) => c.classList.remove('selected'));
-      cellEl.classList.add('selected');
-      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
-    });
+    if (isCurrent) {
+      cellEl.addEventListener('click', () => {
+        document.querySelectorAll('#m-calendar-grid .m-cell').forEach((c) => c.classList.remove('selected'));
+        cellEl.classList.add('selected');
+        handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+      });
+    }
 
-    grid.appendChild(cellEl);
+    gridEl.appendChild(cellEl);
   });
+}
+
+export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
+  const currGrid = document.getElementById('m-calendar-grid');
+  if (!currGrid) return;
+
+  // Previous month calculation
+  let prevM = ctx.currentMonth - 1;
+  let prevY = ctx.currentYear;
+  if (prevM < 1) {
+    prevM = 12;
+    prevY--;
+  }
+
+  // Next month calculation
+  let nextM = ctx.currentMonth + 1;
+  let nextY = ctx.currentYear;
+  if (nextM > 12) {
+    nextM = 1;
+    nextY++;
+  }
+
+  // Render current month
+  renderSingleMonthGrid(currGrid, ctx.currentYear, ctx.currentMonth, ctx.selectedDateKey, ctx.events, handlers, true);
+
+  // Render prev and next months synchronously for real-time swipe dragging
+  const prevGrid = document.getElementById('m-calendar-grid-prev');
+  if (prevGrid) {
+    renderSingleMonthGrid(prevGrid, prevY, prevM, ctx.selectedDateKey, ctx.events, handlers, false);
+  }
+
+  const nextGrid = document.getElementById('m-calendar-grid-next');
+  if (nextGrid) {
+    renderSingleMonthGrid(nextGrid, nextY, nextM, ctx.selectedDateKey, ctx.events, handlers, false);
+  }
+
+  // Update selected row index and row height variables for vertical folding
+  const cells = getMonthMatrix(ctx.currentYear, ctx.currentMonth);
+  const rowCount = Math.ceil(cells.length / 7);
+  const selectedIdx = cells.findIndex((c) => c.dateKey === ctx.selectedDateKey);
+  const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
+
+  const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
+  if (matrixWrapper) {
+    matrixWrapper.style.setProperty('--month-rows', String(rowCount));
+    matrixWrapper.style.setProperty('--selected-row-idx', String(selectedRow));
+    matrixWrapper.dataset.rows = String(rowCount);
+  }
 }
 
 export const TIMELINE_PAD_TOP = 10;
@@ -428,6 +514,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
 
 export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
   const det = document.getElementById('m-selected-details');
+  const heading = document.getElementById('m-selected-date-heading');
   const eventsList = document.getElementById('m-selected-events');
   const agendaTitle = document.getElementById('m-agenda-title');
 
@@ -437,16 +524,90 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
   const lunar = getLunarDateInfo(y, m, d);
   const holiday = getHolidayStatus(y, m, d);
 
+  // Concrete date without weekday
+  if (heading) {
+    heading.textContent = `${y}年${m}月${d}日`;
+  }
+
+  // 只有节日当天才显示节日，其余因该节日放假的天不显示
+  const festivals: string[] = lunar.festivals || [];
+  const solarTerm = lunar.solarTerm;
+  const hasFestivalOrTerm = festivals.length > 0 || Boolean(solarTerm);
+
+  // 下方时间卡片农历中不把农历时间改为节日，保持原有农历格式
   if (det) {
     det.innerHTML = `
-      <div style="font-weight: 700; color: #0f172a; margin-bottom: 3px;">${ctx.selectedDateKey} (${lunar.yearGanZhi}【${lunar.yearShengXiao}】年)</div>
-      <div>农历：${lunar.lunarMonthChinese}${lunar.lunarDayChinese} | 节气：${lunar.solarTerm || '无'}</div>
-      <div>休班状态：${holiday ? `${holiday.name} (${holiday.isWork ? '调休补班' : '放假'})` : '正常工作日/周末'}</div>
+      <div class="m-lunar-date-text">
+        <span>农历 ${lunar.lunarMonthChinese}${lunar.lunarDayChinese}</span>
+        <span class="m-lunar-year-text">${lunar.yearGanZhi}${lunar.yearShengXiao}年</span>
+      </div>
     `;
   }
 
+  // Update selected row index on matrix wrapper so fold position syncs immediately
+  const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
+  if (matrixWrapper) {
+    const cells = getMonthMatrix(ctx.currentYear, ctx.currentMonth);
+    const selectedIdx = cells.findIndex((c) => c.dateKey === ctx.selectedDateKey);
+    const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
+    const rowCount = Math.ceil(cells.length / 7);
+    matrixWrapper.style.setProperty('--selected-row-idx', String(selectedRow));
+    matrixWrapper.style.setProperty('--month-rows', String(rowCount));
+    matrixWrapper.dispatchEvent(new CustomEvent('month-row-changed', { detail: { selectedRow } }));
+  }
+
+  // Festival & Solar Term card (conditionally shown below date card, minimalist style)
+  const festivalCard = document.getElementById('m-festival-card');
+  const festivalDetails = document.getElementById('m-festival-details');
+
+  if (festivalCard) {
+    if (hasFestivalOrTerm) {
+      festivalCard.style.display = 'block';
+
+      // 节气卡片边缘使用节气字颜色(#0284c7)，节日卡片边缘使用节日橙红色
+      if (festivals.length > 0) {
+        festivalCard.classList.remove('is-term');
+        festivalCard.classList.add('is-festival');
+        festivalCard.style.borderLeftColor = 'var(--m-festival-color, #ea580c)';
+      } else {
+        festivalCard.classList.remove('is-festival');
+        festivalCard.classList.add('is-term');
+        festivalCard.style.borderLeftColor = 'var(--m-term-color, #0284c7)';
+      }
+
+      if (festivalDetails) {
+        const rows: string[] = [];
+
+        festivals.forEach((fName) => {
+          rows.push(`
+            <div class="m-festival-row">
+              <span class="m-festival-name">${fName}</span>
+              <span class="m-festival-badge">节日</span>
+            </div>
+          `);
+        });
+
+        if (solarTerm) {
+          rows.push(`
+            <div class="m-festival-row">
+              <span class="m-festival-name">${solarTerm}</span>
+              <span class="m-festival-badge">节气</span>
+            </div>
+          `);
+        }
+
+        festivalDetails.innerHTML = rows.join('');
+      }
+    } else {
+      festivalCard.style.display = 'none';
+      if (festivalDetails) {
+        festivalDetails.innerHTML = '';
+      }
+    }
+  }
+
   if (agendaTitle) {
-    agendaTitle.textContent = `${ctx.selectedDateKey} 日程列表`;
+    agendaTitle.textContent = `${m}月${d}日 日程安排`;
   }
 
   if (eventsList) {

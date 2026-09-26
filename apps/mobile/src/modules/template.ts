@@ -1,61 +1,52 @@
 export const MOBILE_TEMPLATE_HTML = `
     <div class="mobile-device-wrapper">
       <header class="mobile-header">
-        <div class="header-main">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <img class="mobile-logo-img" src="/logo.png" alt="时块" />
-            <div>
-              <h1 class="mobile-title">时块</h1>
-            </div>
+        <div class="mobile-top-bar">
+          <div class="m-bar-left">
+            <span id="m-period-label" class="m-month-text"></span>
           </div>
-          <div class="user-header-container" id="user-header-container"></div>
-        </div>
-
-        <div class="m-view-switcher" role="tablist">
-          <button class="m-view-tab" data-view="day" id="m-tab-day">日</button>
-          <button class="m-view-tab" data-view="week" id="m-tab-week">周</button>
-          <button class="m-view-tab active" data-view="month" id="m-tab-month">月</button>
-          <button class="m-view-tab" data-view="year" id="m-tab-year">年</button>
-        </div>
-
-        <div class="mobile-month-nav">
-          <button id="m-btn-prev" class="m-btn" title="上个周期">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
-          </button>
-          <span id="m-period-label" class="m-month-text"></span>
-          <button id="m-btn-next" class="m-btn" title="下个周期">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-          </button>
-          <button id="m-btn-today" class="m-btn m-btn-primary">今</button>
-          <button id="m-btn-skin" class="m-btn" title="个性化外观">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-          </button>
-          <button id="m-btn-add" class="m-btn m-btn-accent" title="新建日程">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
+          <div class="m-bar-right">
+            <button id="m-btn-skin" class="m-btn m-btn-circle" title="皮肤商店与外观">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            </button>
+            <div class="user-header-container" id="user-header-container"></div>
+          </div>
         </div>
       </header>
 
       <main class="mobile-body">
         <!-- Month View -->
         <div id="m-view-container-month" class="m-view-container active">
-          <div class="m-month-matrix-wrapper">
+          <div class="m-month-matrix-wrapper" id="m-month-matrix-wrapper">
             <div class="m-weekdays">
               <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
             </div>
-            <div id="m-calendar-grid" class="m-grid"></div>
+            <div class="m-month-swiper-viewport" id="m-month-swiper-viewport">
+              <div class="m-month-fold-wrapper" id="m-month-fold-wrapper">
+                <div class="m-month-swiper-track" id="m-month-swiper-track">
+                  <div class="m-grid m-grid-prev" id="m-calendar-grid-prev"></div>
+                  <div class="m-grid m-grid-curr" id="m-calendar-grid"></div>
+                  <div class="m-grid m-grid-next" id="m-calendar-grid-next"></div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="m-month-bottom-sheet">
             <!-- Details Card -->
             <section class="mobile-card m-detail-card">
-              <div class="card-title">
+              <div class="card-title" id="m-detail-card-title">
                 <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                选中日期历法与调休
+                <span id="m-selected-date-heading">当日历法</span>
               </div>
               <div id="m-selected-details" class="card-desc">
-                轻触上方日期单元格，查看农历、节气与放假安排。
+                轻触上方日期单元格查看详情。
               </div>
+            </section>
+
+            <!-- Festival & Solar Term Card (Conditionally shown, minimalist) -->
+            <section class="mobile-card m-festival-card" id="m-festival-card" style="display: none;">
+              <div id="m-festival-details" class="m-festival-details"></div>
             </section>
 
             <!-- Events Agenda Card -->
@@ -93,6 +84,32 @@ export const MOBILE_TEMPLATE_HTML = `
           <div id="m-year-grid" class="m-year-grid"></div>
         </div>
       </main>
+
+      <!-- Bottom-Left Floating View Selector FAB (Morphs from circle into segmented selector box) -->
+      <div class="m-view-fab-container is-collapsed" id="m-view-fab-container">
+        <!-- Collapsed Circular Trigger Button (No Arrow) -->
+        <button class="m-view-fab-trigger" id="m-view-fab-trigger" title="切换视图" aria-label="切换视图">
+          <span class="m-fab-current-badge" id="m-fab-current-view">月</span>
+        </button>
+
+        <!-- Expanded Selection Box (Segmented Options: 日, 周, 月, 年) -->
+        <div class="m-view-selector-box" id="m-view-selector-box">
+          <button class="m-view-tab" data-view="day" id="m-tab-day">日</button>
+          <button class="m-view-tab" data-view="week" id="m-tab-week">周</button>
+          <button class="m-view-tab active" data-view="month" id="m-tab-month">月</button>
+          <button class="m-view-tab" data-view="year" id="m-tab-year">年</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Floating Action Cluster (Today & Add Event) -->
+      <div class="m-fab-right-cluster" id="m-fab-right-cluster">
+        <button id="m-btn-today" class="m-fab-today" title="回到今日" style="display: none;">
+          <span>今</span>
+        </button>
+        <button id="m-btn-add" class="m-fab-add" title="新建日程">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
 
       <!-- Event Modal -->
       <div id="m-event-modal" class="m-modal-backdrop" style="display: none;">
