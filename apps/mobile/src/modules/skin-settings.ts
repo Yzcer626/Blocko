@@ -3,6 +3,13 @@ import { CalendarExporter } from '@blocko/core';
 import { BUILTIN_SKINS } from '../adapters/builtin-skins';
 import { CalendarAppContext } from './calendar-state';
 import { STORAGE_KEY } from './event-store';
+import {
+  BlockoAlarm,
+  getDeviceBrandInfo,
+  getPermissionDiagnostics,
+  openAutoStartSetting,
+  syncAllEventsToScheduler
+} from './services';
 
 export function applyMobileSkinCssOverride(cssOverride?: string) {
   let styleEl = document.getElementById('blocko-skin-css') as HTMLStyleElement;
@@ -103,6 +110,10 @@ export function initMobileSkinStore(
   });
 
   // Settings & Data Privacy Modal bindings
+  document.getElementById('m-btn-settings')?.addEventListener('click', () => {
+    if (settingsModal) settingsModal.style.display = 'flex';
+  });
+
   document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
     if (settingsModal) settingsModal.style.display = 'none';
   });
@@ -133,6 +144,115 @@ export function initMobileSkinStore(
     a.download = `blocko-mobile-events-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  });
+
+  // ==========================================
+  // 提醒防漏检 / 权限自检诊断模块交互
+  // ==========================================
+  async function refreshDiagnostics() {
+    try {
+      const [brandInfo, diag] = await Promise.all([
+        getDeviceBrandInfo(),
+        getPermissionDiagnostics()
+      ]);
+
+      const badgeEl = document.getElementById('m-diag-device-badge');
+      if (badgeEl) {
+        badgeEl.textContent = brandInfo.displayName;
+      }
+
+      // Notification perm
+      const dotNotify = document.getElementById('dot-perm-notify');
+      const statusNotify = document.getElementById('status-perm-notify');
+      const btnFixNotify = document.getElementById('btn-fix-perm-notify') as HTMLButtonElement | null;
+      if (diag.notificationsEnabled) {
+        dotNotify?.classList.add('ok');
+        dotNotify?.classList.remove('warn', 'error');
+        if (statusNotify) statusNotify.textContent = '已开启 (正常)';
+        if (btnFixNotify) {
+          btnFixNotify.textContent = '已开启';
+          btnFixNotify.disabled = true;
+        }
+      } else {
+        dotNotify?.classList.add('warn');
+        dotNotify?.classList.remove('ok');
+        if (statusNotify) statusNotify.textContent = '未开启 (无提醒)';
+        if (btnFixNotify) {
+          btnFixNotify.textContent = '去开启通知';
+          btnFixNotify.disabled = false;
+        }
+      }
+
+      // Battery whitelist
+      const dotBattery = document.getElementById('dot-perm-battery');
+      const statusBattery = document.getElementById('status-perm-battery');
+      const btnFixBattery = document.getElementById('btn-fix-perm-battery') as HTMLButtonElement | null;
+      if (diag.batteryOptimizationsIgnored) {
+        dotBattery?.classList.add('ok');
+        dotBattery?.classList.remove('warn', 'error');
+        if (statusBattery) statusBattery.textContent = '已加白 (高可靠)';
+        if (btnFixBattery) {
+          btnFixBattery.textContent = '已加白';
+          btnFixBattery.disabled = true;
+        }
+      } else {
+        dotBattery?.classList.add('warn');
+        dotBattery?.classList.remove('ok');
+        if (statusBattery) statusBattery.textContent = '受省电限制';
+        if (btnFixBattery) {
+          btnFixBattery.textContent = '一键申请加白';
+          btnFixBattery.disabled = false;
+        }
+      }
+
+      // Autostart guide
+      const descAutostart = document.getElementById('desc-perm-autostart');
+      if (descAutostart && brandInfo.guideText) {
+        descAutostart.textContent = brandInfo.guideText;
+      }
+
+      // RTC alarms
+      const statusRtc = document.getElementById('status-perm-rtc');
+      if (statusRtc) {
+        statusRtc.textContent = `${diag.pendingAlarmsCount} 个待响闹钟`;
+      }
+    } catch (err) {
+      console.warn('[Diagnostics] Failed refreshing diagnostics:', err);
+    }
+  }
+
+  document.getElementById('btn-fix-perm-notify')?.addEventListener('click', async () => {
+    await BlockoAlarm.openNotificationSettings();
+  });
+
+  document.getElementById('btn-fix-perm-battery')?.addEventListener('click', async () => {
+    await BlockoAlarm.requestIgnoreBatteryOptimizations();
+    setTimeout(refreshDiagnostics, 1200);
+  });
+
+  document.getElementById('btn-fix-perm-autostart')?.addEventListener('click', async () => {
+    await openAutoStartSetting();
+  });
+
+  document.getElementById('btn-resync-alarms')?.addEventListener('click', () => {
+    syncAllEventsToScheduler(ctx.events);
+    alert('已根据最新日程重新向系统硬件 RTC 注册所有未来闹钟！');
+    setTimeout(refreshDiagnostics, 400);
+  });
+
+  const settingsObserver = new MutationObserver(() => {
+    if (settingsModal && settingsModal.style.display === 'flex') {
+      refreshDiagnostics();
+    }
+  });
+  if (settingsModal) {
+    settingsObserver.observe(settingsModal, { attributes: true, attributeFilter: ['style'] });
+  }
+
+  window.addEventListener('focus', () => {
+    if (settingsModal && settingsModal.style.display === 'flex') {
+      refreshDiagnostics();
+    }
   });
 
   document.getElementById('btn-wipe-data')?.addEventListener('click', () => {

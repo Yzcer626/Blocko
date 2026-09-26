@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
+import com.flexcal.blocko.plugins.AlarmPlugin;
 
 public class AlarmReceiver extends BroadcastReceiver {
     private static final String TAG = "AlarmReceiver";
@@ -109,6 +110,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 
             notificationManager.notify(eventId.hashCode(), builder.build());
             Log.d(TAG, "Notification successfully displayed: " + title);
+            AlarmPlugin.removeAlarmFromPrefs(context, eventId);
         } catch (Exception e) {
             Log.e(TAG, "Error in AlarmReceiver onReceive", e);
         } finally {

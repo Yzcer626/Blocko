@@ -9,6 +9,9 @@ export const MOBILE_TEMPLATE_HTML = `
             <button id="m-btn-skin" class="m-btn m-btn-circle" title="皮肤商店与外观">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
             </button>
+            <button id="m-btn-settings" class="m-btn m-btn-circle" title="设置与提醒诊断">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
             <div class="user-header-container" id="user-header-container"></div>
           </div>
         </div>
@@ -331,19 +334,99 @@ export const MOBILE_TEMPLATE_HTML = `
         </div>
       </div>
 
-      <!-- Settings & GDPR Data Privacy Modal -->
+      <!-- Settings & Diagnostics Modal -->
       <div id="settings-modal" class="blocko-modal-backdrop" style="display: none;">
-        <div class="blocko-modal">
+        <div class="blocko-modal m-settings-diag-modal">
           <div class="modal-header">
             <div style="display: flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              <h3>数据备份与隐私安全</h3>
+              <h3>系统设置与提醒诊断</h3>
             </div>
             <button id="btn-settings-modal-close" class="modal-close-btn" title="关闭">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
           <div class="modal-form">
+            <!-- 1. 提醒防漏检 / 权限诊断模块 -->
+            <div class="m-diag-section">
+              <div class="m-diag-header">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span class="m-diag-title">提醒防漏检 / 权限诊断</span>
+                </div>
+                <span id="m-diag-device-badge" class="m-diag-badge">检测中...</span>
+              </div>
+              <p class="m-diag-intro">
+                为确保多任务划掉、锁屏待机或断网时系统硬件闹钟依然准时唤醒，请确认以下关键权限：
+              </p>
+
+              <!-- Diagnostic Item 1: 系统通知权限 -->
+              <div class="m-diag-card">
+                <div class="m-diag-card-top">
+                  <div class="m-diag-card-label">
+                    <span class="m-diag-status-dot" id="dot-perm-notify"></span>
+                    <span class="m-diag-item-name">系统通知权限</span>
+                  </div>
+                  <span class="m-diag-status-text" id="status-perm-notify">检测中</span>
+                </div>
+                <div class="m-diag-card-desc">到期弹出系统横幅、通知栏横幅和锁屏声音震动</div>
+                <div class="m-diag-card-act">
+                  <button type="button" id="btn-fix-perm-notify" class="m-diag-btn">去开启通知</button>
+                </div>
+              </div>
+
+              <!-- Diagnostic Item 2: 原生电池优化白名单 -->
+              <div class="m-diag-card">
+                <div class="m-diag-card-top">
+                  <div class="m-diag-card-label">
+                    <span class="m-diag-status-dot" id="dot-perm-battery"></span>
+                    <span class="m-diag-item-name">忽略电池优化 (白名单)</span>
+                  </div>
+                  <span class="m-diag-status-text" id="status-perm-battery">检测中</span>
+                </div>
+                <div class="m-diag-card-desc">穿透 Android 原生 Doze 深度休眠，保障待机准时响铃</div>
+                <div class="m-diag-card-act">
+                  <button type="button" id="btn-fix-perm-battery" class="m-diag-btn">一键申请加白</button>
+                </div>
+              </div>
+
+              <!-- Diagnostic Item 3: 厂商专属自启动管理 -->
+              <div class="m-diag-card">
+                <div class="m-diag-card-top">
+                  <div class="m-diag-card-label">
+                    <span class="m-diag-status-dot" id="dot-perm-autostart"></span>
+                    <span class="m-diag-item-name">厂商自启动与后台驻留</span>
+                  </div>
+                  <span class="m-diag-status-text" id="status-perm-autostart">需确认</span>
+                </div>
+                <div class="m-diag-card-desc" id="desc-perm-autostart">
+                  识别手机品牌，防止从多任务卡片划掉后被系统强行终止。
+                </div>
+                <div class="m-diag-card-act">
+                  <button type="button" id="btn-fix-perm-autostart" class="m-diag-btn m-diag-btn-primary">前往自启动管理</button>
+                </div>
+              </div>
+
+              <!-- Diagnostic Item 4: 本地硬件 RTC 状态与自愈 -->
+              <div class="m-diag-card">
+                <div class="m-diag-card-top">
+                  <div class="m-diag-card-label">
+                    <span class="m-diag-status-dot ok" id="dot-perm-rtc"></span>
+                    <span class="m-diag-item-name">本地硬件 RTC 调度</span>
+                  </div>
+                  <span class="m-diag-status-text" id="status-perm-rtc">0 个待响闹钟</span>
+                </div>
+                <div class="m-diag-card-desc">
+                  绑定系统底层硬件芯片与关机自愈服务，不常驻后台，零额外电量消耗。
+                </div>
+                <div class="m-diag-card-act">
+                  <button type="button" id="btn-resync-alarms" class="m-diag-btn">重新校准所有提醒</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--card-border, rgba(0,0,0,0.06)); margin: 4px 0;"></div>
+
             <div class="form-group">
               <label>数据备份与导出</label>
               <div style="display: flex; gap: 10px; margin-top: 4px;">
@@ -356,12 +439,12 @@ export const MOBILE_TEMPLATE_HTML = `
               </div>
             </div>
 
-            <div class="form-group" style="margin-top: 14px;">
+            <div class="form-group" style="margin-top: 10px;">
               <label style="color: var(--holiday-work, #ef4444);">重置与清除本地数据</label>
               <p style="font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-top: 2px;">
                 执行后将清空本地存储的所有日程与缓存数据，恢复至出厂初始状态。此操作不可逆。
               </p>
-              <button type="button" id="btn-wipe-data" class="btn btn-danger" style="margin-top: 8px;">
+              <button type="button" id="btn-wipe-data" class="btn btn-danger" style="margin-top: 6px;">
                 清空本地所有数据
               </button>
             </div>

@@ -1,7 +1,7 @@
 import { CalendarEvent, CalendarEventSchema, EventStatus, generateUUID } from '@blocko/core';
 import { CalendarAppContext, formatMinutesToTime } from './calendar-state';
 import { saveStoredEvents } from './event-store';
-import { mobileScheduler, initNotificationSystem, ensureNotificationPermission } from './services';
+import { mobileScheduler, initNotificationSystem, ensureNotificationPermission, checkAndPromptRemindersExemptionIfNeeded } from './services';
 
 export interface MobileModalController {
   openForDate: (dateKey: string, initialMinute?: number) => void;
@@ -498,6 +498,7 @@ export function initMobileEventModal(
     e.stopPropagation();
     blurActiveInput();
     ensureNotificationPermission(true).catch(() => {});
+    checkAndPromptRemindersExemptionIfNeeded().catch(() => {});
     openCustomPicker('事件提醒 (可多选)', REMINDER_OPTIONS, reminderInput?.value || '-1', (val) => {
       setReminder(val);
     }, true);
@@ -677,6 +678,7 @@ export function initMobileEventModal(
     // Schedule all active reminders
     if (reminders.length > 0) {
       ensureNotificationPermission(false).catch(() => {});
+      checkAndPromptRemindersExemptionIfNeeded().catch(() => {});
       const now = Date.now();
       for (const r of reminders) {
         let triggerTime = startTimestamp - r.minutes_before * 60 * 1000;
