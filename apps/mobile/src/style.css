@@ -1619,6 +1619,69 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    .user-trigger-wrap {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Minimalist pure-text user menu popover without icons/emoji */
+    .user-dropdown-popover.m-user-menu-popover {
+      width: 108px;
+      min-width: 100px;
+      padding: 5px;
+      border-radius: 10px;
+      background: var(--card-bg, #ffffff);
+      border: 1px solid var(--card-border, #e2e8f0);
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 4px 6px -2px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme='dark'] .user-dropdown-popover.m-user-menu-popover {
+      background: var(--card-bg, #1e293b);
+      border-color: var(--card-border, #334155);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+
+    .m-clean-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dropdown-item-btn.m-clean-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 38px;
+      padding: 0;
+      margin: 0;
+      border-radius: 7px;
+      background: transparent;
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-main, #0f172a);
+      cursor: pointer;
+      text-align: center;
+      gap: 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .dropdown-item-btn.m-clean-item:active,
+    .dropdown-item-btn.m-clean-item:hover {
+      background: var(--cell-hover, #f1f5f9);
+      color: var(--primary, #3b82f6);
+    }
+    [data-theme='dark'] .dropdown-item-btn.m-clean-item {
+      color: var(--text-main, #f8fafc);
+    }
+    [data-theme='dark'] .dropdown-item-btn.m-clean-item:active,
+    [data-theme='dark'] .dropdown-item-btn.m-clean-item:hover {
+      background: var(--cell-hover, #334155);
+      color: var(--primary, #60a5fa);
+    }
+
     .dropdown-header {
       display: flex;
       align-items: center;

@@ -110,10 +110,6 @@ export function initMobileSkinStore(
   });
 
   // Settings & Data Privacy Modal bindings
-  document.getElementById('m-btn-settings')?.addEventListener('click', () => {
-    if (settingsModal) settingsModal.style.display = 'flex';
-  });
-
   document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
     if (settingsModal) settingsModal.style.display = 'none';
   });
