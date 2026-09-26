@@ -71,6 +71,8 @@ function renderSingleMonthGrid(
   gridEl.style.setProperty('--month-rows', String(rowCount));
   gridEl.style.setProperty('--grid-rows', String(rowCount));
   gridEl.dataset.rows = String(rowCount);
+  gridEl.dataset.year = String(year);
+  gridEl.dataset.month = String(month);
 
   cells.forEach((cell: MonthMatrixCell) => {
     const cellEl = document.createElement('div');
@@ -395,7 +397,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     const slot = document.createElement('div');
     slot.className = 'm-hour-slot';
     slot.addEventListener('click', () => {
-      handlers.onOpenCreateModal(ctx.selectedDateKey);
+      handlers.onOpenCreateModal(ctx.selectedDateKey, h * 60);
     });
     colArea.appendChild(slot);
   }
@@ -546,13 +548,18 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
 
   // Update selected row index on matrix wrapper so fold position syncs immediately
   const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
-  if (matrixWrapper) {
-    const cells = getMonthMatrix(ctx.currentYear, ctx.currentMonth);
+  if (matrixWrapper && ctx.currentView === 'month') {
+    const currGrid = document.getElementById('m-calendar-grid');
+    const dispYear = currGrid?.dataset.year ? parseInt(currGrid.dataset.year, 10) : ctx.currentYear;
+    const dispMonth = currGrid?.dataset.month ? parseInt(currGrid.dataset.month, 10) : ctx.currentMonth;
+
+    const cells = getMonthMatrix(dispYear, dispMonth);
     const selectedIdx = cells.findIndex((c) => c.dateKey === ctx.selectedDateKey);
     const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
     const rowCount = Math.ceil(cells.length / 7);
     matrixWrapper.style.setProperty('--selected-row-idx', String(selectedRow));
     matrixWrapper.style.setProperty('--month-rows', String(rowCount));
+    matrixWrapper.dataset.rows = String(rowCount);
     matrixWrapper.dispatchEvent(new CustomEvent('month-row-changed', { detail: { selectedRow } }));
   }
 
@@ -622,7 +629,14 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
         const sDate = new Date(evt.start_timestamp);
         const timeStr = evt.is_all_day ? '全天' : `${sDate.getHours()}:${String(sDate.getMinutes()).padStart(2, '0')}`;
 
-        const catNameMap: Record<string, string> = { work: '工作', life: '生活', dev: '开发', health: '健康' };
+        const catNameMap: Record<string, string> = {
+          work: '工作',
+          life: '生活',
+          dev: '开发',
+          health: '健康',
+          urgent: '重点',
+          study: '学习'
+        };
 
         item.innerHTML = `
           <div>

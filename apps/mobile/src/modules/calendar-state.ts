@@ -59,6 +59,10 @@ export function getCategoryColor(cat: string): { bg: string; border: string } {
       return { bg: 'var(--cat-dev-bg, rgba(139, 92, 246, 0.12))', border: 'var(--cat-dev-border, #8b5cf6)' };
     case 'health':
       return { bg: 'var(--cat-health-bg, rgba(245, 158, 11, 0.12))', border: 'var(--cat-health-border, #f59e0b)' };
+    case 'urgent':
+      return { bg: 'var(--cat-urgent-bg, rgba(239, 68, 68, 0.12))', border: 'var(--cat-urgent-border, #ef4444)' };
+    case 'study':
+      return { bg: 'var(--cat-study-bg, rgba(99, 102, 241, 0.12))', border: 'var(--cat-study-border, #6366f1)' };
     default:
       return { bg: 'var(--slice-bg, rgba(100, 116, 139, 0.12))', border: 'var(--primary, #64748b)' };
   }

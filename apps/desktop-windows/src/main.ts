@@ -60,9 +60,11 @@ function initDesktopApp() {
     const handlers = {
       onSelectDate: (dateKey: string, y: number, m: number, d: number) => {
         state.selectedDateKey = dateKey;
-        state.currentYear = y;
-        state.currentMonth = m;
-        state.currentDay = d;
+        if (state.currentView !== 'month') {
+          state.currentYear = y;
+          state.currentMonth = m;
+          state.currentDay = d;
+        }
         renderSidebarDetails(state, handlers);
       },
       onOpenCreateModal: (dateKey: string, minute?: number) => {
@@ -118,6 +120,14 @@ function initDesktopApp() {
       const view = btn.getAttribute('data-view') as CalendarViewType;
       if (view) {
         state.currentView = view;
+        if (view === 'day' || view === 'week') {
+          const [y, m, d] = state.selectedDateKey.split('-').map(Number);
+          if (y && m && d) {
+            state.currentYear = y;
+            state.currentMonth = m;
+            state.currentDay = d;
+          }
+        }
         renderActiveView();
       }
     });

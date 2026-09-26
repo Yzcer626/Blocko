@@ -1,6 +1,6 @@
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
-import { mobileScheduler } from './modules/services';
+import { mobileScheduler, initNotificationSystem, syncAllEventsToScheduler } from './modules/services';
 import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType, getWeekRange } from './modules/calendar-state';
 import { MOBILE_TEMPLATE_HTML } from './modules/template';
@@ -10,7 +10,8 @@ import {
   renderWeekView,
   renderDayView,
   renderYearView,
-  renderSidebarDetails
+  renderSidebarDetails,
+  getMonthMatrix
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
 import { initMobileSkinStore } from './modules/skin-settings';
@@ -45,6 +46,16 @@ function initMobileApp() {
   };
 
   app.innerHTML = MOBILE_TEMPLATE_HTML;
+  initNotificationSystem().catch(() => {});
+  syncAllEventsToScheduler(state.events);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      mobileScheduler.rebalance();
+    } else if (document.visibilityState === 'visible') {
+      syncAllEventsToScheduler(state.events);
+    }
+  });
 
   function updateTodayBtnVisibility() {
     const now = new Date();
@@ -96,14 +107,18 @@ function initMobileApp() {
     const handlers = {
       onSelectDate: (dateKey: string, y: number, m: number, d: number) => {
         state.selectedDateKey = dateKey;
-        state.currentYear = y;
-        state.currentMonth = m;
-        state.currentDay = d;
+        // 在月视图中，当前所显示的月份（currentYear / currentMonth）必须严格保持不变，
+        // 确保“上一月/下一月”切换与行数计算均以当前所显示的月份为准。
+        if (state.currentView !== 'month') {
+          state.currentYear = y;
+          state.currentMonth = m;
+          state.currentDay = d;
+        }
         renderSidebarDetails(state, handlers);
         updateTodayBtnVisibility();
       },
-      onOpenCreateModal: (dateKey: string) => {
-        eventModal.openForDate(dateKey);
+      onOpenCreateModal: (dateKey: string, minute?: number) => {
+        eventModal.openForDate(dateKey, minute);
       },
       onOpenEditModal: (evt: CalendarEvent) => {
         eventModal.openForEdit(evt);
@@ -178,6 +193,14 @@ function initMobileApp() {
       const v = btn.getAttribute('data-view') as CalendarViewType;
       if (v) {
         state.currentView = v;
+        if (v === 'day' || v === 'week') {
+          const [y, m, d] = state.selectedDateKey.split('-').map(Number);
+          if (y && m && d) {
+            state.currentYear = y;
+            state.currentMonth = m;
+            state.currentDay = d;
+          }
+        }
         renderActiveView();
         fabContainer?.classList.remove('is-expanded');
         fabContainer?.classList.add('is-collapsed');
@@ -195,6 +218,17 @@ function initMobileApp() {
         state.currentYear--;
       }
       cachedFullMatrixHeight = 0;
+      const now = new Date();
+      const todayY = now.getFullYear();
+      const todayM = now.getMonth() + 1;
+      const newMonthCells = getMonthMatrix(state.currentYear, state.currentMonth);
+      if (!newMonthCells.some((c) => c.dateKey === state.selectedDateKey)) {
+        if (state.currentYear === todayY && state.currentMonth === todayM) {
+          state.selectedDateKey = `${todayY}-${String(todayM).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        } else {
+          state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-01`;
+        }
+      }
     } else if (state.currentView === 'week') {
       const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay - 7);
       state.currentYear = d.getFullYear();
@@ -220,6 +254,17 @@ function initMobileApp() {
         state.currentYear++;
       }
       cachedFullMatrixHeight = 0;
+      const now = new Date();
+      const todayY = now.getFullYear();
+      const todayM = now.getMonth() + 1;
+      const newMonthCells = getMonthMatrix(state.currentYear, state.currentMonth);
+      if (!newMonthCells.some((c) => c.dateKey === state.selectedDateKey)) {
+        if (state.currentYear === todayY && state.currentMonth === todayM) {
+          state.selectedDateKey = `${todayY}-${String(todayM).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        } else {
+          state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-01`;
+        }
+      }
     } else if (state.currentView === 'week') {
       const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay + 7);
       state.currentYear = d.getFullYear();
@@ -392,7 +437,7 @@ function initMobileApp() {
     function onStart(x: number, y: number, target: HTMLElement) {
       if (
         target.closest(
-          'button, input, select, textarea, .m-modal, .m-view-fab-container, .m-fab-right-cluster'
+          'button, input, select, textarea, .m-modal, .m-event-page, .m-picker-backdrop, .m-picker-sheet, .m-view-fab-container, .m-fab-right-cluster'
         )
       ) {
         return false;
