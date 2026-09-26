@@ -17,7 +17,7 @@ interface PickerOption {
 
 const REMINDER_OPTIONS: PickerOption[] = [
   { label: '不提醒', value: '-1' },
-  { label: '正点 (事件开始时)', value: '0' },
+  { label: '正点', value: '0' },
   { label: '提前 5 分钟', value: '5' },
   { label: '提前 15 分钟', value: '15' },
   { label: '提前 30 分钟', value: '30' },
@@ -116,20 +116,21 @@ export function initMobileEventModal(
 
     if (nonNegative.length === 1) {
       const opt = REMINDER_OPTIONS.find((o) => o.value === nonNegative[0]);
-      return opt ? opt.label : '提醒';
+      if (!opt) return '提醒';
+      return opt.label.replace(/\s*（.*?）|\s*\(.*?\)/g, '');
     }
 
     nonNegative.sort((a, b) => Number(a) - Number(b));
     const shortNames = nonNegative.map((v) => {
       const opt = REMINDER_OPTIONS.find((o) => o.value === v);
       if (!opt) return v;
-      return opt.label.replace('提前 ', '');
+      return opt.label.replace('提前 ', '').replace(/\s*（.*?）|\s*\(.*?\)/g, '');
     });
 
     if (shortNames.length <= 2) {
       return shortNames.join('、');
     }
-    return `已选${shortNames.length}项: ${shortNames.slice(0, 2).join('、')}..`;
+    return `已选${shortNames.length}项: ${shortNames.join('、')}`;
   }
 
   function getRruleLabel(val: string): string {
