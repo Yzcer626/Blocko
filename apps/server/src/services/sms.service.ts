@@ -48,6 +48,8 @@ export class AliyunDypnsSmsService implements ISmsService {
       process.env.ALIYUN_SMS_TEMPLATE_CODE ||
       '100001';
 
+    console.log(`[AliyunSMS] Initializing service with SignName: "${this.signName}", TemplateCode: "${this.templateCode}", AK: ${accessKeyId ? accessKeyId.slice(0, 6) + '...' : '(empty)'}`);
+
     const ConfigConstructor =
       (OpenApi as any).Config ||
       (OpenApi as any).default?.Config ||
@@ -79,6 +81,7 @@ export class AliyunDypnsSmsService implements ISmsService {
         templateParam: JSON.stringify({ code, min: '5' }),
       });
 
+      console.log(`[AliyunSMS] Calling SendSmsVerifyCode for phone: ${phone}, code: ${code}...`);
       const response = await this.client.sendSmsVerifyCode(request);
       const body = response?.body;
 
@@ -122,6 +125,9 @@ export class AliyunDypnsSmsService implements ISmsService {
  * 单元测试及开发环境备用 Mock 服务
  */
 export class MockSmsService implements ISmsService {
+  constructor() {
+    console.log('[MockSmsService] Initialized (no Aliyun credentials found or in test mode)');
+  }
   async sendVerificationCode(phone: string, code: string): Promise<SendSmsResult> {
     console.log(`[Mock SMS Gateway] Phone: ${phone}, Verification Code: ${code}`);
     return {

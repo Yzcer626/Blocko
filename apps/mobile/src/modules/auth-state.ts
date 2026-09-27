@@ -1,3 +1,5 @@
+import { apiRequest } from '../config/api';
+
 export interface UserProfile {
   id: string;
   phone: string;
@@ -104,7 +106,7 @@ class AuthStateManager {
     this.notify();
   }
 
-  private saveAuth(token: string, user: UserProfile): void {
+  saveAuth(token: string, user: UserProfile): void {
     this.state.isAuthenticated = true;
     this.state.token = token;
     this.state.user = user;
@@ -128,82 +130,89 @@ class AuthStateManager {
   }
 
   async sendVerificationCode(phone: string, purpose = 'login'): Promise<{ success: boolean; message: string; debugCode?: string }> {
-    const res = await fetch('/api/auth/send-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, purpose })
-    });
+    const res = await apiRequest<{ success: boolean; message: string; debugCode?: string; error?: string }>(
+      '/api/auth/send-code',
+      {
+        method: 'POST',
+        body: { phone, purpose }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '发送验证码失败');
+      throw new Error(res.data?.error || `发送验证码失败 (${res.status})`);
     }
-    return data;
+    return res.data;
   }
 
   async loginWithCode(phone: string, code: string): Promise<{ user: UserProfile; isNewUser: boolean }> {
-    const res = await fetch('/api/auth/login-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, code })
-    });
+    const res = await apiRequest<{ user: UserProfile; isNewUser?: boolean; token: string; error?: string }>(
+      '/api/auth/login-code',
+      {
+        method: 'POST',
+        body: { phone, code }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '验证码登录失败');
+      throw new Error(res.data?.error || `验证码登录失败 (${res.status})`);
     }
 
-    this.saveAuth(data.token, data.user);
-    return { user: data.user, isNewUser: Boolean(data.isNewUser) };
+    this.saveAuth(res.data.token, res.data.user);
+    return { user: res.data.user, isNewUser: Boolean(res.data.isNewUser) };
   }
 
   async loginWithPassword(phone: string, password: string): Promise<{ user: UserProfile }> {
-    const res = await fetch('/api/auth/login-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, password })
-    });
+    const res = await apiRequest<{ user: UserProfile; token: string; error?: string }>(
+      '/api/auth/login-password',
+      {
+        method: 'POST',
+        body: { phone, password }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '账号密码登录失败');
+      throw new Error(res.data?.error || `账号密码登录失败 (${res.status})`);
     }
 
-    this.saveAuth(data.token, data.user);
-    return { user: data.user };
+    this.saveAuth(res.data.token, res.data.user);
+    return { user: res.data.user };
   }
 
   async register(phone: string, code: string, password: string, nickname?: string): Promise<{ user: UserProfile }> {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, code, password, nickname })
-    });
+    const res = await apiRequest<{ user: UserProfile; token: string; error?: string }>(
+      '/api/auth/register',
+      {
+        method: 'POST',
+        body: { phone, code, password, nickname }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '注册失败');
+      throw new Error(res.data?.error || `注册失败 (${res.status})`);
     }
 
-    this.saveAuth(data.token, data.user);
-    return { user: data.user };
+    this.saveAuth(res.data.token, res.data.user);
+    return { user: res.data.user };
   }
 
   async checkAuth(): Promise<UserProfile | null> {
     if (!this.state.token) return null;
 
     try {
-      const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${this.state.token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        this.state.user = data.user;
+      const res = await apiRequest<{ user: UserProfile }>(
+        '/api/auth/me',
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${this.state.token}` }
+        }
+      );
+      if (res.ok && res.data?.user) {
+        this.state.user = res.data.user;
         try {
-          localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+          localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
         } catch {}
         this.notify();
-        return data.user;
+        return res.data.user;
       } else {
         this.clearAuth();
         return null;
@@ -217,43 +226,45 @@ class AuthStateManager {
   async updateProfile(nickname?: string, avatar?: string): Promise<UserProfile> {
     if (!this.state.token) throw new Error('未登录');
 
-    const res = await fetch('/api/auth/update-profile', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.state.token}`
-      },
-      body: JSON.stringify({ nickname, avatar })
-    });
+    const res = await apiRequest<{ user: UserProfile; error?: string }>(
+      '/api/auth/update-profile',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.state.token}`
+        },
+        body: { nickname, avatar }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '更新资料失败');
+      throw new Error(res.data?.error || `更新资料失败 (${res.status})`);
     }
 
-    this.state.user = data.user;
+    this.state.user = res.data.user;
     try {
-      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+      localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
     } catch {}
     this.notify();
-    return data.user;
+    return res.data.user;
   }
 
   async deleteAccount(password: string, code: string): Promise<void> {
     if (!this.state.token) throw new Error('未登录');
 
-    const res = await fetch('/api/auth/delete-account', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.state.token}`
-      },
-      body: JSON.stringify({ password, code })
-    });
+    const res = await apiRequest<{ error?: string }>(
+      '/api/auth/delete-account',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.state.token}`
+        },
+        body: { password, code }
+      }
+    );
 
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || '注销账号失败');
+      throw new Error(res.data?.error || `注销账号失败 (${res.status})`);
     }
 
     this.clearAuth();

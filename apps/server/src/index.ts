@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import dotenv from 'dotenv';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
@@ -18,11 +19,14 @@ const candidateEnvFiles = [
   path.resolve(currentDir, '../../.env')
 ];
 for (const envFile of candidateEnvFiles) {
-  if (fs.existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+  if (fs.existsSync(envFile)) {
     try {
-      process.loadEnvFile(envFile);
+      dotenv.config({ path: envFile });
+      console.log(`[Blocko Server] Loaded environment variables from ${envFile}`);
       break;
-    } catch {}
+    } catch (e) {
+      console.warn(`[Blocko Server] Failed to parse env file ${envFile}:`, e);
+    }
   }
 }
 

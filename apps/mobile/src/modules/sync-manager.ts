@@ -1,6 +1,7 @@
 import { CalendarEvent } from '@blocko/core';
 import { authState } from './auth-state';
 import { localDB } from '../adapters/indexeddb-storage.adapter';
+import { apiRequest } from '../config/api';
 
 export type SyncChangeCallback = (updatedEvents: CalendarEvent[]) => void;
 
@@ -65,32 +66,33 @@ class SyncManager {
       // 1. Get current local events from IndexedDB
       const localEvents = await localDB.getAllEvents();
 
-      // 2. Call bidirectional sync API
-      const res = await fetch('/api/sync/full', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${state.token}`
-        },
-        body: JSON.stringify({
-          clientEvents: localEvents,
-          lastSyncTime: state.lastSyncedAt || 0
-        })
-      });
+      // 2. Call bidirectional sync API via apiRequest
+      const res = await apiRequest<{ syncedEvents: CalendarEvent[]; serverTimestamp: number }>(
+        '/api/sync/full',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${state.token}`
+          },
+          body: {
+            clientEvents: localEvents,
+            lastSyncTime: state.lastSyncedAt || 0
+          }
+        }
+      );
 
       if (!res.ok) {
         throw new Error(`Sync API returned status ${res.status}`);
       }
 
-      const data = await res.json();
-      const serverEvents = (data.syncedEvents || []) as CalendarEvent[];
+      const serverEvents = (res.data?.syncedEvents || []) as CalendarEvent[];
 
       // 3. Save merged events back to IndexedDB
       if (serverEvents.length > 0) {
         await localDB.saveEvents(serverEvents);
       }
 
-      authState.setLastSyncedAt(data.serverTimestamp || Date.now());
+      authState.setLastSyncedAt(res.data?.serverTimestamp || Date.now());
       authState.setSyncStatus('synced');
 
       // 4. Notify UI to re-render views if cloud had newer/merged data
