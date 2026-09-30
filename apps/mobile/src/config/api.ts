@@ -81,8 +81,8 @@ export async function apiRequest<T = any>(
         url,
         method,
         headers,
-        data: options.body,
-        params: options.params
+        ...(options.body !== undefined ? { data: options.body } : {}),
+        ...(options.params !== undefined ? { params: options.params } : {})
       });
 
       let parsedData = res.data;

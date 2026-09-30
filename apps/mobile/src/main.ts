@@ -287,6 +287,8 @@ function initMobileApp() {
 
     const activeContainer = document.getElementById(`m-view-container-${state.currentView}`);
     if (activeContainer) {
+      activeContainer.style.transition = '';
+      activeContainer.style.transform = '';
       activeContainer.classList.remove('anim-slide-next', 'anim-slide-prev');
       void activeContainer.offsetWidth;
       activeContainer.classList.add(dir === 'next' ? 'anim-slide-next' : 'anim-slide-prev');
@@ -423,8 +425,10 @@ function initMobileApp() {
   if (mobileBody) {
     let startX = 0;
     let startY = 0;
+    let lastX = 0;
     let lastY = 0;
     let lastTime = 0;
+    let velocityX = 0;
     let velocityY = 0;
     let currentDeltaX = 0;
     let isTracking = false;
@@ -436,6 +440,7 @@ function initMobileApp() {
 
     function onStart(x: number, y: number, target: HTMLElement) {
       if (
+        state.expandedWeekDayKey ||
         target.closest(
           'button, input, select, textarea, .m-modal, .m-event-page, .m-picker-backdrop, .m-picker-sheet, .m-view-fab-container, .m-fab-right-cluster'
         )
@@ -444,8 +449,10 @@ function initMobileApp() {
       }
       startX = x;
       startY = y;
+      lastX = x;
       lastY = y;
       lastTime = performance.now();
+      velocityX = 0;
       velocityY = 0;
       currentDeltaX = 0;
       isTracking = true;
@@ -464,7 +471,9 @@ function initMobileApp() {
 
       const now = performance.now();
       const dt = Math.max(1, now - lastTime);
+      velocityX = (x - lastX) / dt;
       velocityY = (y - lastY) / dt;
+      lastX = x;
       lastY = y;
       lastTime = now;
 
@@ -576,7 +585,9 @@ function initMobileApp() {
 
       if (!isHorizontal) return;
 
-      const threshold = Math.max(48, width * 0.16);
+      const threshold = Math.max(40, width * 0.14);
+      const isFlickNext = velocityX < -0.28 && currentDeltaX < -15;
+      const isFlickPrev = velocityX > 0.28 && currentDeltaX > 15;
 
       if (state.currentView === 'month' && track) {
         const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
@@ -586,7 +597,7 @@ function initMobileApp() {
 
         const currRows = parseInt(currGrid?.dataset.rows || matrixWrapper?.style.getPropertyValue('--month-rows') || '5', 10);
 
-        if (currentDeltaX < -threshold) {
+        if (currentDeltaX < -threshold || isFlickNext) {
           // Slide to next month with animation
           const targetRows = parseInt(nextGrid?.dataset.rows || String(currRows), 10);
           if (matrixWrapper && collapseProgress === 0) {
@@ -615,7 +626,7 @@ function initMobileApp() {
               renderMonthCollapse(1);
             }
           }, 220);
-        } else if (currentDeltaX > threshold) {
+        } else if (currentDeltaX > threshold || isFlickPrev) {
           // Slide to prev month with animation
           const targetRows = parseInt(prevGrid?.dataset.rows || String(currRows), 10);
           if (matrixWrapper && collapseProgress === 0) {
@@ -659,12 +670,12 @@ function initMobileApp() {
       } else {
         const activeContainer = document.getElementById(`m-view-container-${state.currentView}`);
         if (activeContainer) {
-          activeContainer.style.transition = 'transform 0.2s ease-out';
+          activeContainer.style.transition = 'transform 0.18s ease-out';
           activeContainer.style.transform = 'translateX(0px)';
         }
-        if (currentDeltaX < -threshold) {
+        if (currentDeltaX < -threshold || isFlickNext) {
           triggerNavigateWithAnim('next');
-        } else if (currentDeltaX > threshold) {
+        } else if (currentDeltaX > threshold || isFlickPrev) {
           triggerNavigateWithAnim('prev');
         }
       }

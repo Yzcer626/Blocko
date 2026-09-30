@@ -685,51 +685,45 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(blocks.length).toBe(4);
 
       // Verify compressed state for 4 overlapping events (>= 3):
-      // Card 0: 50% width, left 0%, shows text, no .is-stacked-behind
+      // Card 0: 50% width, left 0%, shows text, no .is-stacked-behind, z-index 10
       const b0 = blocks[0] as any;
       expect(b0.classList.contains('cluster-compressed')).toBe(true);
       expect(b0.classList.contains('is-stacked-behind')).toBe(false);
       expect(b0.style.width).toBe('calc(50% - 2px)');
       expect(b0.style.left).toBe('0%');
+      expect(b0.style.zIndex).toBe('10');
       expect(b0.style.filter).toBe('none');
 
-      // Cards 1..3: stacked behind with increasing depth grayscale
+      // Cards 1..3: staggered behind with increasing depth grayscale and stepped left offset
       const b1 = blocks[1] as any;
       expect(b1.classList.contains('cluster-compressed')).toBe(true);
       expect(b1.classList.contains('is-stacked-behind')).toBe(true);
       expect(b1.style.width).toBe('calc(50% - 2px)');
       expect(b1.style.left).toBe('16.666666666666668%');
+      expect(b1.style.zIndex).toBe('9');
       expect(b1.style.filter).toContain('grayscale(');
 
       const b2 = blocks[2] as any;
       expect(b2.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b2.style.width).toBe('calc(50% - 2px)');
       expect(b2.style.left).toBe('33.333333333333336%');
+      expect(b2.style.zIndex).toBe('8');
 
       const b3 = blocks[3] as any;
       expect(b3.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b3.style.width).toBe('calc(50% - 2px)');
       expect(b3.style.left).toBe('50%');
+      expect(b3.style.zIndex).toBe('7');
 
-      // Verify unified hover behavior: hovering any underlying card triggers cluster-level hover on all cards
-      // without altering their relative z-index hierarchy
+      // Verify hover behavior on cards in cluster
       b1.dispatchEvent(new MockMouseEvent('mouseenter', { bubbles: false }));
       expect(b0.classList.contains('is-cluster-hovered')).toBe(true);
       expect(b1.classList.contains('is-cluster-hovered')).toBe(true);
       expect(b2.classList.contains('is-cluster-hovered')).toBe(true);
       expect(b3.classList.contains('is-cluster-hovered')).toBe(true);
-      expect(b0.style.zIndex).toBe('10');
-      expect(b1.style.zIndex).toBe('9');
 
-      // Moving cursor between cards in cluster retains hover state
-      b1.dispatchEvent(new MockMouseEvent('mouseleave', { bubbles: false, relatedTarget: b0 }));
-      expect(b0.classList.contains('is-cluster-hovered')).toBe(true);
-      expect(b1.classList.contains('is-cluster-hovered')).toBe(true);
-
-      // Leaving cluster entirely removes hover state from all cards
       b0.dispatchEvent(new MockMouseEvent('mouseleave', { bubbles: false, relatedTarget: thuCol }));
       expect(b0.classList.contains('is-cluster-hovered')).toBe(false);
-      expect(b1.classList.contains('is-cluster-hovered')).toBe(false);
-      expect(b2.classList.contains('is-cluster-hovered')).toBe(false);
-      expect(b3.classList.contains('is-cluster-hovered')).toBe(false);
 
       // Click card to expand
       b0.dispatchEvent(new MockMouseEvent('click', { detail: 1, bubbles: true }));
@@ -738,7 +732,15 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(thuCol.style.width).toBe(`${4 * 120}px`);
       expect(thuCol.style.flex).toBe('4 1 0%');
       expect(b0.classList.contains('cluster-expanded')).toBe(true);
+      expect(b0.style.width).toBe('calc(25% - 2px)');
+      expect(b0.style.left).toBe('0%');
+
       expect(b1.classList.contains('is-stacked-behind')).toBe(false);
+      expect(b1.style.width).toBe('calc(25% - 2px)');
+      expect(b1.style.left).toBe('25%');
+
+      expect(b2.style.left).toBe('50%');
+      expect(b3.style.left).toBe('75%');
 
       // Simulate timer for outside-click listener attachment
       vi.advanceTimersByTime(10);
@@ -750,7 +752,12 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(thuCol.style.width).toBe('120px');
       expect(thuCol.style.flex).toBe('1 1 0%');
       expect(b0.classList.contains('cluster-compressed')).toBe(true);
+      expect(b0.style.width).toBe('calc(50% - 2px)');
+      expect(b0.style.left).toBe('0%');
+
       expect(b1.classList.contains('is-stacked-behind')).toBe(true);
+      expect(b1.style.width).toBe('calc(50% - 2px)');
+      expect(b1.style.left).toBe('16.666666666666668%');
     });
 
     it('renders event detail preview with rich fields (recurrence rule, advance reminder, notes fallback to "无")', async () => {

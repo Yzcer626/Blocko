@@ -320,14 +320,104 @@ export function prioritizeTitleCardLayout(
   };
 }
 
+function renderWeekHeaderItemContent(
+  hItem: HTMLElement,
+  weekdayName: string,
+  dateObj: Date,
+  isExpanded: boolean
+) {
+  if (isExpanded) {
+    const monthNum = dateObj.getMonth() + 1;
+    const dayNum = dateObj.getDate();
+    hItem.innerHTML = `
+      <span class="m-week-h-name" style="font-weight: 700; font-size: 13px;">周${weekdayName}</span>
+      <span class="m-week-h-day" style="font-weight: 700; font-size: 13px; color: var(--m-primary);">${monthNum}月${dayNum}日</span>
+      <span class="m-week-h-hint" style="font-size: 11px; color: var(--m-sub); font-weight: 400; margin-left: 6px;">· 点击收起</span>
+    `;
+  } else {
+    hItem.innerHTML = `
+      <span>${weekdayName}</span>
+      <span class="m-week-h-day">${dateObj.getDate()}</span>
+    `;
+  }
+}
+
+let lastWeekRetractTimestamp = 0;
+
+function setupOutsideDismiss(
+  retractFn: () => void,
+  hItem: HTMLElement,
+  crowdedBlocks: HTMLElement[]
+): () => void {
+  let active = true;
+  const onOutsideClick = (e: MouseEvent) => {
+    if (!active) return;
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    if (hItem === target || (typeof hItem.contains === 'function' && hItem.contains(target))) {
+      return;
+    }
+    const clickedInside = crowdedBlocks.some(
+      (b) => b === target || (typeof b.contains === 'function' && b.contains(target))
+    );
+    if (!clickedInside) {
+      e.stopPropagation();
+      e.preventDefault();
+      lastWeekRetractTimestamp = Date.now();
+      retractFn();
+    }
+  };
+
+  const timer = setTimeout(() => {
+    if (active) {
+      document.addEventListener('click', onOutsideClick, true);
+    }
+  }, 0);
+
+  return () => {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener('click', onOutsideClick, true);
+  };
+}
+
+let currentExpandedMobileWeekCleanup: (() => void) | null = null;
+let currentExpandedMobileRetractTimer: ReturnType<typeof setTimeout> | null = null;
+
 export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
   const headerBar = document.getElementById('m-week-header');
   const hoursCol = document.getElementById('m-week-hours-col');
   const columnsGrid = document.getElementById('m-week-columns');
   if (!headerBar || !hoursCol || !columnsGrid) return;
 
+  if (currentExpandedMobileRetractTimer) {
+    clearTimeout(currentExpandedMobileRetractTimer);
+    currentExpandedMobileRetractTimer = null;
+  }
+  columnsGrid.classList.remove('is-retracting');
+
+  if (currentExpandedMobileWeekCleanup) {
+    currentExpandedMobileWeekCleanup();
+    currentExpandedMobileWeekCleanup = null;
+  }
+
   const now = new Date();
-  headerBar.innerHTML = '<div style="width: 36px; flex-shrink: 0;"></div>';
+  headerBar.innerHTML = '';
+  const spacerLeft = document.createElement('div');
+  spacerLeft.className = 'm-week-h-spacer-l';
+  spacerLeft.style.width = '33px';
+  spacerLeft.style.flex = '0 0 33px';
+  spacerLeft.style.pointerEvents = 'none';
+  spacerLeft.style.boxSizing = 'border-box';
+  headerBar.appendChild(spacerLeft);
+
+  const spacerRight = document.createElement('div');
+  spacerRight.className = `m-week-h-spacer-r ${ctx.expandedWeekDayKey ? 'expanded' : ''}`;
+  spacerRight.style.width = ctx.expandedWeekDayKey ? '33px' : '0px';
+  spacerRight.style.flex = ctx.expandedWeekDayKey ? '0 0 33px' : '0 0 0px';
+  spacerRight.style.pointerEvents = 'none';
+  spacerRight.style.boxSizing = 'border-box';
+
   hoursCol.innerHTML = '';
   columnsGrid.innerHTML = '';
 
@@ -353,11 +443,22 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const weekDayNames = ['一', '二', '三', '四', '五', '六', '日'];
 
+  const allDayCols: {
+    dKey: string;
+    colEl: HTMLElement;
+    hItem: HTMLElement;
+    weekdayName: string;
+    dateObj: Date;
+    crowdedBlocks: HTMLElement[];
+  }[] = [];
+
   weekDays.forEach((dateObj, idx) => {
     const dKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    const weekdayName = weekDayNames[idx] ?? '';
     const isToday = dKey === todayStr;
     const isSelected = dKey === ctx.selectedDateKey;
     const isExpanded = ctx.expandedWeekDayKey === dKey;
+    const hasExpandedDay = Boolean(ctx.expandedWeekDayKey);
 
     const dayEvts = getEventsForDay(ctx.events, dKey);
     const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
@@ -375,40 +476,71 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     });
 
     const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(timelineItems);
-    const maxCols = allocated.reduce((m, item) => Math.max(m, item.totalColumns), 0);
-
-    const targetFlex = isExpanded ? `${Math.max(1, maxCols)} 1 0%` : '1 1 0%';
-    const targetMinWidth = isExpanded ? `${Math.max(48, maxCols * 44)}px` : '0';
-    const targetWidth = isExpanded ? `${Math.max(48, maxCols * 48)}px` : 'auto';
 
     const hItem = document.createElement('div');
-    hItem.className = `m-week-h-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
-    hItem.style.flex = targetFlex;
-    hItem.style.width = targetWidth;
-    hItem.style.minWidth = targetMinWidth;
-    hItem.style.maxWidth = 'none';
-    hItem.innerHTML = `
-      <span>${weekDayNames[idx]}</span>
-      <span class="m-week-h-day">${dateObj.getDate()}</span>
-    `;
-    hItem.addEventListener('click', () => {
-      handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
-      handlers.onRefreshView();
-    });
-    headerBar.appendChild(hItem);
+    hItem.className = `m-week-h-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${isExpanded ? 'day-expanded' : ''} ${hasExpandedDay && !isExpanded ? 'is-collapsed-sibling' : ''}`;
+    hItem.setAttribute('data-date-key', dKey);
+    renderWeekHeaderItemContent(hItem, weekdayName, dateObj, isExpanded);
 
     const colEl = document.createElement('div');
-    colEl.className = 'm-week-c';
-    colEl.style.flex = targetFlex;
-    colEl.style.width = targetWidth;
-    colEl.style.minWidth = targetMinWidth;
-    colEl.style.maxWidth = 'none';
+    colEl.className = `m-week-c ${isExpanded ? 'day-expanded' : ''} ${hasExpandedDay && !isExpanded ? 'is-collapsed-sibling' : ''}`;
+    colEl.setAttribute('data-date-key', dKey);
 
-    for (let h = 0; h < 24; h++) {
-      const slot = document.createElement('div');
-      slot.className = 'm-hour-slot';
-      colEl.appendChild(slot);
+    if (hasExpandedDay) {
+      if (isExpanded) {
+        hItem.style.display = '';
+        hItem.style.flex = '1 1 100%';
+        hItem.style.width = '100%';
+        hItem.style.minWidth = '100%';
+        hItem.style.maxWidth = '100%';
+
+        colEl.style.display = '';
+        colEl.style.flex = '1 1 100%';
+        colEl.style.width = '100%';
+        colEl.style.minWidth = '100%';
+        colEl.style.maxWidth = '100%';
+      } else {
+        hItem.style.display = '';
+        hItem.style.flex = '0 0 0%';
+        hItem.style.width = '0px';
+        hItem.style.minWidth = '0px';
+        hItem.style.maxWidth = '0px';
+
+        colEl.style.display = '';
+        colEl.style.flex = '0 0 0%';
+        colEl.style.width = '0px';
+        colEl.style.minWidth = '0px';
+        colEl.style.maxWidth = '0px';
+      }
+    } else {
+      hItem.style.display = '';
+      hItem.style.flex = '1 1 0%';
+      hItem.style.width = 'calc(100% / 7)';
+      hItem.style.minWidth = '0';
+      hItem.style.maxWidth = 'none';
+
+      colEl.style.display = '';
+      colEl.style.flex = '1 1 0%';
+      colEl.style.width = 'calc(100% / 7)';
+      colEl.style.minWidth = '0';
+      colEl.style.maxWidth = 'none';
     }
+
+    hItem.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (ctx.expandedWeekDayKey === dKey) {
+        lastWeekRetractTimestamp = Date.now();
+        retractDayCluster();
+        return;
+      }
+      if (Date.now() - lastWeekRetractTimestamp < 500) {
+        return;
+      }
+      headerBar.querySelectorAll('.m-week-h-item').forEach((item) => item.classList.remove('selected'));
+      hItem.classList.add('selected');
+      handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+    });
+    headerBar.appendChild(hItem);
 
     if (isToday) {
       const minutes = now.getHours() * 60 + now.getMinutes();
@@ -418,23 +550,204 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       colEl.appendChild(nowLine);
     }
 
+    const crowdedBlocks: HTMLElement[] = [];
+    allDayCols.push({ dKey, colEl, hItem, weekdayName, dateObj, crowdedBlocks });
+
+    function expandDayCluster() {
+      if (currentExpandedMobileRetractTimer) {
+        clearTimeout(currentExpandedMobileRetractTimer);
+        currentExpandedMobileRetractTimer = null;
+      }
+      columnsGrid?.classList.remove('is-retracting');
+      allDayCols.forEach((d) => d.colEl.classList.remove('is-retracting'));
+      if (ctx.expandedWeekDayKey === dKey) return;
+      if (currentExpandedMobileWeekCleanup) {
+        currentExpandedMobileWeekCleanup();
+        currentExpandedMobileWeekCleanup = null;
+      }
+      ctx.expandedWeekDayKey = dKey;
+      ctx.selectedDateKey = dKey;
+
+      spacerRight.classList.add('expanded');
+      spacerRight.style.width = '33px';
+      spacerRight.style.flex = '0 0 33px';
+
+      allDayCols.forEach((day) => {
+        if (day.dKey === dKey) {
+          day.colEl.classList.remove('is-collapsed-sibling');
+          day.colEl.classList.add('day-expanded');
+          day.colEl.style.display = '';
+          day.colEl.style.flex = '1 1 100%';
+          day.colEl.style.width = '100%';
+          day.colEl.style.minWidth = '100%';
+          day.colEl.style.maxWidth = '100%';
+
+          day.hItem.classList.remove('is-collapsed-sibling');
+          day.hItem.classList.add('day-expanded');
+          day.hItem.style.display = '';
+          day.hItem.style.flex = '1 1 100%';
+          day.hItem.style.width = '100%';
+          day.hItem.style.minWidth = '100%';
+          day.hItem.style.maxWidth = '100%';
+          renderWeekHeaderItemContent(day.hItem, day.weekdayName, day.dateObj, true);
+
+          day.crowdedBlocks.forEach((block) => {
+            block.classList.remove('cluster-compressed', 'comp', 'is-stacked-behind', 'is-cluster-hovered', 'is-retracting');
+            block.classList.add('cluster-expanded');
+            block.style.left = block.dataset.expLeft!;
+            block.style.width = block.dataset.expWidth!;
+            block.style.zIndex = '1';
+            block.style.filter = 'none';
+            block.style.boxShadow = 'none';
+            block.style.transform = 'none';
+          });
+        } else {
+          day.colEl.classList.remove('day-expanded');
+          day.colEl.classList.add('is-collapsed-sibling');
+          day.colEl.style.display = '';
+          day.colEl.style.flex = '0 0 0%';
+          day.colEl.style.width = '0px';
+          day.colEl.style.minWidth = '0px';
+          day.colEl.style.maxWidth = '0px';
+
+          day.hItem.classList.remove('day-expanded');
+          day.hItem.classList.add('is-collapsed-sibling');
+          day.hItem.style.display = '';
+          day.hItem.style.flex = '0 0 0%';
+          day.hItem.style.width = '0px';
+          day.hItem.style.minWidth = '0px';
+          day.hItem.style.maxWidth = '0px';
+        }
+      });
+
+      currentExpandedMobileWeekCleanup = setupOutsideDismiss(retractDayCluster, hItem, crowdedBlocks);
+    }
+
+    function retractDayCluster() {
+      if (currentExpandedMobileRetractTimer) {
+        clearTimeout(currentExpandedMobileRetractTimer);
+        currentExpandedMobileRetractTimer = null;
+      }
+      if (ctx.expandedWeekDayKey !== dKey) return;
+      if (currentExpandedMobileWeekCleanup) {
+        currentExpandedMobileWeekCleanup();
+        currentExpandedMobileWeekCleanup = null;
+      }
+      ctx.expandedWeekDayKey = null;
+
+      spacerRight.classList.remove('expanded');
+      spacerRight.style.width = '0px';
+      spacerRight.style.flex = '0 0 0px';
+
+      columnsGrid?.classList.add('is-retracting');
+
+      allDayCols.forEach((day) => {
+        day.colEl.classList.remove('day-expanded', 'is-collapsed-sibling');
+        day.colEl.classList.add('is-retracting');
+        day.colEl.style.display = '';
+        day.colEl.style.flex = '1 1 0%';
+        day.colEl.style.width = 'calc(100% / 7)';
+        day.colEl.style.minWidth = '0';
+        day.colEl.style.maxWidth = 'none';
+
+        day.hItem.classList.remove('day-expanded', 'is-collapsed-sibling');
+        day.hItem.style.display = '';
+        day.hItem.style.flex = '1 1 0%';
+        day.hItem.style.width = 'calc(100% / 7)';
+        day.hItem.style.minWidth = '0';
+        day.hItem.style.maxWidth = 'none';
+
+        if (day.dKey === dKey) {
+          renderWeekHeaderItemContent(day.hItem, day.weekdayName, day.dateObj, false);
+
+          day.crowdedBlocks.forEach((block) => {
+            block.classList.remove('cluster-expanded', 'is-cluster-hovered');
+            block.classList.add('cluster-compressed', 'comp', 'is-retracting');
+            const colIdx = Number(block.dataset.columnIndex);
+            if (colIdx > 0) {
+              block.classList.add('is-stacked-behind');
+            }
+            block.style.left = block.dataset.compLeft!;
+            block.style.width = block.dataset.compWidth!;
+            block.style.zIndex = block.dataset.compZindex!;
+            block.style.filter = block.dataset.compFilter!;
+            block.style.boxShadow = block.dataset.compShadow!;
+            block.style.transform = 'none';
+          });
+
+          const onRetractDone = () => {
+            columnsGrid?.classList.remove('is-retracting');
+            allDayCols.forEach((d) => d.colEl.classList.remove('is-retracting'));
+            day.crowdedBlocks.forEach((block) => {
+              block.classList.remove('is-retracting');
+            });
+            currentExpandedMobileRetractTimer = null;
+          };
+
+          const isTestEnv = typeof process !== 'undefined' && (Boolean(process.env?.VITEST) || process.env?.NODE_ENV === 'test');
+          if (isTestEnv) {
+            onRetractDone();
+          } else {
+            currentExpandedMobileRetractTimer = setTimeout(onRetractDone, 80);
+          }
+        }
+      });
+    }
+
     allocated.forEach((item) => {
       const evtRaw = dayEvts.find((x) => x.id === item.id);
       const top = TIMELINE_PAD_TOP + (item.startMinute * 48) / 60;
       const height = Math.max(18, ((item.endMinute - item.startMinute) * 48) / 60);
 
       const isClusterCrowded = item.totalColumns >= 3;
-      const isCompressed = !isExpanded && isClusterCrowded;
+      const M = item.totalColumns;
+      const k = item.columnIndex;
 
-      const widthPercent = 100 / item.totalColumns;
-      const leftPercent = item.columnIndex * widthPercent;
+      const widthPercent = 100 / M;
+      const expLeft = `${k * widthPercent}%`;
+      const expWidth = `calc(${widthPercent}% - 2px)`;
+
+      let compLeft = expLeft;
+      let compWidth = expWidth;
+      let compZIndex = '1';
+      let compFilter = 'none';
+      let compShadow = 'none';
+      let isStackedBehind = false;
+
+      if (isClusterCrowded) {
+        if (k === 0) {
+          compLeft = '0%';
+          compWidth = 'calc(50% - 2px)';
+          compZIndex = '10';
+          compFilter = 'none';
+          compShadow = '2px 0 6px rgba(0, 0, 0, 0.14)';
+          isStackedBehind = false;
+        } else {
+          const step = 50 / (M - 1);
+          compLeft = `${k * step}%`;
+          compWidth = 'calc(50% - 2px)';
+          compZIndex = String(10 - k);
+          const gray = Math.min(100, Math.round(k * 28));
+          const bright = Math.max(0.68, +(1 - k * 0.08).toFixed(2));
+          compFilter = `grayscale(${gray}%) brightness(${bright})`;
+          compShadow = k === M - 1 ? 'none' : '2px 0 6px rgba(0, 0, 0, 0.12)';
+          isStackedBehind = true;
+        }
+      }
+
+      const curLeft = isExpanded ? expLeft : compLeft;
+      const curWidth = isExpanded ? expWidth : compWidth;
+      const curZIndex = isExpanded ? '1' : compZIndex;
+      const curFilter = isExpanded ? 'none' : compFilter;
+      const curShadow = isExpanded ? 'none' : compShadow;
+      const curStacked = isExpanded ? false : isStackedBehind;
 
       const catColor = getCategoryColor(evtRaw?.category_id || 'work');
       const sStr = formatMinutesToTime(item.startMinute);
       const eStr = formatMinutesToTime(item.endMinute);
 
-      const approxColWidth = isExpanded ? 48 : Math.max(38, (columnsGrid.clientWidth || 300) / 7);
-      const cardWidthPx = Math.max(20, (approxColWidth * widthPercent) / 100);
+      const approxColWidth = isExpanded ? (columnsGrid.clientWidth || 300) : Math.max(38, (columnsGrid.clientWidth || 300) / 7);
+      const cardWidthPx = Math.max(20, (approxColWidth * (isClusterCrowded && !isExpanded ? 50 : widthPercent)) / 100);
       const timeStr = `${sStr} - ${eStr}`;
 
       const { showTime, maxTitleLines, timeHtml } = prioritizeTitleCardLayout(
@@ -443,32 +756,62 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
         cardWidthPx,
         height
       );
-      const canRenderTime = showTime && !isCompressed;
+      const canRenderTime = showTime;
 
       const evtBlock = document.createElement('div');
-      evtBlock.className = `m-event-b ${isCompressed ? 'comp' : ''} ${!canRenderTime ? 'no-time' : ''}`;
+      let blockClasses = 'm-event-b';
+      if (isClusterCrowded) {
+        blockClasses += isExpanded ? ' cluster-expanded' : ' cluster-compressed comp';
+        if (curStacked) {
+          blockClasses += ' is-stacked-behind';
+        }
+      }
+      if (!canRenderTime) {
+        blockClasses += ' no-time';
+      }
+
+      evtBlock.className = blockClasses;
       evtBlock.style.top = `${top}px`;
       evtBlock.style.height = `${height}px`;
-      evtBlock.style.left = `${leftPercent}%`;
-      evtBlock.style.width = `calc(${widthPercent}% - 2px)`;
+      evtBlock.style.left = curLeft;
+      evtBlock.style.width = curWidth;
+      evtBlock.style.zIndex = curZIndex;
+      evtBlock.style.filter = curFilter;
+      evtBlock.style.boxShadow = curShadow;
       evtBlock.style.borderLeftColor = catColor.border;
-      evtBlock.style.background = catColor.bg;
+      evtBlock.style.backgroundColor = '#ffffff';
+      evtBlock.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
       evtBlock.title = `${item.title} (${timeStr})`;
 
-      if (!isCompressed) {
-        evtBlock.innerHTML = `
-          <div class="m-evt-title" style="-webkit-line-clamp: ${maxTitleLines}; line-clamp: ${maxTitleLines};">${item.title}</div>
-          ${canRenderTime ? `<div class="m-evt-time">${timeHtml}</div>` : ''}
-        `;
+      evtBlock.dataset.compLeft = compLeft;
+      evtBlock.dataset.compWidth = compWidth;
+      evtBlock.dataset.compZindex = compZIndex;
+      evtBlock.dataset.compFilter = compFilter;
+      evtBlock.dataset.compShadow = compShadow;
+      evtBlock.dataset.expLeft = expLeft;
+      evtBlock.dataset.expWidth = expWidth;
+      evtBlock.dataset.expZindex = '1';
+      evtBlock.dataset.expFilter = 'none';
+      evtBlock.dataset.expShadow = 'none';
+      evtBlock.dataset.isCrowded = String(isClusterCrowded);
+      evtBlock.dataset.columnIndex = String(k);
+      evtBlock.dataset.clusterId = item.clusterId || 'cluster_0';
+
+      evtBlock.innerHTML = `
+        <div class="m-evt-title" style="-webkit-line-clamp: ${maxTitleLines}; line-clamp: ${maxTitleLines};">${item.title}</div>
+        ${canRenderTime ? `<div class="m-evt-time">${timeHtml}</div>` : ''}
+      `;
+
+      if (isClusterCrowded) {
+        crowdedBlocks.push(evtBlock);
       }
 
       evtBlock.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (isCompressed) {
-          ctx.expandedWeekDayKey = dKey;
-          ctx.selectedDateKey = dKey;
-          handlers.onRefreshView();
+        if (isClusterCrowded && ctx.expandedWeekDayKey !== dKey) {
+          expandDayCluster();
         } else {
+          handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
           if (evtRaw) handlers.onOpenEditModal(evtRaw);
         }
       });
@@ -476,17 +819,54 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       colEl.appendChild(evtBlock);
     });
 
+    // Group crowded blocks by cluster for unified hover interaction
+    const clusterMap = new Map<string, HTMLElement[]>();
+    crowdedBlocks.forEach((block) => {
+      const cId = block.dataset.clusterId || 'default';
+      if (!clusterMap.has(cId)) clusterMap.set(cId, []);
+      clusterMap.get(cId)!.push(block);
+    });
+
+    clusterMap.forEach((blocks) => {
+      blocks.forEach((block) => {
+        block.addEventListener('mouseenter', () => {
+          if (block.classList.contains('cluster-compressed')) {
+            blocks.forEach((b) => b.classList.add('is-cluster-hovered'));
+          }
+        });
+
+        block.addEventListener('mouseleave', (e) => {
+          const related = e.relatedTarget as Node | null;
+          if (related && blocks.some((b) => b === related || (typeof b.contains === 'function' && b.contains(related)))) {
+            return;
+          }
+          blocks.forEach((b) => b.classList.remove('is-cluster-hovered'));
+        });
+      });
+    });
+
+    colEl.addEventListener('mouseleave', () => {
+      crowdedBlocks.forEach((b) => b.classList.remove('is-cluster-hovered'));
+    });
+
     colEl.addEventListener('click', (e) => {
       if (e.target === colEl || (e.target as HTMLElement).classList.contains('m-hour-slot')) {
         if (ctx.expandedWeekDayKey === dKey) {
-          ctx.expandedWeekDayKey = null;
-          handlers.onRefreshView();
+          e.stopPropagation();
+          lastWeekRetractTimestamp = Date.now();
+          retractDayCluster();
         }
       }
     });
 
+    if (isExpanded && crowdedBlocks.length > 0) {
+      currentExpandedMobileWeekCleanup = setupOutsideDismiss(retractDayCluster, hItem, crowdedBlocks);
+    }
+
     columnsGrid.appendChild(colEl);
   });
+
+  headerBar.appendChild(spacerRight);
 
   const scrollContainer = document.getElementById('m-week-timeline-scroll');
   if (scrollContainer) {

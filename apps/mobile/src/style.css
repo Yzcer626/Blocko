@@ -34,6 +34,7 @@
       user-select: none;
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
     body {
       display: flex;
@@ -304,28 +305,96 @@
     /* Week & Day Views */
     .m-week-header {
       display: flex;
+      align-items: center;
       width: 100%;
       border-bottom: 1px solid var(--m-border); padding-bottom: 4px; margin-bottom: 6px; text-align: center;
       overflow-x: hidden; box-sizing: border-box; flex-shrink: 0;
+      min-height: 38px;
+      touch-action: pan-y;
+    }
+    .m-week-h-spacer-l {
+      width: 33px;
+      flex: 0 0 33px;
+      pointer-events: none;
+      box-sizing: border-box;
+      flex-shrink: 0;
+    }
+    .m-week-h-spacer-r {
+      width: 0px;
+      flex: 0 0 0px;
+      pointer-events: none;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      touch-action: pan-y;
+      will-change: width, flex;
+      transition: flex 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  width 0.08s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .m-week-h-spacer-r.expanded {
+      width: 33px;
+      flex: 0 0 33px;
     }
     .m-week-h-item {
       font-size: 9px; color: var(--m-sub); padding: 2px 0; border-radius: 4px; cursor: pointer;
       flex: 1 1 0%; box-sizing: border-box;
-      transition: background 0.12s ease, color 0.12s ease;
+      width: calc(100% / 7);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 0;
+      touch-action: pan-y;
+      overflow: hidden;
+      will-change: width, flex, opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      transition: flex 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  width 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  opacity 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  background 0.08s ease,
+                  color 0.08s ease;
     }
     .m-week-h-item.today { color: var(--m-primary); font-weight: 700; }
+    .m-week-h-item.today .m-week-h-day { color: var(--m-primary); }
     .m-week-h-item.selected { background: #eff6ff; font-weight: 700; }
+    .m-week-h-item.is-collapsed-sibling {
+      flex: 0 0 0% !important;
+      width: 0px !important;
+      min-width: 0px !important;
+      max-width: 0px !important;
+      padding: 0 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      overflow: hidden !important;
+    }
+    .m-week-h-item.day-expanded {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      min-width: 100% !important;
+      max-width: 100% !important;
+      flex-direction: row !important;
+      justify-content: center !important;
+      align-items: center !important;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--m-text);
+      cursor: pointer;
+      background: #eff6ff;
+      padding: 4px 10px;
+    }
     .m-week-h-day { font-size: 11px; font-weight: 600; color: var(--m-text); display: block; }
 
     .m-day-header {
       font-size: 12px; font-weight: 700; color: var(--m-text);
       padding-bottom: 5px; border-bottom: 1px solid var(--m-border); margin-bottom: 6px;
       flex-shrink: 0;
+      touch-action: pan-y;
     }
 
     .m-timeline-scroll {
-      display: flex; flex: 1; height: 100%; min-height: 0; overflow-y: auto; overflow-x: auto; position: relative;
+      display: flex; flex: 1; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative;
       border: 1px solid var(--m-border); border-radius: 8px; background: #fff;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
     }
     .m-hours-col {
       width: 32px; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box;
@@ -334,17 +403,58 @@
     .m-hour-label { height: 48px; font-size: 8.5px; color: #94a3b8; text-align: right; padding-right: 3px; transform: translateY(-5px); }
     .m-hour-label.h24-label { height: 0; transform: translateY(-5px); }
     .m-week-cols {
-      display: flex; flex: 1; position: relative; background: #fff;
+      display: flex; flex: 1; position: relative; background-color: #fff;
+      background-image:
+        linear-gradient(to bottom, #f1f5f9 1px, transparent 1px),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 47px,
+          #f1f5f9 47px,
+          #f1f5f9 48px
+        );
+      background-position: 0 10px, 0 10px;
+      background-repeat: repeat-x, repeat;
       width: 100%; min-width: 0; height: 1176px;
+      touch-action: pan-y;
     }
     .m-week-c {
       border-right: 1px solid #e2e8f0; position: relative; height: 1176px;
       padding-top: 10px; padding-bottom: 14px; box-sizing: border-box;
       flex: 1 1 0%;
-      transition: flex 0.2s ease, min-width 0.2s ease;
+      width: calc(100% / 7);
+      min-width: 0;
+      touch-action: pan-y;
+      overflow: hidden;
+      contain: paint;
+      will-change: width, flex, opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      transition: flex 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  width 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  opacity 0.08s cubic-bezier(0.2, 0, 0, 1);
     }
     .m-week-c:last-child { border-right: none; }
-    .m-day-col { flex: 1; position: relative; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box; background: #fff; }
+    .m-week-c.is-collapsed-sibling {
+      flex: 0 0 0% !important;
+      width: 0px !important;
+      min-width: 0px !important;
+      max-width: 0px !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      border-right-color: transparent !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      overflow: hidden !important;
+    }
+    .m-week-c.day-expanded {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      min-width: 100% !important;
+      max-width: 100% !important;
+      border-right: none !important;
+    }
+    .m-day-col { flex: 1; position: relative; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box; background: #fff; touch-action: pan-y; }
     .m-hour-slot { height: 48px; border-bottom: 1px dashed #f1f5f9; box-sizing: border-box; }
     .m-hour-slot:first-child { border-top: 1px dashed #f1f5f9; }
     .m-now-line { position: absolute; left: 0; right: 0; height: 2px; background: #ef4444; z-index: 20; pointer-events: none; }
@@ -353,6 +463,40 @@
       overflow: hidden; cursor: pointer; border-left: 2.5px solid; background: #eff6ff; color: var(--m-text); z-index: 10;
       box-sizing: border-box;
       display: flex; flex-direction: column; justify-content: flex-start;
+      touch-action: pan-y;
+      will-change: left, width, opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      transition: left 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  width 0.08s cubic-bezier(0.2, 0, 0, 1),
+                  filter 0.08s ease,
+                  box-shadow 0.08s ease,
+                  border-color 0.08s ease;
+    }
+    .m-week-cols.is-retracting .m-evt-title,
+    .m-week-cols.is-retracting .m-evt-time,
+    .m-week-c.is-retracting .m-evt-title,
+    .m-week-c.is-retracting .m-evt-time,
+    .m-event-b.is-retracting .m-evt-title,
+    .m-event-b.is-retracting .m-evt-time {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    .m-event-b.is-retracting {
+      pointer-events: none;
+    }
+    .m-event-b.cluster-compressed:not(.is-stacked-behind) .m-evt-title,
+    .m-event-b.cluster-compressed:not(.is-stacked-behind) .m-evt-time {
+      animation: textAppearAfterRetract 0.08s ease-out;
+    }
+    @keyframes textAppearAfterRetract {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
     }
     .m-event-b .m-evt-title, .m-evt-block .m-evt-title {
       font-size: 8.5px;
@@ -368,6 +512,7 @@
       text-overflow: ellipsis;
       /* 强制底对齐省略号并避免特定中文字体居中 ··· */
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Segoe UI", Arial, sans-serif;
+      transition: opacity 0.2s ease;
     }
     .m-event-b .m-evt-time, .m-evt-block .m-evt-time {
       font-size: 7.5px;
@@ -381,6 +526,7 @@
       justify-content: flex-end;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, Arial, Roboto, "Segoe UI", sans-serif;
+      transition: opacity 0.2s ease;
     }
     .m-time-token {
       white-space: nowrap;
@@ -394,18 +540,36 @@
       display: none !important;
     }
     .m-event-b.comp, .m-evt-block.compressed {
-      padding: 0;
-      border-left-width: 0;
-      border-radius: 3px;
-      opacity: 0.92;
+      padding: 2px 3px;
+      border-radius: 4px;
+      cursor: pointer;
     }
-    .m-event-b.comp span,
-    .m-event-b.comp .m-evt-title,
-    .m-event-b.comp .m-evt-time,
-    .m-evt-block.compressed span,
-    .m-evt-block.compressed .m-evt-title,
-    .m-evt-block.compressed .m-evt-time {
-      display: none;
+    .m-event-b.cluster-compressed {
+      cursor: pointer;
+      will-change: transform, box-shadow;
+    }
+    /* In compressed state, individual cards must NOT alter z-index or lift alone */
+    .m-event-b.cluster-compressed:hover {
+      z-index: inherit;
+    }
+    /* Unified hover state: all cards in the compressed cluster elevate together as a single unit */
+    .m-event-b.cluster-compressed.is-cluster-hovered {
+      transform: translateY(-2px) !important;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
+    }
+    .m-event-b.cluster-compressed.is-cluster-hovered:not(.is-stacked-behind) {
+      box-shadow: 3px 2px 10px rgba(0, 0, 0, 0.18) !important;
+    }
+    .m-event-b.cluster-compressed.is-cluster-hovered.is-stacked-behind {
+      box-shadow: 3px 2px 8px rgba(0, 0, 0, 0.14) !important;
+    }
+    .m-event-b.is-stacked-behind {
+      border-left-color: transparent !important;
+    }
+    .m-event-b.is-stacked-behind .m-evt-title,
+    .m-event-b.is-stacked-behind .m-evt-time {
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
 
     /* Year View */
