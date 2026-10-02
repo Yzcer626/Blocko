@@ -56,6 +56,90 @@ export function getMonthMatrix(year: number, month: number): MonthMatrixCell[] {
   return cells;
 }
 
+export function buildMonthMatrixCell(date: Date, refMonth?: number): MonthMatrixCell {
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+  const lunar = getLunarDateInfo(year, month, day);
+  const holiday = getHolidayStatus(year, month, day);
+
+  let displayLunarText = lunar.solarTerm || lunar.lunarDayChinese;
+  if (lunar.lunarDay === 1) {
+    displayLunarText = `${lunar.lunarMonthChinese}月`;
+  }
+
+  return {
+    year,
+    month,
+    day,
+    dateKey,
+    isCurrentMonth: refMonth !== undefined ? month === refMonth : true,
+    isToday: dateKey === todayKey,
+    dayOfWeek: date.getDay(),
+    lunar,
+    holiday,
+    displayLunarText
+  };
+}
+
+export function createMonthCellElement(
+  cell: MonthMatrixCell,
+  isSelected: boolean,
+  events: CalendarEvent[],
+  isCurrent: boolean,
+  handlers: MobileViewHandlers
+): HTMLElement {
+  const cellEl = document.createElement('div');
+  cellEl.className = `m-cell ${!cell.isCurrentMonth ? 'other' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+
+  let badgeHtml = '';
+  if (cell.holiday) {
+    badgeHtml = cell.holiday.isWork
+      ? `<span class="m-badge work">班</span>`
+      : `<span class="m-badge rest">休</span>`;
+  }
+
+  const dayEvts = getEventsForDay(events, cell.dateKey);
+  const dotHtml = dayEvts.length > 0 ? `<span class="m-cell-dot"></span>` : '';
+
+  // 只有节日当天才显示节日全名，其余放假调休天不显示
+  const cellFestivals: string[] = cell.lunar.festivals || [];
+  const hasFestival = cellFestivals.length > 0;
+  const hasTerm = Boolean(cell.lunar.solarTerm);
+
+  let lunarText: string = cell.displayLunarText || '';
+  let lunarClass = 'm-lunar';
+  if (hasFestival && cellFestivals[0]) {
+    const fName = cellFestivals[0];
+    // 节日全名显示，若长于3个字（如“全民国防教育日”），截取前3字并加上专属下省略号“...”
+    lunarText = fName.length > 3 ? `${fName.slice(0, 3)}<span class="m-dots">...</span>` : fName;
+    lunarClass = 'm-lunar festival';
+  } else if (hasTerm) {
+    lunarClass = 'm-lunar term';
+  }
+
+  cellEl.innerHTML = `
+    ${badgeHtml}
+    <strong>${cell.day}</strong>
+    <span class="${lunarClass}">${lunarText}</span>
+    ${dotHtml}
+  `;
+
+  if (isCurrent) {
+    cellEl.addEventListener('click', () => {
+      document.querySelectorAll('#m-calendar-grid .m-cell').forEach((c) => c.classList.remove('selected'));
+      cellEl.classList.add('selected');
+      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+    });
+  }
+
+  return cellEl;
+}
+
 function renderSingleMonthGrid(
   gridEl: HTMLElement,
   year: number,
@@ -68,67 +152,99 @@ function renderSingleMonthGrid(
   gridEl.innerHTML = '';
   const cells = getMonthMatrix(year, month);
   const rowCount = Math.ceil(cells.length / 7);
+  const selectedIdx = cells.findIndex((c) => c.dateKey === selectedDateKey);
+  const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
+
   gridEl.style.setProperty('--month-rows', String(rowCount));
   gridEl.style.setProperty('--grid-rows', String(rowCount));
   gridEl.dataset.rows = String(rowCount);
   gridEl.dataset.year = String(year);
   gridEl.dataset.month = String(month);
 
-  cells.forEach((cell: MonthMatrixCell) => {
-    const cellEl = document.createElement('div');
+  cells.forEach((cell: MonthMatrixCell, idx: number) => {
+    const rowIdx = Math.floor(idx / 7);
     const isSelected = isCurrent && cell.dateKey === selectedDateKey;
-    cellEl.className = `m-cell ${!cell.isCurrentMonth ? 'other' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
-
-    let badgeHtml = '';
-    if (cell.holiday) {
-      badgeHtml = cell.holiday.isWork
-        ? `<span class="m-badge work">班</span>`
-        : `<span class="m-badge rest">休</span>`;
-    }
-
-    const dayEvts = getEventsForDay(events, cell.dateKey);
-    const dotHtml = dayEvts.length > 0 ? `<span class="m-cell-dot"></span>` : '';
-
-    // 只有节日当天才显示节日全名，其余放假调休天不显示
-    const cellFestivals: string[] = cell.lunar.festivals || [];
-    const hasFestival = cellFestivals.length > 0;
-    const hasTerm = Boolean(cell.lunar.solarTerm);
-
-    let lunarText: string = cell.displayLunarText || '';
-    let lunarClass = 'm-lunar';
-    if (hasFestival && cellFestivals[0]) {
-      const fName = cellFestivals[0];
-      // 节日全名显示，若长于3个字（如“全民国防教育日”），截取前3字并加上专属下省略号“...”
-      lunarText = fName.length > 3 ? `${fName.slice(0, 3)}<span class="m-dots">...</span>` : fName;
-      lunarClass = 'm-lunar festival';
-    } else if (hasTerm) {
-      lunarClass = 'm-lunar term';
-    }
-
-    cellEl.innerHTML = `
-      ${badgeHtml}
-      <strong>${cell.day}</strong>
-      <span class="${lunarClass}">${lunarText}</span>
-      ${dotHtml}
-    `;
-
-    if (isCurrent) {
-      cellEl.addEventListener('click', () => {
-        document.querySelectorAll('#m-calendar-grid .m-cell').forEach((c) => c.classList.remove('selected'));
-        cellEl.classList.add('selected');
-        handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
-      });
-    }
-
+    const cellEl = createMonthCellElement(cell, isSelected, events, isCurrent, handlers);
+    cellEl.dataset.row = String(rowIdx);
+    cellEl.dataset.rowSelected = String(rowIdx === selectedRow);
     gridEl.appendChild(cellEl);
   });
 }
 
-export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
-  const currGrid = document.getElementById('m-calendar-grid');
-  if (!currGrid) return;
+export function renderCollapsedAdjacentWeekGrids(
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers
+) {
+  const prevGrid = document.getElementById('m-calendar-grid-prev');
+  const nextGrid = document.getElementById('m-calendar-grid-next');
+  if (!prevGrid || !nextGrid) return;
 
-  // Previous month calculation
+  const cells = getMonthMatrix(ctx.currentYear, ctx.currentMonth);
+  const rowCount = Math.ceil(cells.length / 7);
+  const selectedIdx = cells.findIndex((c) => c.dateKey === ctx.selectedDateKey);
+  const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
+
+  const [selY, selM, selD] = ctx.selectedDateKey.split('-').map(Number);
+  const selDateObj = selY && selM && selD ? new Date(selY, selM - 1, selD) : new Date();
+  const dayOfWeek = selDateObj.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const colIdx = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // 0 = Mon ... 6 = Sun
+  const currMonDate = new Date(selDateObj.getFullYear(), selDateObj.getMonth(), selDateObj.getDate() - colIdx);
+
+  [prevGrid, nextGrid].forEach((grid) => {
+    grid.innerHTML = '';
+    grid.style.setProperty('--month-rows', String(rowCount));
+    grid.style.setProperty('--grid-rows', String(rowCount));
+    grid.dataset.rows = String(rowCount);
+  });
+
+  const prevWeekDates: Date[] = [];
+  const nextWeekDates: Date[] = [];
+  for (let i = 0; i < 7; i++) {
+    prevWeekDates.push(new Date(currMonDate.getFullYear(), currMonDate.getMonth(), currMonDate.getDate() - 7 + i));
+    nextWeekDates.push(new Date(currMonDate.getFullYear(), currMonDate.getMonth(), currMonDate.getDate() + 7 + i));
+  }
+
+  for (let r = 0; r < rowCount; r++) {
+    if (r === selectedRow) {
+      for (let c = 0; c < 7; c++) {
+        const pCellDate = prevWeekDates[c]!;
+        const pCellData = buildMonthMatrixCell(pCellDate);
+        const isPSelected = c === colIdx;
+        const pCellEl = createMonthCellElement(pCellData, isPSelected, ctx.events, false, handlers);
+        pCellEl.dataset.row = String(r);
+        pCellEl.dataset.rowSelected = 'true';
+        prevGrid.appendChild(pCellEl);
+
+        const nCellDate = nextWeekDates[c]!;
+        const nCellData = buildMonthMatrixCell(nCellDate);
+        const isNSelected = c === colIdx;
+        const nCellEl = createMonthCellElement(nCellData, isNSelected, ctx.events, false, handlers);
+        nCellEl.dataset.row = String(r);
+        nCellEl.dataset.rowSelected = 'true';
+        nextGrid.appendChild(nCellEl);
+      }
+    } else {
+      for (let c = 0; c < 7; c++) {
+        const emptyCell1 = document.createElement('div');
+        emptyCell1.className = 'm-cell empty';
+        emptyCell1.dataset.row = String(r);
+        emptyCell1.dataset.rowSelected = 'false';
+        prevGrid.appendChild(emptyCell1);
+
+        const emptyCell2 = document.createElement('div');
+        emptyCell2.className = 'm-cell empty';
+        emptyCell2.dataset.row = String(r);
+        emptyCell2.dataset.rowSelected = 'false';
+        nextGrid.appendChild(emptyCell2);
+      }
+    }
+  }
+}
+
+export function restoreFullMonthAdjacentGrids(
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers
+) {
   let prevM = ctx.currentMonth - 1;
   let prevY = ctx.currentYear;
   if (prevM < 1) {
@@ -136,7 +252,6 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHan
     prevY--;
   }
 
-  // Next month calculation
   let nextM = ctx.currentMonth + 1;
   let nextY = ctx.currentYear;
   if (nextM > 12) {
@@ -144,10 +259,6 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHan
     nextY++;
   }
 
-  // Render current month
-  renderSingleMonthGrid(currGrid, ctx.currentYear, ctx.currentMonth, ctx.selectedDateKey, ctx.events, handlers, true);
-
-  // Render prev and next months synchronously for real-time swipe dragging
   const prevGrid = document.getElementById('m-calendar-grid-prev');
   if (prevGrid) {
     renderSingleMonthGrid(prevGrid, prevY, prevM, ctx.selectedDateKey, ctx.events, handlers, false);
@@ -156,6 +267,25 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: MobileViewHan
   const nextGrid = document.getElementById('m-calendar-grid-next');
   if (nextGrid) {
     renderSingleMonthGrid(nextGrid, nextY, nextM, ctx.selectedDateKey, ctx.events, handlers, false);
+  }
+}
+
+export function renderMonthView(
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers,
+  isCollapsed: boolean = false
+) {
+  const currGrid = document.getElementById('m-calendar-grid');
+  if (!currGrid) return;
+
+  // Render current month
+  renderSingleMonthGrid(currGrid, ctx.currentYear, ctx.currentMonth, ctx.selectedDateKey, ctx.events, handlers, true);
+
+  // Render prev and next grids depending on collapsed state
+  if (isCollapsed) {
+    renderCollapsedAdjacentWeekGrids(ctx, handlers);
+  } else {
+    restoreFullMonthAdjacentGrids(ctx, handlers);
   }
 
   // Update selected row index and row height variables for vertical folding
@@ -1032,27 +1162,34 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
   container.innerHTML = '';
 
   const now = new Date();
-  const yearData = generateYearData(ctx.currentYear);
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const isCurrentYear = now.getFullYear() === ctx.currentYear;
+  const currentMonthNum = now.getMonth() + 1;
 
-  yearData.months.forEach((monthData: YearMonthSummary) => {
+  for (let m = 1; m <= 12; m++) {
+    const isCurrentMonth = isCurrentYear && m === currentMonthNum;
     const card = document.createElement('div');
-    card.className = 'm-year-card';
+    card.className = `m-year-card ${isCurrentMonth ? 'current-month' : ''}`;
 
     card.innerHTML = `
-      <div class="m-year-h">${monthData.month}月</div>
-      <div class="m-year-mini" id="m-mini-${monthData.month}"></div>
+      <div class="m-year-h">${m}月</div>
+      <div class="m-year-weekdays">
+        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
+      </div>
+      <div class="m-year-mini" id="m-mini-${m}"></div>
     `;
 
     card.addEventListener('click', () => {
-      ctx.currentMonth = monthData.month;
+      ctx.currentMonth = m;
       ctx.currentView = 'month';
       handlers.onRefreshView();
     });
 
-    const miniGrid = card.querySelector(`#m-mini-${monthData.month}`);
+    const miniGrid = card.querySelector(`#m-mini-${m}`);
     if (miniGrid) {
-      monthData.cells.forEach((cell: MonthMatrixCell) => {
+      // Use getMonthMatrix so months with 5 weeks only render 5 rows without empty trailing rows
+      const cells = getMonthMatrix(ctx.currentYear, m);
+      cells.forEach((cell: MonthMatrixCell) => {
         const miniDay = document.createElement('div');
         const hasEvents = cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0;
         const isToday = cell.dateKey === todayStr;
@@ -1064,7 +1201,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
     }
 
     container.appendChild(card);
-  });
+  }
 }
 
 export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
@@ -1113,6 +1250,19 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
     matrixWrapper.style.setProperty('--selected-row-idx', String(selectedRow));
     matrixWrapper.style.setProperty('--month-rows', String(rowCount));
     matrixWrapper.dataset.rows = String(rowCount);
+
+    if (currGrid) {
+      currGrid.querySelectorAll('.m-cell').forEach((cell) => {
+        const el = cell as HTMLElement;
+        const r = parseInt(el.dataset.row || '-1', 10);
+        el.dataset.rowSelected = String(r === selectedRow);
+      });
+    }
+
+    if (matrixWrapper.classList.contains('is-folded')) {
+      renderCollapsedAdjacentWeekGrids(ctx, handlers);
+    }
+
     matrixWrapper.dispatchEvent(new CustomEvent('month-row-changed', { detail: { selectedRow } }));
   }
 

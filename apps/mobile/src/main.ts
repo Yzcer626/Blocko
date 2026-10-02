@@ -11,7 +11,10 @@ import {
   renderDayView,
   renderYearView,
   renderSidebarDetails,
-  getMonthMatrix
+  getMonthMatrix,
+  renderCollapsedAdjacentWeekGrids,
+  restoreFullMonthAdjacentGrids,
+  MobileViewHandlers
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
 import { initMobileSkinStore } from './modules/skin-settings';
@@ -82,6 +85,31 @@ function initMobileApp() {
     }
   }
 
+  let eventModal: any = null;
+  const handlers: MobileViewHandlers = {
+    onSelectDate: (dateKey: string, y: number, m: number, d: number) => {
+      state.selectedDateKey = dateKey;
+      // 在月视图中，当前所显示的月份（currentYear / currentMonth）必须严格保持不变，
+      // 确保“上一月/下一月”切换与行数计算均以当前所显示的月份为准。
+      if (state.currentView !== 'month') {
+        state.currentYear = y;
+        state.currentMonth = m;
+        state.currentDay = d;
+      }
+      renderSidebarDetails(state, handlers);
+      updateTodayBtnVisibility();
+    },
+    onOpenCreateModal: (dateKey: string, minute?: number) => {
+      eventModal?.openForDate(dateKey, minute);
+    },
+    onOpenEditModal: (evt: CalendarEvent) => {
+      eventModal?.openForEdit(evt);
+    },
+    onRefreshView: () => {
+      renderActiveView();
+    }
+  };
+
   function renderActiveView() {
     updatePeriodLabel(state);
     updateTodayBtnVisibility();
@@ -104,31 +132,12 @@ function initMobileApp() {
       fabBadge.textContent = viewMap[state.currentView] || '月';
     }
 
-    const handlers = {
-      onSelectDate: (dateKey: string, y: number, m: number, d: number) => {
-        state.selectedDateKey = dateKey;
-        // 在月视图中，当前所显示的月份（currentYear / currentMonth）必须严格保持不变，
-        // 确保“上一月/下一月”切换与行数计算均以当前所显示的月份为准。
-        if (state.currentView !== 'month') {
-          state.currentYear = y;
-          state.currentMonth = m;
-          state.currentDay = d;
-        }
-        renderSidebarDetails(state, handlers);
-        updateTodayBtnVisibility();
-      },
-      onOpenCreateModal: (dateKey: string, minute?: number) => {
-        eventModal.openForDate(dateKey, minute);
-      },
-      onOpenEditModal: (evt: CalendarEvent) => {
-        eventModal.openForEdit(evt);
-      },
-      onRefreshView: () => {
-        renderActiveView();
+    if (state.currentView === 'month') {
+      renderMonthView(state, handlers, collapseProgress > 0.5);
+      if (collapseProgress > 0.05) {
+        renderMonthCollapse(collapseProgress);
       }
-    };
-
-    if (state.currentView === 'month') renderMonthView(state, handlers);
+    }
     else if (state.currentView === 'week') renderWeekView(state, handlers);
     else if (state.currentView === 'day') renderDayView(state, handlers);
     else if (state.currentView === 'year') renderYearView(state, handlers);
@@ -136,7 +145,7 @@ function initMobileApp() {
     renderSidebarDetails(state, handlers);
   }
 
-  const eventModal = initMobileEventModal(state, () => {
+  eventModal = initMobileEventModal(state, () => {
     renderActiveView();
   });
 
@@ -281,6 +290,23 @@ function initMobileApp() {
     renderActiveView();
   }
 
+  function navigateWeek(direction: 'next' | 'prev') {
+    const [y, m, d] = state.selectedDateKey.split('-').map(Number);
+    if (!y || !m || !d) return;
+    const offset = direction === 'next' ? 7 : -7;
+    const targetDate = new Date(y, m - 1, d + offset);
+    const targetY = targetDate.getFullYear();
+    const targetM = targetDate.getMonth() + 1;
+    const targetD = targetDate.getDate();
+    const targetKey = `${targetY}-${String(targetM).padStart(2, '0')}-${String(targetD).padStart(2, '0')}`;
+
+    state.currentYear = targetY;
+    state.currentMonth = targetM;
+    state.currentDay = targetD;
+    state.selectedDateKey = targetKey;
+    renderActiveView();
+  }
+
   function triggerNavigateWithAnim(dir: 'next' | 'prev') {
     if (dir === 'next') navigateNext();
     else navigatePrev();
@@ -297,6 +323,7 @@ function initMobileApp() {
 
   // Continuous Gesture-Driven Month Collapse Controller (从整个页面捕捉滑动，随滑动实时压缩/还原)
   let collapseProgress = 0; // 0 = fully expanded, 1 = fully collapsed
+  let isAdjacentGridsInWeekMode = false;
   let collapseAnimFrameId: number | null = null;
   let cachedFullMatrixHeight = 0;
 
@@ -321,15 +348,13 @@ function initMobileApp() {
     const selectedCell = (gridEl?.querySelector('.m-cell.selected') || (gridEl?.children[selectedRow * 7] as HTMLElement | null)) as HTMLElement | null;
     const cellH = selectedCell?.offsetHeight || cellRowH;
 
-    // Top and bottom padding for single row when collapsed:
-    // topPad = 2px (ensures selected cell's top border & shadow are visible)
-    // bottomPad = 4px (ensures selected cell's bottom border & shadow are visible)
-    const topPad = 2;
-    const bottomPad = 4;
-    const collapsedRowH = cellH + topPad + bottomPad; // 48 + 2 + 4 = 54px
+    // Zero padding ensures single row matches cell height exactly, and next row (cellTop + 51px) is 3px below viewport bottom
+    const topPad = 0;
+    const bottomPad = 0;
+    const collapsedRowH = cellH; // 48px
 
-    // Max shift needed for the selected row to reach topPad
-    const maxShiftY = Math.max(0, cellTop - topPad);
+    // Max shift needed for the selected row to reach top of viewport
+    const maxShiftY = cellTop;
 
     // Total collapse distance for the grid viewport:
     const collapseDist = fullGridH - collapsedRowH;
@@ -377,6 +402,9 @@ function initMobileApp() {
       foldWrapper.style.transform = 'translateY(0px)';
       foldWrapper.style.height = '100%';
       matrixWrapper.classList.remove('is-folded');
+      matrixWrapper.querySelectorAll('.m-cell').forEach((el) => {
+        (el as HTMLElement).style.opacity = '';
+      });
       return;
     }
 
@@ -388,6 +416,12 @@ function initMobileApp() {
     matrixWrapper.style.height = `${curWrapperH}px`;
     foldWrapper.style.transform = `translateY(${curShiftY}px)`;
     foldWrapper.style.height = `${fullGridH}px`;
+
+    // Dynamic fade of non-selected rows during collapse transition
+    const otherRowOpacity = collapseProgress < 0.6 ? 1 : Math.max(0, (1 - collapseProgress) / 0.4);
+    matrixWrapper.querySelectorAll('.m-cell:not([data-row-selected="true"])').forEach((el) => {
+      (el as HTMLElement).style.opacity = otherRowOpacity === 1 ? '' : String(otherRowOpacity);
+    });
 
     if (collapseProgress >= 0.999) {
       matrixWrapper.classList.add('is-folded');
@@ -402,6 +436,13 @@ function initMobileApp() {
     const diff = targetProgress - startP;
     if (Math.abs(diff) < 0.005) {
       renderMonthCollapse(targetProgress);
+      if (targetProgress === 1) {
+        renderCollapsedAdjacentWeekGrids(state, handlers);
+        isAdjacentGridsInWeekMode = true;
+      } else if (targetProgress === 0) {
+        restoreFullMonthAdjacentGrids(state, handlers);
+        isAdjacentGridsInWeekMode = false;
+      }
       return;
     }
     const startTime = performance.now();
@@ -415,6 +456,13 @@ function initMobileApp() {
       } else {
         renderMonthCollapse(targetProgress);
         collapseAnimFrameId = null;
+        if (targetProgress === 1) {
+          renderCollapsedAdjacentWeekGrids(state, handlers);
+          isAdjacentGridsInWeekMode = true;
+        } else if (targetProgress === 0) {
+          restoreFullMonthAdjacentGrids(state, handlers);
+          isAdjacentGridsInWeekMode = false;
+        }
       }
     }
     collapseAnimFrameId = requestAnimationFrame(step);
@@ -437,8 +485,12 @@ function initMobileApp() {
     let dragStartProgress = 0;
     let track: HTMLElement | null = null;
     let width = 0;
+    let isTimelineBouncing = false;
+    let timelineTargetEl: HTMLElement | null = null;
+    let timelineStartScrollTop = 0;
+    let isMouseDragScrolling = false;
 
-    function onStart(x: number, y: number, target: HTMLElement) {
+    function onStart(x: number, y: number, target: HTMLElement, isTouch = false) {
       if (
         state.expandedWeekDayKey ||
         target.closest(
@@ -446,6 +498,42 @@ function initMobileApp() {
         )
       ) {
         return false;
+      }
+      if (state.currentView === 'month' && collapseProgress > 0.5) {
+        renderCollapsedAdjacentWeekGrids(state, handlers);
+        isAdjacentGridsInWeekMode = true;
+      }
+      if (
+        state.currentView === 'week' ||
+        state.currentView === 'day' ||
+        state.currentView === 'year' ||
+        state.currentView === 'month'
+      ) {
+        const scrollId =
+          state.currentView === 'week'
+            ? 'm-week-timeline-scroll'
+            : state.currentView === 'day'
+            ? 'm-day-timeline-scroll'
+            : state.currentView === 'year'
+            ? 'm-year-grid'
+            : 'm-month-bottom-sheet';
+        const el = document.getElementById(scrollId) || (document.querySelector(`.${scrollId}`) as HTMLElement | null);
+        if (
+          el &&
+          (target === el ||
+            el.contains(target) ||
+            Boolean(target.closest(`#${scrollId}, .m-month-bottom-sheet, #m-month-matrix-wrapper`)))
+        ) {
+          timelineTargetEl = el;
+          timelineTargetEl.style.transition = 'none';
+          timelineStartScrollTop = el.scrollTop;
+          isTimelineBouncing = false;
+          isMouseDragScrolling = !isTouch;
+        } else {
+          timelineTargetEl = null;
+        }
+      } else {
+        timelineTargetEl = null;
       }
       startX = x;
       startY = y;
@@ -483,16 +571,26 @@ function initMobileApp() {
 
           // If vertical swipe in month view, determine if it should drive continuous collapse
           if (!isHorizontal && state.currentView === 'month') {
-            const bottomSheet = document.querySelector('.m-month-bottom-sheet') as HTMLElement | null;
+            const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
             const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
             const targetEl = (e?.target as HTMLElement) || null;
             const isTouchOnMatrix = Boolean(targetEl?.closest('#m-month-matrix-wrapper'));
 
-            // Engage collapse if:
-            // 1) Not fully collapsed yet (< 0.98) -> dragging up or down compresses/expands
-            // 2) Or touch started on calendar matrix
-            // 3) Or bottomSheet is scrolled at top (bsScrollTop <= 0) and user is pulling DOWN (dy > 0)
-            if (collapseProgress < 0.98 || isTouchOnMatrix || (bsScrollTop <= 0 && dy > 0)) {
+            // Check if pulling DOWN while already at full month:
+            const isPullingDownAtFullMonth = collapseProgress <= 0.02 && dy > 0;
+            // Check if pulling UP while already at collapsed state:
+            const isPullingUpAtCollapsed = collapseProgress >= 0.98 && dy < 0;
+
+            if (isPullingDownAtFullMonth) {
+              isCollapsingDrag = false;
+            } else if (isPullingUpAtCollapsed) {
+              isCollapsingDrag = false;
+            } else if (
+              (collapseProgress > 0.02 && collapseProgress < 0.98) ||
+              isTouchOnMatrix ||
+              (bsScrollTop <= 0 && dy > 0 && collapseProgress > 0.05) ||
+              (collapseProgress <= 0.02 && dy < 0)
+            ) {
               isCollapsingDrag = true;
               if (collapseAnimFrameId) cancelAnimationFrame(collapseAnimFrameId);
             }
@@ -538,15 +636,110 @@ function initMobileApp() {
             activeContainer.style.transform = `translateX(${dx * 0.6}px)`;
           }
         }
-      } else if (isHorizontal === false && isCollapsingDrag) {
-        if (e && e.cancelable) e.preventDefault();
-        const metrics = getCollapseMetrics();
-        const dist = metrics.collapseDist || 200;
+      } else if (isHorizontal === false) {
+        if (isCollapsingDrag) {
+          if (e && e.cancelable) e.preventDefault();
+          const metrics = getCollapseMetrics();
+          const dist = metrics.collapseDist || 200;
 
-        // dy < 0: moving UP -> progress increases (compresses calendar)
-        // dy > 0: moving DOWN -> progress decreases (expands calendar back)
-        const newProgress = Math.max(0, Math.min(1, dragStartProgress + (-dy / dist)));
-        renderMonthCollapse(newProgress);
+          const rawProgress = dragStartProgress + (-dy / dist);
+          if (rawProgress < 0) {
+            renderMonthCollapse(0);
+            if (timelineTargetEl) {
+              const overDist = -rawProgress * dist;
+              const overY = Math.min(80, Math.pow(overDist, 0.75) * 1.8);
+              timelineTargetEl.style.transform = `translateY(${overY}px)`;
+              isTimelineBouncing = true;
+            }
+          } else {
+            if (timelineTargetEl && isTimelineBouncing) {
+              timelineTargetEl.style.transform = 'translateY(0px)';
+              isTimelineBouncing = false;
+            }
+            const newProgress = Math.max(0, Math.min(1, rawProgress));
+            renderMonthCollapse(newProgress);
+
+            if (newProgress < 0.95 && isAdjacentGridsInWeekMode) {
+              restoreFullMonthAdjacentGrids(state, handlers);
+              isAdjacentGridsInWeekMode = false;
+            } else if (newProgress >= 0.99 && !isAdjacentGridsInWeekMode) {
+              renderCollapsedAdjacentWeekGrids(state, handlers);
+              isAdjacentGridsInWeekMode = true;
+            }
+
+            // Seamless transition: when collapse reaches 1 (fully folded into 1 row),
+            // transfer excess upward drag to bottom sheet's scrollTop in the same gesture.
+            const bottomSheet = timelineTargetEl || (document.getElementById('m-month-bottom-sheet') as HTMLElement | null);
+            if (bottomSheet) {
+              if (rawProgress >= 1) {
+                const excessUp = (-dy) - (1 - dragStartProgress) * dist;
+                const maxScroll = Math.max(0, bottomSheet.scrollHeight - bottomSheet.clientHeight);
+                const targetScroll = Math.max(0, timelineStartScrollTop + excessUp);
+                if (targetScroll <= maxScroll) {
+                  bottomSheet.scrollTop = targetScroll;
+                  bottomSheet.style.transform = 'translateY(0px)';
+                  isTimelineBouncing = false;
+                } else {
+                  bottomSheet.scrollTop = maxScroll;
+                  const overDist = targetScroll - maxScroll;
+                  const overY = -Math.min(80, Math.pow(overDist, 0.75) * 1.8);
+                  bottomSheet.style.transform = `translateY(${overY}px)`;
+                  isTimelineBouncing = true;
+                }
+              } else {
+                // When expanding or not fully collapsed, keep bottomSheet at top
+                if (bottomSheet.scrollTop !== 0) {
+                  bottomSheet.scrollTop = 0;
+                }
+              }
+            }
+          }
+        } else if (
+          timelineTargetEl &&
+          (state.currentView === 'week' ||
+            state.currentView === 'day' ||
+            state.currentView === 'year' ||
+            state.currentView === 'month')
+        ) {
+          const maxScroll = Math.max(0, timelineTargetEl.scrollHeight - timelineTargetEl.clientHeight);
+          const curScroll = timelineTargetEl.scrollTop;
+
+          if (isMouseDragScrolling) {
+            const targetScroll = timelineStartScrollTop - dy;
+            if (targetScroll < 0) {
+              timelineTargetEl.scrollTop = 0;
+              const overDist = -targetScroll;
+              const overY = Math.min(80, Math.pow(overDist, 0.75) * 1.8);
+              timelineTargetEl.style.transform = `translateY(${overY}px)`;
+              isTimelineBouncing = true;
+            } else if (targetScroll > maxScroll) {
+              timelineTargetEl.scrollTop = maxScroll;
+              const overDist = targetScroll - maxScroll;
+              const overY = -Math.min(80, Math.pow(overDist, 0.75) * 1.8);
+              timelineTargetEl.style.transform = `translateY(${overY}px)`;
+              isTimelineBouncing = true;
+            } else {
+              timelineTargetEl.scrollTop = targetScroll;
+              timelineTargetEl.style.transform = 'translateY(0px)';
+              isTimelineBouncing = false;
+            }
+          } else {
+            // Touch device overscroll bounce
+            const pullPastBottom = (timelineStartScrollTop - dy) - maxScroll;
+            const pullPastTop = dy - timelineStartScrollTop;
+            if (pullPastTop > 0 && curScroll <= 0) {
+              if (e && e.cancelable) e.preventDefault();
+              const overY = Math.min(80, Math.pow(pullPastTop, 0.75) * 1.8);
+              timelineTargetEl.style.transform = `translateY(${overY}px)`;
+              isTimelineBouncing = true;
+            } else if (pullPastBottom > 0 && curScroll >= maxScroll - 1) {
+              if (e && e.cancelable) e.preventDefault();
+              const overY = -Math.min(80, Math.pow(pullPastBottom, 0.75) * 1.8);
+              timelineTargetEl.style.transform = `translateY(${overY}px)`;
+              isTimelineBouncing = true;
+            }
+          }
+        }
       }
     }
 
@@ -569,8 +762,44 @@ function initMobileApp() {
         return;
       }
 
+      if (timelineTargetEl && (isTimelineBouncing || timelineTargetEl.style.transform !== '')) {
+        const el = timelineTargetEl;
+        el.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1)';
+        el.style.transform = 'translateY(0px)';
+        setTimeout(() => {
+          if (el) el.style.transition = '';
+        }, 320);
+        isTimelineBouncing = false;
+      }
+
       if (isCollapsingDrag) {
         isCollapsingDrag = false;
+        const bottomSheet = timelineTargetEl || (document.getElementById('m-month-bottom-sheet') as HTMLElement | null);
+        const hasScrolledCards = bottomSheet && bottomSheet.scrollTop > 0;
+
+        if (collapseProgress >= 0.999 && hasScrolledCards) {
+          // Already completely collapsed into 1 row and transitioned into scrolling cards.
+          // Directly ensure collapse state is 1 and week grids are in place, no collapse bounce.
+          renderMonthCollapse(1);
+          if (!isAdjacentGridsInWeekMode) {
+            renderCollapsedAdjacentWeekGrids(state, handlers);
+            isAdjacentGridsInWeekMode = true;
+          }
+          // Inertial momentum scroll simulation for bottomSheet if flicked
+          if (bottomSheet && Math.abs(velocityY) > 0.5) {
+            let currentV = -velocityY * 15; // px per tick
+            const decay = 0.92;
+            const stepFling = () => {
+              if (Math.abs(currentV) < 0.5) return;
+              bottomSheet.scrollTop += currentV;
+              currentV *= decay;
+              requestAnimationFrame(stepFling);
+            };
+            requestAnimationFrame(stepFling);
+          }
+          return;
+        }
+
         let targetProgress: number;
         if (velocityY < -0.35) {
           targetProgress = 1; // flick up
@@ -581,6 +810,11 @@ function initMobileApp() {
         }
         animateMonthCollapse(targetProgress);
         return;
+      }
+
+      if (timelineTargetEl) {
+        timelineTargetEl = null;
+        isMouseDragScrolling = false;
       }
 
       if (!isHorizontal) return;
@@ -596,23 +830,30 @@ function initMobileApp() {
         const nextGrid = document.getElementById('m-calendar-grid-next');
 
         const currRows = parseInt(currGrid?.dataset.rows || matrixWrapper?.style.getPropertyValue('--month-rows') || '5', 10);
+        const isCollapsed = collapseProgress > 0.5;
 
         if (currentDeltaX < -threshold || isFlickNext) {
-          // Slide to next month with animation
-          const targetRows = parseInt(nextGrid?.dataset.rows || String(currRows), 10);
-          if (matrixWrapper && collapseProgress === 0) {
-            const rowH = 48;
-            const gap = 3;
-            const headerH = 26;
-            const hTarget = headerH + targetRows * rowH + (targetRows - 1) * gap;
-            matrixWrapper.style.transition = 'height 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
-            matrixWrapper.style.height = `${hTarget}px`;
+          // Slide to next (next week if collapsed, next month if expanded)
+          if (!isCollapsed) {
+            const targetRows = parseInt(nextGrid?.dataset.rows || String(currRows), 10);
+            if (matrixWrapper && collapseProgress === 0) {
+              const rowH = 48;
+              const gap = 3;
+              const headerH = 26;
+              const hTarget = headerH + targetRows * rowH + (targetRows - 1) * gap;
+              matrixWrapper.style.transition = 'height 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+              matrixWrapper.style.height = `${hTarget}px`;
+            }
           }
 
           track.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
           track.style.transform = 'translateX(-66.666666%)';
           setTimeout(() => {
-            navigateNext();
+            if (isCollapsed) {
+              navigateWeek('next');
+            } else {
+              navigateNext();
+            }
             cachedFullMatrixHeight = 0;
             if (matrixWrapper && collapseProgress === 0) {
               matrixWrapper.style.transition = '';
@@ -627,21 +868,27 @@ function initMobileApp() {
             }
           }, 220);
         } else if (currentDeltaX > threshold || isFlickPrev) {
-          // Slide to prev month with animation
-          const targetRows = parseInt(prevGrid?.dataset.rows || String(currRows), 10);
-          if (matrixWrapper && collapseProgress === 0) {
-            const rowH = 48;
-            const gap = 3;
-            const headerH = 26;
-            const hTarget = headerH + targetRows * rowH + (targetRows - 1) * gap;
-            matrixWrapper.style.transition = 'height 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
-            matrixWrapper.style.height = `${hTarget}px`;
+          // Slide to prev (prev week if collapsed, prev month if expanded)
+          if (!isCollapsed) {
+            const targetRows = parseInt(prevGrid?.dataset.rows || String(currRows), 10);
+            if (matrixWrapper && collapseProgress === 0) {
+              const rowH = 48;
+              const gap = 3;
+              const headerH = 26;
+              const hTarget = headerH + targetRows * rowH + (targetRows - 1) * gap;
+              matrixWrapper.style.transition = 'height 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+              matrixWrapper.style.height = `${hTarget}px`;
+            }
           }
 
           track.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
           track.style.transform = 'translateX(0%)';
           setTimeout(() => {
-            navigatePrev();
+            if (isCollapsed) {
+              navigateWeek('prev');
+            } else {
+              navigatePrev();
+            }
             cachedFullMatrixHeight = 0;
             if (matrixWrapper && collapseProgress === 0) {
               matrixWrapper.style.transition = '';
@@ -686,7 +933,7 @@ function initMobileApp() {
       'touchstart',
       (e: any) => {
         if (e.touches.length !== 1) return;
-        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, true);
       },
       { passive: true }
     );
@@ -705,7 +952,7 @@ function initMobileApp() {
 
     // Mouse events for desktop browser testing
     mobileBody.addEventListener('mousedown', (e: any) => {
-      onStart(e.clientX, e.clientY, e.target);
+      onStart(e.clientX, e.clientY, e.target, false);
     });
 
     window.addEventListener('mousemove', (e: any) => {
@@ -727,15 +974,58 @@ function initMobileApp() {
   const monthContainer = document.getElementById('m-view-container-month');
   monthContainer?.addEventListener('wheel', (e: WheelEvent) => {
     if (state.currentView !== 'month') return;
-    const bottomSheet = document.querySelector('.m-month-bottom-sheet') as HTMLElement | null;
+    const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
     const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
+    const maxScroll = bottomSheet ? Math.max(0, bottomSheet.scrollHeight - bottomSheet.clientHeight) : 0;
 
     if (e.deltaY > 15 && collapseProgress < 0.5) {
       animateMonthCollapse(1);
     } else if (e.deltaY < -15 && collapseProgress > 0.5 && bsScrollTop <= 0) {
       animateMonthCollapse(0);
+    } else if (bottomSheet) {
+      const atTop = bsScrollTop <= 0 && e.deltaY < 0 && collapseProgress <= 0.05;
+      const atBottom = bsScrollTop >= maxScroll - 1 && e.deltaY > 0 && collapseProgress >= 0.95;
+      if (atTop || atBottom) {
+        if (timelineWheelTimer) clearTimeout(timelineWheelTimer);
+        const dir = atTop ? 1 : -1;
+        const bounceDist = dir * Math.min(48, Math.abs(e.deltaY) * 0.4);
+        bottomSheet.style.transition = 'transform 0.1s ease-out';
+        bottomSheet.style.transform = `translateY(${bounceDist}px)`;
+        timelineWheelTimer = setTimeout(() => {
+          bottomSheet.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1)';
+          bottomSheet.style.transform = 'translateY(0px)';
+          setTimeout(() => {
+            if (bottomSheet) bottomSheet.style.transition = '';
+          }, 320);
+        }, 90);
+      }
     }
   }, { passive: true });
+
+  // Wheel overscroll bounce effect for Week & Day timeline cards and Year grid
+  let timelineWheelTimer: any = null;
+  ['m-week-timeline-scroll', 'm-day-timeline-scroll', 'm-year-grid'].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.addEventListener('wheel', (e: WheelEvent) => {
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+      const atBottom = el.scrollTop >= maxScroll - 1 && e.deltaY > 0;
+      if (atTop || atBottom) {
+        if (timelineWheelTimer) clearTimeout(timelineWheelTimer);
+        const dir = atTop ? 1 : -1;
+        const bounceDist = dir * Math.min(48, Math.abs(e.deltaY) * 0.4);
+        el.style.transition = 'transform 0.1s ease-out';
+        el.style.transform = `translateY(${bounceDist}px)`;
+        timelineWheelTimer = setTimeout(() => {
+          el.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1)';
+          el.style.transform = 'translateY(0px)';
+          setTimeout(() => {
+            if (el) el.style.transition = '';
+          }, 320);
+        }, 90);
+      }
+    }, { passive: true });
+  });
 
   // Task 3: Bottom-Right "今" button handler (平滑还原展开全月日历并回顶)
   document.getElementById('m-btn-today')?.addEventListener('click', () => {

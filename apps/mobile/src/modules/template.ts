@@ -32,50 +32,56 @@ export const MOBILE_TEMPLATE_HTML = `
             </div>
           </div>
 
-          <div class="m-month-bottom-sheet">
-            <!-- Details Card -->
-            <section class="mobile-card m-detail-card">
-              <div class="card-title" id="m-detail-card-title">
-                <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                <span id="m-selected-date-heading">当日历法</span>
-              </div>
-              <div id="m-selected-details" class="card-desc">
-                轻触上方日期单元格查看详情。
-              </div>
-            </section>
+          <div class="m-month-bottom-sheet-viewport" id="m-month-bottom-sheet-viewport">
+            <div class="m-month-bottom-sheet" id="m-month-bottom-sheet">
+              <!-- Details Card -->
+              <section class="mobile-card m-detail-card">
+                <div class="card-title" id="m-detail-card-title">
+                  <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span id="m-selected-date-heading">当日历法</span>
+                </div>
+                <div id="m-selected-details" class="card-desc">
+                  轻触上方日期单元格查看详情。
+                </div>
+              </section>
 
-            <!-- Festival & Solar Term Card (Conditionally shown, minimalist) -->
-            <section class="mobile-card m-festival-card" id="m-festival-card" style="display: none;">
-              <div id="m-festival-details" class="m-festival-details"></div>
-            </section>
+              <!-- Festival & Solar Term Card (Conditionally shown, minimalist) -->
+              <section class="mobile-card m-festival-card" id="m-festival-card" style="display: none;">
+                <div id="m-festival-details" class="m-festival-details"></div>
+              </section>
 
-            <!-- Events Agenda Card -->
-            <section class="mobile-card m-agenda-card">
-              <div class="card-title" id="m-agenda-title">
-                当日日程
-              </div>
-              <div id="m-selected-events" class="m-events-list">
-                当日暂无日程
-              </div>
-            </section>
+              <!-- Events Agenda Card -->
+              <section class="mobile-card m-agenda-card">
+                <div class="card-title" id="m-agenda-title">
+                  当日日程
+                </div>
+                <div id="m-selected-events" class="m-events-list">
+                  当日暂无日程
+                </div>
+              </section>
+            </div>
           </div>
         </div>
 
         <!-- Week View -->
         <div id="m-view-container-week" class="m-view-container">
           <div id="m-week-header" class="m-week-header"></div>
-          <div id="m-week-timeline-scroll" class="m-timeline-scroll">
-            <div class="m-hours-col" id="m-week-hours-col"></div>
-            <div class="m-week-cols" id="m-week-columns"></div>
+          <div class="m-week-timeline-viewport" id="m-week-timeline-viewport">
+            <div id="m-week-timeline-scroll" class="m-timeline-scroll">
+              <div class="m-hours-col" id="m-week-hours-col"></div>
+              <div class="m-week-cols" id="m-week-columns"></div>
+            </div>
           </div>
         </div>
 
         <!-- Day View -->
         <div id="m-view-container-day" class="m-view-container">
           <div id="m-day-header" class="m-day-header"></div>
-          <div id="m-day-timeline-scroll" class="m-timeline-scroll">
-            <div class="m-hours-col" id="m-day-hours-col"></div>
-            <div class="m-day-col" id="m-day-column"></div>
+          <div class="m-day-timeline-viewport" id="m-day-timeline-viewport">
+            <div id="m-day-timeline-scroll" class="m-timeline-scroll">
+              <div class="m-hours-col" id="m-day-hours-col"></div>
+              <div class="m-day-col" id="m-day-column"></div>
+            </div>
           </div>
         </div>
 

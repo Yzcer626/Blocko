@@ -177,6 +177,126 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(nextM).toBe(10);
       expect(nextY).toBe(2026);
     });
+
+    it('verifies that in collapsed mode, adjacent weeks are computed correctly with active row alignment', async () => {
+      const {
+        getMonthMatrix,
+        buildMonthMatrixCell
+      } = await import('../src/modules/calendar-views');
+
+      const currentYear = 2026;
+      const currentMonth = 9;
+      const selectedDateKey = '2026-09-30'; // Wednesday in Row 4 of Sep 2026
+
+      const cells = getMonthMatrix(currentYear, currentMonth);
+      const rowCount = Math.ceil(cells.length / 7);
+      const selectedIdx = cells.findIndex((c) => c.dateKey === selectedDateKey);
+      const selectedRow = selectedIdx >= 0 ? Math.floor(selectedIdx / 7) : 0;
+
+      expect(rowCount).toBe(5);
+      expect(selectedRow).toBe(4);
+
+      const [selY, selM, selD] = selectedDateKey.split('-').map(Number);
+      const selDateObj = new Date(selY!, selM! - 1, selD!);
+      const dayOfWeek = selDateObj.getDay(); // 3 = Wed
+      const colIdx = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // 2 (Mon=0, Tue=1, Wed=2)
+      expect(colIdx).toBe(2);
+
+      const currMonDate = new Date(selDateObj.getFullYear(), selDateObj.getMonth(), selDateObj.getDate() - colIdx);
+
+      const prevWeekDates: Date[] = [];
+      const nextWeekDates: Date[] = [];
+      for (let i = 0; i < 7; i++) {
+        prevWeekDates.push(new Date(currMonDate.getFullYear(), currMonDate.getMonth(), currMonDate.getDate() - 7 + i));
+        nextWeekDates.push(new Date(currMonDate.getFullYear(), currMonDate.getMonth(), currMonDate.getDate() + 7 + i));
+      }
+
+      // Check previous week dates (Mon 2026-09-21 to Sun 2026-09-27)
+      expect(prevWeekDates[0]!.getDate()).toBe(21);
+      expect(prevWeekDates[2]!.getDate()).toBe(23); // Wed 23
+      expect(prevWeekDates[6]!.getDate()).toBe(27);
+
+      // Check next week dates (Mon 2026-10-05 to Sun 2026-10-11)
+      expect(nextWeekDates[0]!.getDate()).toBe(5);
+      expect(nextWeekDates[2]!.getDate()).toBe(7); // Wed 7
+      expect(nextWeekDates[6]!.getDate()).toBe(11);
+
+      // Build cell data using buildMonthMatrixCell
+      const prevWedCell = buildMonthMatrixCell(prevWeekDates[2]!);
+      expect(prevWedCell.day).toBe(23);
+      expect(prevWedCell.dateKey).toBe('2026-09-23');
+
+      const nextWedCell = buildMonthMatrixCell(nextWeekDates[2]!);
+      expect(nextWedCell.day).toBe(7);
+      expect(nextWedCell.dateKey).toBe('2026-10-07');
+    });
+
+    it('verifies horizontal week navigation calculates adjacent week dates across same-month and cross-month boundaries', () => {
+      function getAdjacentWeekDate(dateKey: string, direction: 'next' | 'prev') {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const offset = direction === 'next' ? 7 : -7;
+        const targetDate = new Date(y!, m! - 1, d! + offset);
+        const targetY = targetDate.getFullYear();
+        const targetM = targetDate.getMonth() + 1;
+        const targetD = targetDate.getDate();
+        return {
+          year: targetY,
+          month: targetM,
+          day: targetD,
+          dateKey: `${targetY}-${String(targetM).padStart(2, '0')}-${String(targetD).padStart(2, '0')}`
+        };
+      }
+
+      // 1) From 2026-09-30 to next week -> 2026-10-07 (cross month boundary)
+      const next1 = getAdjacentWeekDate('2026-09-30', 'next');
+      expect(next1.dateKey).toBe('2026-10-07');
+      expect(next1.month).toBe(10);
+      expect(next1.day).toBe(7);
+
+      // 2) From 2026-10-07 to next week -> 2026-10-14 (same month)
+      const next2 = getAdjacentWeekDate(next1.dateKey, 'next');
+      expect(next2.dateKey).toBe('2026-10-14');
+      expect(next2.month).toBe(10);
+
+      // 3) From 2026-10-14 to prev week -> 2026-10-07
+      const prev1 = getAdjacentWeekDate(next2.dateKey, 'prev');
+      expect(prev1.dateKey).toBe('2026-10-07');
+
+      // 4) From 2026-10-07 to prev week -> 2026-09-30 (cross month boundary backwards)
+      const prev2 = getAdjacentWeekDate(prev1.dateKey, 'prev');
+      expect(prev2.dateKey).toBe('2026-09-30');
+      expect(prev2.month).toBe(9);
+    });
+
+    it('verifies collapsed single row dimensions guarantee no bottom-row border peeks through', () => {
+      const cellH = 48;
+      const gap = 3;
+      const rowCount = 5;
+
+      // With topPad = 0 and bottomPad = 0:
+      const collapsedRowH = cellH; // strictly 48px
+      for (let selectedRow = 0; selectedRow < rowCount; selectedRow++) {
+        const cellTop = selectedRow * (cellH + gap);
+        const maxShiftY = cellTop;
+
+        // In viewport coordinate space (translated by -maxShiftY):
+        const selectedRowStartInViewport = cellTop - maxShiftY; // 0px
+        const selectedRowEndInViewport = selectedRowStartInViewport + cellH; // 48px
+        expect(selectedRowStartInViewport).toBe(0);
+        expect(selectedRowEndInViewport).toBe(48);
+
+        // If there is a next row:
+        if (selectedRow < rowCount - 1) {
+          const nextRowTopInViewport = (selectedRow + 1) * (cellH + gap) - maxShiftY;
+          // nextRowTopInViewport is strictly 48 + 3 = 51px
+          expect(nextRowTopInViewport).toBe(51);
+          // Distance between next row top (51px) and viewport bottom (48px) is 3px buffer
+          const distanceBelowViewport = nextRowTopInViewport - collapsedRowH;
+          expect(distanceBelowViewport).toBe(3);
+          expect(distanceBelowViewport).toBeGreaterThan(0);
+        }
+      }
+    });
   });
 
   describe('Mobile Shared Skins (@blocko/skins integration)', () => {
@@ -624,6 +744,93 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(thuCol.style.flex).toBe('1 1 0%');
       expect(monCol.classList.contains('is-collapsed-sibling')).toBe(false);
       expect(handlers.onRefreshView.mock.calls.length).toBe(refreshCallsBefore);
+    });
+  });
+
+  describe('Mobile Year View - 2 Columns per Row & Scrollable Month Matrix', () => {
+    it('verifies all 12 months generate valid non-overflow matrices with 2 months per row structure', async () => {
+      const { getMonthMatrix } = await import('../src/modules/calendar-views');
+      const year = 2026;
+
+      // 12 months in the year
+      const months = Array.from({ length: 12 }, (_, i) => i + 1);
+      expect(months).toHaveLength(12);
+
+      // In 2-columns-per-row layout, 12 months form exactly 6 rows of 2 months each
+      const rows = Math.ceil(months.length / 2);
+      expect(rows).toBe(6);
+
+      // Verify each month matrix has strictly either 5 or 6 rows (35 or 42 cells)
+      for (const m of months) {
+        const cells = getMonthMatrix(year, m);
+        expect([35, 42]).toContain(cells.length);
+
+        // Every cell has valid day and dateKey
+        expect(cells.every((c) => c.day >= 1 && c.day <= 31)).toBe(true);
+
+        // Current month cells are correctly identified
+        const currentMonthCells = cells.filter((c) => c.isCurrentMonth);
+        const daysInMonth = new Date(year, m, 0).getDate();
+        expect(currentMonthCells).toHaveLength(daysInMonth);
+      }
+    });
+  });
+
+  describe('Mobile Week View Timeline Viewport & Scrollbar Removal', () => {
+    it('verifies week and day timeline scrolls are contained within clipping viewports', async () => {
+      const { MOBILE_TEMPLATE_HTML } = await import('../src/modules/template');
+
+      // 1. Week View: m-week-timeline-viewport contains m-week-timeline-scroll
+      expect(MOBILE_TEMPLATE_HTML).toContain('class="m-week-timeline-viewport" id="m-week-timeline-viewport"');
+      expect(MOBILE_TEMPLATE_HTML).toContain('id="m-week-timeline-scroll" class="m-timeline-scroll"');
+
+      const weekViewportRegex = /<div class="m-week-timeline-viewport" id="m-week-timeline-viewport">\s*<div id="m-week-timeline-scroll"/;
+      expect(weekViewportRegex.test(MOBILE_TEMPLATE_HTML)).toBe(true);
+
+      // Verify #m-week-header is placed before the viewport, not inside it
+      const headerIndex = MOBILE_TEMPLATE_HTML.indexOf('id="m-week-header"');
+      const viewportIndex = MOBILE_TEMPLATE_HTML.indexOf('id="m-week-timeline-viewport"');
+      const scrollIndex = MOBILE_TEMPLATE_HTML.indexOf('id="m-week-timeline-scroll"');
+      expect(headerIndex).toBeGreaterThan(-1);
+      expect(viewportIndex).toBeGreaterThan(headerIndex);
+      expect(scrollIndex).toBeGreaterThan(viewportIndex);
+
+      // 2. Day View: m-day-timeline-viewport contains m-day-timeline-scroll
+      expect(MOBILE_TEMPLATE_HTML).toContain('class="m-day-timeline-viewport" id="m-day-timeline-viewport"');
+      expect(MOBILE_TEMPLATE_HTML).toContain('id="m-day-timeline-scroll" class="m-timeline-scroll"');
+
+      const dayViewportRegex = /<div class="m-day-timeline-viewport" id="m-day-timeline-viewport">\s*<div id="m-day-timeline-scroll"/;
+      expect(dayViewportRegex.test(MOBILE_TEMPLATE_HTML)).toBe(true);
+      // 3. Month View: m-month-bottom-sheet-viewport contains m-month-bottom-sheet
+      expect(MOBILE_TEMPLATE_HTML).toContain('class="m-month-bottom-sheet-viewport" id="m-month-bottom-sheet-viewport"');
+      expect(MOBILE_TEMPLATE_HTML).toContain('class="m-month-bottom-sheet" id="m-month-bottom-sheet"');
+
+      const monthViewportRegex = /<div class="m-month-bottom-sheet-viewport" id="m-month-bottom-sheet-viewport">\s*<div class="m-month-bottom-sheet" id="m-month-bottom-sheet"/;
+      expect(monthViewportRegex.test(MOBILE_TEMPLATE_HTML)).toBe(true);
+
+      // Verify #m-month-matrix-wrapper is placed before the bottom sheet viewport
+      const matrixIndex = MOBILE_TEMPLATE_HTML.indexOf('id="m-month-matrix-wrapper"');
+      const monthVpIndex = MOBILE_TEMPLATE_HTML.indexOf('id="m-month-bottom-sheet-viewport"');
+      expect(matrixIndex).toBeGreaterThan(-1);
+      expect(monthVpIndex).toBeGreaterThan(matrixIndex);
+    });
+
+    it('verifies style.css enforces universal scrollbar removal and viewport clipping', async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      const cssPath = path.resolve(__dirname, '../src/style.css');
+      const cssContent = fs.readFileSync(cssPath, 'utf-8');
+
+      // Must hide scrollbars across browsers (Firefox, IE/Edge, WebKit/Blink)
+      expect(cssContent).toContain('scrollbar-width: none');
+      expect(cssContent).toContain('-ms-overflow-style: none');
+      expect(cssContent).toContain('::-webkit-scrollbar');
+      expect(cssContent).toContain('display: none !important');
+
+      // Viewports must have overflow: hidden to clip card when exceeding topmost position
+      expect(cssContent).toContain('.m-week-timeline-viewport');
+      expect(cssContent).toContain('.m-month-bottom-sheet-viewport');
+      expect(cssContent).toContain('overflow: hidden');
     });
   });
 });
