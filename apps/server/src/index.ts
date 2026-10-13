@@ -7,6 +7,7 @@ import { logger } from 'hono/logger';
 import { serve } from '@hono/node-server';
 import { authRoutes } from './routes/auth';
 import { syncRoutes } from './routes/sync';
+import { skinRoutes } from './routes/skin';
 import { initDatabase } from './db/database';
 
 // Automatically load .env file if available
@@ -48,6 +49,8 @@ app.use(
 // Mount API routes
 app.route('/api/auth', authRoutes);
 app.route('/api/sync', syncRoutes);
+app.route('/api/skins', skinRoutes);
+
 
 // Health check endpoint
 app.get('/api/health', (c) => {

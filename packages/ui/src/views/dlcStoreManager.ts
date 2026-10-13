@@ -56,6 +56,17 @@ export class DlcStoreManager {
   }
 
   /**
+   * 标记皮肤已从服务器下载至本地持久化
+   */
+  markDownloaded(skinId: string): void {
+    const item = this.state.items.find(s => s.id === skinId);
+    if (item) {
+      item.isDownloaded = true;
+      this.notify();
+    }
+  }
+
+  /**
    * Filter skins available for use:
    * If offline, only downloaded skins are returned with offline fallback notice.
    */

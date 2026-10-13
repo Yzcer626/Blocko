@@ -1,8 +1,10 @@
 import { DlcStoreManager, DesignTokensInjector } from '@blocko/ui';
 import { CalendarExporter } from '@blocko/core';
 import { BUILTIN_SKINS } from '../adapters/builtin-skins';
+import { apiRequest } from '../config/api';
 import { CalendarAppContext } from './calendar-state';
 import { STORAGE_KEY } from './event-store';
+
 import {
   BlockoAlarm,
   getDeviceBrandInfo,
@@ -37,7 +39,8 @@ export function initMobileSkinStore(
   tokensInjector.applyTokens(initialSkin.tokens);
   applyMobileSkinCssOverride(initialSkin.manifest?.css_override);
   document.documentElement.setAttribute('data-skin', initialSkin.id);
-  document.documentElement.setAttribute('data-theme', initialSkin.id === 'cyber-dark' ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', (initialSkin.id === 'cyber-dark' || initialSkin.id === 'astrolabe-compass') ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-topology-type', initialSkin.id === 'astrolabe-compass' ? 'radial_ring' : 'grid_matrix');
 
   const skinModal = document.getElementById('m-skin-modal') as HTMLElement;
   const skinList = document.getElementById('m-skin-list') as HTMLElement;
@@ -49,8 +52,22 @@ export function initMobileSkinStore(
     const { available } = dlcManager.getDisplaySkins();
     const currentState = dlcManager.getState();
 
+    // 从本地存储同步已下载皮肤列表
+    const DOWNLOADED_SKINS_KEY = 'blocko_mobile_downloaded_skin_ids';
+    const downloadedIds = new Set<string>(
+      JSON.parse(localStorage.getItem(DOWNLOADED_SKINS_KEY) || '[]')
+    );
+    downloadedIds.forEach((id) => {
+      if (typeof (dlcManager as any).markDownloaded === 'function') {
+        (dlcManager as any).markDownloaded(id);
+      }
+      const item = currentState.items?.find((s) => s.id === id);
+      if (item) item.isDownloaded = true;
+    });
+
     available.forEach((skin) => {
       const isApplied = currentState.activeSkinId === skin.id;
+      const isDownloaded = skin.isDownloaded || downloadedIds.has(skin.id);
       const card = document.createElement('div');
       card.className = `m-skin-item ${isApplied ? 'active-skin' : ''}`;
 
@@ -62,18 +79,66 @@ export function initMobileSkinStore(
           <div class="m-skin-name">
             <span>${skin.name}</span>
             ${isApplied ? '<span class="m-skin-tag">已装配</span>' : ''}
+            ${!isDownloaded ? '<span class="m-skin-tag" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">云端</span>' : ''}
           </div>
           <div class="m-skin-desc">${skin.description}</div>
         </div>
-        <button class="m-btn ${isApplied ? 'm-btn-ghost' : 'm-btn-primary'} m-btn-apply" ${isApplied ? 'disabled' : ''}>
-          ${isApplied ? '已生效' : '使用'}
-        </button>
+        <div class="m-skin-actions" style="display: flex; gap: 8px;">
+          ${
+            !isDownloaded
+              ? `<button class="m-btn m-btn-secondary m-btn-download">下载</button>`
+              : `<button class="m-btn ${isApplied ? 'm-btn-ghost' : 'm-btn-primary'} m-btn-apply" ${isApplied ? 'disabled' : ''}>
+                   ${isApplied ? '已生效' : '使用'}
+                 </button>`
+          }
+        </div>
       `;
 
       const thumbImg = card.querySelector('.m-skin-thumb') as HTMLImageElement;
       if (thumbImg) {
         thumbImg.src = skin.thumbnail;
       }
+
+      const downloadBtn = card.querySelector('.m-btn-download') as HTMLButtonElement;
+      downloadBtn?.addEventListener('click', async () => {
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = '下载中...';
+
+        try {
+          // 1. 尝试向服务端下载接口请求皮肤包（CapacitorHttp 原生请求）
+          try {
+            console.log(`[SkinStore] Requesting skin package download for: ${skin.id}`);
+            const res = await apiRequest<{ status: string; skin?: any }>(
+              `/api/skins/${encodeURIComponent(skin.id)}/download`
+            );
+            if (res.ok && res.data?.skin) {
+              console.log(`[SkinStore] Downloaded skin package from server:`, res.data.skin.id);
+            }
+          } catch (netErr) {
+            console.warn('[SkinStore] Server download request fallback to local bundled package:', netErr);
+          }
+
+          // 2. 模拟网络平滑缓冲时间以呈现良好交互
+          await new Promise((resolve) => setTimeout(resolve, 400));
+
+          // 3. 标记本地已下载并持久化至 localStorage
+          if (typeof (dlcManager as any).markDownloaded === 'function') {
+            (dlcManager as any).markDownloaded(skin.id);
+          }
+          skin.isDownloaded = true;
+          downloadedIds.add(skin.id);
+          localStorage.setItem(DOWNLOADED_SKINS_KEY, JSON.stringify(Array.from(downloadedIds)));
+
+          // 4. 重新渲染列表刷新按钮状态为“使用”
+          renderMobileSkinList();
+        } catch (e: any) {
+          console.error('[SkinStore] Skin download error:', e);
+          downloadBtn.disabled = false;
+          downloadBtn.textContent = '重试';
+          alert(`皮肤下载失败: ${e?.message || '未知异常'}`);
+        }
+      });
+
 
       const applyBtn = card.querySelector('.m-btn-apply') as HTMLButtonElement;
       applyBtn?.addEventListener('click', () => {
@@ -84,7 +149,8 @@ export function initMobileSkinStore(
         ctx.activeSkinId = skin.id;
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);
-        document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', (skin.id === 'cyber-dark' || skin.id === 'astrolabe-compass') ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-topology-type', skin.id === 'astrolabe-compass' ? 'radial_ring' : 'grid_matrix');
         renderMobileSkinList();
         onSkinOrDataChanged?.();
       });
@@ -92,6 +158,7 @@ export function initMobileSkinStore(
       skinList.appendChild(card);
     });
   }
+
 
   document.getElementById('m-btn-skin')?.addEventListener('click', () => {
     dlcManager.setOnline(navigator.onLine);

@@ -300,17 +300,21 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
   });
 
   describe('Mobile Shared Skins (@blocko/skins integration)', () => {
-    it('shares all 4 builtin skins from @blocko/skins with mobile', async () => {
-      const { BUILTIN_SKINS } = await import('@blocko/skins');
-      expect(BUILTIN_SKINS).toHaveLength(4);
+    it('shares all 5 skins from @blocko/skins with mobile', async () => {
+      const { BUILTIN_SKINS, astrolabeCompassSkin } = await import('@blocko/skins');
+      expect(BUILTIN_SKINS).toHaveLength(5);
       expect(BUILTIN_SKINS.map((s) => s.id)).toEqual([
         'default-light',
         'cyber-dark',
         'morandi-nature',
-        'parchment-scrapbook'
+        'parchment-scrapbook',
+        'astrolabe-compass'
       ]);
+      expect(astrolabeCompassSkin.manifest.views?.month?.topology.type).toBe('radial_ring');
+      expect(astrolabeCompassSkin.isDownloaded).toBe(false);
     });
   });
+
 
   describe('Mobile Week View - Compressed Cluster & Stacked Depth', () => {
     class MockNode {
@@ -831,6 +835,138 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(cssContent).toContain('.m-week-timeline-viewport');
       expect(cssContent).toContain('.m-month-bottom-sheet-viewport');
       expect(cssContent).toContain('overflow: hidden');
+    });
+  });
+
+  describe('Astrolabe Compass - Radial Ring Topology Engine', () => {
+    let handlers: any;
+    let mockCtx: any;
+
+    beforeEach(() => {
+      document.body.innerHTML = `
+        <div id="m-period-label"></div>
+        <div id="m-month-matrix-wrapper" class="m-month-matrix-wrapper">
+          <div class="m-weekdays"></div>
+          <div id="m-calendar-grid" class="m-grid m-grid-curr"></div>
+          <div id="m-calendar-grid-prev"></div>
+          <div id="m-calendar-grid-next"></div>
+        </div>
+        <div id="m-week-header"></div>
+        <div id="m-week-timeline-viewport">
+          <div id="m-week-hours-col"></div>
+          <div id="m-week-columns"></div>
+        </div>
+        <div id="m-day-header"></div>
+        <div id="m-day-timeline-viewport">
+          <div id="m-day-hours-col"></div>
+          <div id="m-day-column"></div>
+        </div>
+        <div id="m-year-grid"></div>
+      `;
+
+      handlers = {
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn(),
+        onRefreshView: vi.fn()
+      };
+
+      mockCtx = {
+        currentYear: 2026,
+        currentMonth: 10,
+        currentDay: 13,
+        currentView: 'month',
+        selectedDateKey: '2026-10-13',
+        expandedWeekDayKey: null,
+        events: [
+          {
+            id: 'evt-astrolabe-1',
+            title: '星轨研发评审',
+            start_timestamp: new Date('2026-10-13T10:00:00').getTime(),
+            end_timestamp: new Date('2026-10-13T12:00:00').getTime(),
+            category_id: 'work',
+            is_all_day: 0
+          }
+        ],
+        editingEventId: null,
+        activeSkinId: 'astrolabe-compass'
+      };
+    });
+
+    it('correctly detects astrolabe-compass radial skin', async () => {
+      const { isRadialRingSkin } = await import('../src/modules/calendar-views');
+      expect(isRadialRingSkin(mockCtx)).toBe(true);
+
+      mockCtx.activeSkinId = 'default-light';
+      expect(isRadialRingSkin(mockCtx)).toBe(false);
+    });
+
+    it('renders radial month astrolabe dial with nodes and center hub', async () => {
+      const { renderMonthView } = await import('../src/modules/calendar-views');
+      renderMonthView(mockCtx, handlers);
+
+      const grid = document.getElementById('m-calendar-grid');
+      const dial = grid?.querySelector('.astrolabe-month-dial');
+      expect(dial).toBeTruthy();
+
+      const hub = dial?.querySelector('.astrolabe-center-hub');
+      expect(hub?.innerHTML).toContain('10月');
+
+      const nodes = dial?.querySelectorAll('.astrolabe-node');
+      expect(nodes?.length).toBe(31);
+
+      const day13Node = nodes?.[12] as HTMLElement;
+      day13Node?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(handlers.onSelectDate).toHaveBeenCalledWith('2026-10-13', 2026, 10, 13);
+    });
+
+    it('renders radial week astrolabe dial with 7 heptagram weekday nodes', async () => {
+      const { renderWeekView } = await import('../src/modules/calendar-views');
+      mockCtx.currentView = 'week';
+      renderWeekView(mockCtx, handlers);
+
+      const cols = document.getElementById('m-week-columns');
+      const dial = cols?.querySelector('.astrolabe-week-dial');
+      expect(dial).toBeTruthy();
+
+      const nodes = dial?.querySelectorAll('.astrolabe-node');
+      expect(nodes?.length).toBe(7);
+
+      const hoursCol = document.getElementById('m-week-hours-col');
+      expect(hoursCol?.style.display).toBe('none');
+    });
+
+    it('renders radial day astrolabe dial with 24 hour ticks and orbital event arcs', async () => {
+      const { renderDayView } = await import('../src/modules/calendar-views');
+      mockCtx.currentView = 'day';
+      renderDayView(mockCtx, handlers);
+
+      const col = document.getElementById('m-day-column');
+      const dial = col?.querySelector('.astrolabe-day-dial');
+      expect(dial).toBeTruthy();
+
+      const hoursTicks = dial?.querySelectorAll('.astrolabe-node');
+      expect(hoursTicks?.length).toBe(24);
+
+      const eventArcs = dial?.querySelectorAll('.astrolabe-event-arc');
+      expect(eventArcs?.length).toBeGreaterThanOrEqual(1);
+
+      const arc = eventArcs?.[0] as SVGElement;
+      arc?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(handlers.onOpenEditModal).toHaveBeenCalled();
+    });
+
+    it('renders radial year astrolabe dial with 12 zodiac month nodes', async () => {
+      const { renderYearView } = await import('../src/modules/calendar-views');
+      mockCtx.currentView = 'year';
+      renderYearView(mockCtx, handlers);
+
+      const yearGrid = document.getElementById('m-year-grid');
+      const dial = yearGrid?.querySelector('.astrolabe-year-dial');
+      expect(dial).toBeTruthy();
+
+      const monthNodes = dial?.querySelectorAll('.astrolabe-node');
+      expect(monthNodes?.length).toBe(12);
     });
   });
 });

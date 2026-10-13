@@ -96,14 +96,20 @@ describe('Web PWA Adapters (CP 5.1)', () => {
   });
 
   describe('Built-in Skins Compliance with SKIN_PROTOCOL_SPEC v4.7', () => {
-    it('validates that all 4 default skins strictly adhere to SkinManifestSchema', async () => {
+    it('validates that all 5 skins strictly adhere to SkinManifestSchema', async () => {
       const { BUILTIN_SKINS } = await import('../src/adapters/builtin-skins');
       const { SkinManifestSchema } = await import('@blocko/core');
 
-      expect(BUILTIN_SKINS).toHaveLength(4);
+      expect(BUILTIN_SKINS).toHaveLength(5);
 
       const skinIds = BUILTIN_SKINS.map((s) => s.id);
-      expect(skinIds).toEqual(['default-light', 'cyber-dark', 'morandi-nature', 'parchment-scrapbook']);
+      expect(skinIds).toEqual([
+        'default-light',
+        'cyber-dark',
+        'morandi-nature',
+        'parchment-scrapbook',
+        'astrolabe-compass'
+      ]);
 
       for (const skin of BUILTIN_SKINS) {
         expect(skin.manifest).toBeDefined();
@@ -144,16 +150,26 @@ describe('Web PWA Adapters (CP 5.1)', () => {
 
       const animations = BUILTIN_SKINS.map((s) => s.manifest?.views?.month?.preview?.day_preview?.animation);
       const uniqueAnimations = new Set(animations);
-      expect(uniqueAnimations.size).toBe(4);
+      expect(uniqueAnimations.size).toBe(5);
       expect(animations).toEqual([
         'default-dock-slide-in',
         'cyber-dock-glow-slide',
         'morandi-dock-gentle-slide',
-        'parchment-dock-unfold'
+        'parchment-dock-unfold',
+        'astrolabe-orbit-expand'
       ]);
     });
 
-    it('ensures all 4 default skins define navigation_jump and toggle_on_reclick in their manifests', async () => {
+    it('ensures astrolabe-compass specifically declares radial_ring topology in its manifest', async () => {
+      const { getSkinById } = await import('../src/adapters/builtin-skins');
+      const astrolabe = getSkinById('astrolabe-compass');
+      expect(astrolabe).toBeDefined();
+      expect(astrolabe?.manifest.views?.month?.topology.type).toBe('radial_ring');
+      expect(astrolabe?.manifest.views?.year?.topology.type).toBe('radial_ring');
+    });
+
+    it('ensures all default skins define navigation_jump and toggle_on_reclick in their manifests', async () => {
+
       const { BUILTIN_SKINS } = await import('../src/adapters/builtin-skins');
 
       for (const skin of BUILTIN_SKINS) {

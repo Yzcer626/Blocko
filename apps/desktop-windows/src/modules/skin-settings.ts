@@ -52,8 +52,16 @@ export function initDesktopSkinStore(
 
     const currentState = dlcManager.getState();
 
+    // 从本地存储同步已下载皮肤列表
+    const DOWNLOADED_SKINS_KEY = 'blocko_desktop_downloaded_skin_ids';
+    const downloadedIds = new Set<string>(
+      JSON.parse(localStorage.getItem(DOWNLOADED_SKINS_KEY) || '[]')
+    );
+    downloadedIds.forEach((id) => dlcManager.markDownloaded(id));
+
     available.forEach((skin) => {
       const isApplied = currentState.activeSkinId === skin.id;
+      const isDownloaded = skin.isDownloaded || downloadedIds.has(skin.id);
       const card = document.createElement('div');
       card.className = `skin-card ${isApplied ? 'active-skin' : ''}`;
 
@@ -65,14 +73,21 @@ export function initDesktopSkinStore(
           <div class="skin-card-title">
             <span>${skin.name}</span>
             ${isApplied ? '<span class="skin-badge-applied">当前装配</span>' : ''}
+            ${!isDownloaded ? '<span class="skin-badge-cloud" style="font-size: 11px; background: rgba(99, 102, 241, 0.15); color: #818cf8; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">云端 DLC</span>' : ''}
           </div>
           <div class="skin-card-desc">${skin.description}</div>
-          <div class="skin-card-author">作者: ${skin.author} · v${skin.version}</div>
+          <div class="skin-card-author">作者: ${skin.author} · v${skin.version} · 拓扑: ${skin.manifest?.views?.month?.topology?.type || 'linear_grid'}</div>
         </div>
         <div class="skin-card-actions">
-          <button class="btn btn-primary btn-apply-skin" style="flex: 1;" ${isApplied ? 'disabled' : ''}>
-            ${isApplied ? '已生效' : '装配皮肤'}
-          </button>
+          ${
+            !isDownloaded
+              ? `<button class="btn btn-secondary btn-download-skin" style="flex: 1;">
+                   <span class="btn-text">点击下载</span>
+                 </button>`
+              : `<button class="btn btn-primary btn-apply-skin" style="flex: 1;" ${isApplied ? 'disabled' : ''}>
+                   ${isApplied ? '已生效' : '装配皮肤'}
+                 </button>`
+          }
         </div>
       `;
 
@@ -80,6 +95,25 @@ export function initDesktopSkinStore(
       if (previewImg) {
         previewImg.src = skin.thumbnail;
       }
+
+      const downloadBtn = card.querySelector('.btn-download-skin') as HTMLButtonElement;
+      downloadBtn?.addEventListener('click', async () => {
+        downloadBtn.disabled = true;
+        const btnText = downloadBtn.querySelector('.btn-text');
+        if (btnText) btnText.textContent = '下载中...';
+
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          dlcManager.markDownloaded(skin.id);
+          downloadedIds.add(skin.id);
+          localStorage.setItem(DOWNLOADED_SKINS_KEY, JSON.stringify(Array.from(downloadedIds)));
+          renderSkinStoreGrid();
+        } catch (e) {
+          downloadBtn.disabled = false;
+          if (btnText) btnText.textContent = '重试下载';
+          alert('皮肤下载失败，请检查网络连接');
+        }
+      });
 
       const applyBtn = card.querySelector('.btn-apply-skin') as HTMLButtonElement;
       applyBtn?.addEventListener('click', () => {
@@ -90,7 +124,7 @@ export function initDesktopSkinStore(
         ctx.activeSkinId = skin.id;
         localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
         document.documentElement.setAttribute('data-skin', skin.id);
-        document.documentElement.setAttribute('data-theme', skin.id === 'cyber-dark' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', (skin.id === 'cyber-dark' || skin.id === 'astrolabe-compass') ? 'dark' : 'light');
         renderSkinStoreGrid();
         onSkinOrDataChanged?.();
       });

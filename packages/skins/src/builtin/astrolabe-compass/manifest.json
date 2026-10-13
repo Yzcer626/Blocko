@@ -1,0 +1,149 @@
+{
+  "id": "astrolabe-compass",
+  "bundle_id": "com.blocko.skin.astrolabe-compass",
+  "name": "星轨罗盘 · 宿度周天",
+  "version": "4.7.0",
+  "author": "Blocko Celestial Observatory",
+  "minAppVersion": "1.0.0",
+  "description": "古今天文星象与天体仪美学，极坐标环形时空罗盘、星辉流光旋转脉冲与星云宿度展开",
+  "tokens": {},
+  "navigation": {
+    "default_view": "month",
+    "supported_views": ["day", "week", "month", "year"],
+    "jumps": {
+      "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+    }
+  },
+  "views": {
+    "month": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 280,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    },
+    "week": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 220,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    },
+    "day": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 160,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "week",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    },
+    "year": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 360,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "month",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    }
+  }
+}

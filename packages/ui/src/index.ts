@@ -6,5 +6,6 @@ export * from './views/timelineLayout';
 export * from './views/dlcStoreManager';
 export * from './canvas/historyManager';
 export * from './canvas/topologyHost';
+export * from './canvas/polarGeometry';
 export * from './components/debounce';
 export * from './components/consentManager';

@@ -87,16 +87,20 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
   });
 
   describe('Desktop Shared Skins (@blocko/skins integration)', () => {
-    it('shares all 4 builtin skins from @blocko/skins with desktop', async () => {
-      const { BUILTIN_SKINS } = await import('@blocko/skins');
-      expect(BUILTIN_SKINS).toHaveLength(4);
+    it('shares all 5 skins from @blocko/skins with desktop', async () => {
+      const { BUILTIN_SKINS, astrolabeCompassSkin } = await import('@blocko/skins');
+      expect(BUILTIN_SKINS).toHaveLength(5);
       expect(BUILTIN_SKINS.map(s => s.id)).toEqual([
         'default-light',
         'cyber-dark',
         'morandi-nature',
-        'parchment-scrapbook'
+        'parchment-scrapbook',
+        'astrolabe-compass'
       ]);
+      expect(astrolabeCompassSkin.manifest.views?.month?.topology.type).toBe('radial_ring');
+      expect(astrolabeCompassSkin.isDownloaded).toBe(false);
     });
   });
+
 });
 

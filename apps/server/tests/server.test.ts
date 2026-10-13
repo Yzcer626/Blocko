@@ -401,4 +401,37 @@ describe('Blocko Server - Auth & Database Suite', () => {
       expect(fullSyncData.syncedEvents[0].id).toBe('evt-client-1');
     });
   });
+
+  describe('API Endpoints - Skin Store & Download Engine', () => {
+    it('lists all available skins including downloadable astrolabe-compass', async () => {
+      const res = await app.request('/api/skins');
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.status).toBe('ok');
+      expect(data.skins).toHaveLength(5);
+
+      const astrolabe = data.skins.find((s: any) => s.id === 'astrolabe-compass');
+      expect(astrolabe).toBeDefined();
+      expect(astrolabe.name).toContain('星轨罗盘');
+      expect(astrolabe.topologyType).toBe('radial_ring');
+      expect(astrolabe.isDownloaded).toBe(false);
+    });
+
+    it('downloads astrolabe-compass skin package successfully from server', async () => {
+      const res = await app.request('/api/skins/astrolabe-compass/download');
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.status).toBe('ok');
+      expect(data.skin.id).toBe('astrolabe-compass');
+      expect(data.skin.isDownloaded).toBe(true);
+      expect(data.skin.manifest.views.month.topology.type).toBe('radial_ring');
+      expect(data.skin.rawCss).toContain('astrolabe-orbit-expand');
+    });
+
+    it('returns 404 for non-existent skin package download', async () => {
+      const res = await app.request('/api/skins/unknown-skin/download');
+      expect(res.status).toBe(404);
+    });
+  });
 });
+

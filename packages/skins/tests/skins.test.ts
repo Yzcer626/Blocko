@@ -2,23 +2,34 @@ import { describe, it, expect } from 'vitest';
 import { SkinSecurityScanner, TOPOLOGY_MODES } from '@blocko/core';
 import {
   BUILTIN_SKINS,
+  DEFAULT_INSTALLED_SKINS,
   getSkinById,
   getAllSkins,
   defaultLightSkin,
   cyberDarkSkin,
   morandiNatureSkin,
-  parchmentScrapbookSkin
+  parchmentScrapbookSkin,
+  astrolabeCompassSkin
 } from '../src/index';
 
 describe('@blocko/skins Package Architecture & Skin Protocol Compliance', () => {
-  it('exports exactly 4 distinct builtin skins', () => {
-    expect(BUILTIN_SKINS).toHaveLength(4);
+  it('exports exactly 5 distinct skins (4 default installed + 1 downloadable astrolabe-compass)', () => {
+    expect(BUILTIN_SKINS).toHaveLength(5);
     const ids = BUILTIN_SKINS.map((s) => s.id);
     expect(ids).toEqual([
       'default-light',
       'cyber-dark',
       'morandi-nature',
-      'parchment-scrapbook'
+      'parchment-scrapbook',
+      'astrolabe-compass'
+    ]);
+
+    // 第五款皮肤为非默认皮肤，初始未下载，需从服务器下载到本地
+    expect(astrolabeCompassSkin.isDownloaded).toBe(false);
+    expect(DEFAULT_INSTALLED_SKINS.map((s) => s.id)).toEqual([
+      'default-light',
+      'cyber-dark',
+      'morandi-nature'
     ]);
   });
 
@@ -27,8 +38,10 @@ describe('@blocko/skins Package Architecture & Skin Protocol Compliance', () => 
     expect(getSkinById('cyber-dark')).toBe(cyberDarkSkin);
     expect(getSkinById('morandi-nature')).toBe(morandiNatureSkin);
     expect(getSkinById('parchment-scrapbook')).toBe(parchmentScrapbookSkin);
+    expect(getSkinById('astrolabe-compass')).toBe(astrolabeCompassSkin);
     expect(getSkinById('non-existent')).toBeUndefined();
   });
+
 
   it('validates every skin manifest with SkinSecurityScanner strictly', () => {
     for (const skin of BUILTIN_SKINS) {
@@ -83,5 +96,25 @@ describe('@blocko/skins Package Architecture & Skin Protocol Compliance', () => 
       expect(manifest.navigation?.jumps).toBeDefined();
     }
   });
+
+  it('validates astrolabe-compass specifically conforms to radial_ring topology and download contract', () => {
+    expect(astrolabeCompassSkin.id).toBe('astrolabe-compass');
+    expect(astrolabeCompassSkin.name).toContain('星轨罗盘');
+    expect(astrolabeCompassSkin.isDownloaded).toBe(false);
+
+    const monthView = astrolabeCompassSkin.manifest.views?.month;
+    expect(monthView?.topology.type).toBe('radial_ring');
+    expect(monthView?.topology.radius_px).toBe(280);
+    expect(monthView?.topology.center_offset).toEqual([0, 0]);
+
+    const yearView = astrolabeCompassSkin.manifest.views?.year;
+    expect(yearView?.topology.type).toBe('radial_ring');
+    expect(yearView?.topology.radius_px).toBe(360);
+
+    // 双向对称动画声明
+    expect(astrolabeCompassSkin.rawCss).toContain('astrolabe-orbit-expand');
+    expect(astrolabeCompassSkin.rawCss).toContain('astrolabe-orbit-retract');
+  });
 });
+
 

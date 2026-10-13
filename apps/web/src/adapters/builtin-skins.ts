@@ -4,10 +4,13 @@
  */
 export {
   BUILTIN_SKINS,
+  DEFAULT_INSTALLED_SKINS,
   getSkinById,
   getAllSkins,
   defaultLightSkin,
   cyberDarkSkin,
   morandiNatureSkin,
-  parchmentScrapbookSkin
+  parchmentScrapbookSkin,
+  astrolabeCompassSkin
 } from '@blocko/skins';
+
