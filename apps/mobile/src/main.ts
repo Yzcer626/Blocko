@@ -14,6 +14,7 @@ import {
   getMonthMatrix,
   renderCollapsedAdjacentWeekGrids,
   restoreFullMonthAdjacentGrids,
+  isRadialRingSkin,
   MobileViewHandlers
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
@@ -133,8 +134,9 @@ function initMobileApp() {
     }
 
     if (state.currentView === 'month') {
-      renderMonthView(state, handlers, collapseProgress > 0.5);
-      if (collapseProgress > 0.05) {
+      const isRadial = isRadialRingSkin(state);
+      renderMonthView(state, handlers, !isRadial && collapseProgress > 0.5);
+      if (collapseProgress > 0.05 && !isRadial) {
         renderMonthCollapse(collapseProgress);
       }
     }
@@ -150,6 +152,21 @@ function initMobileApp() {
   });
 
   const skinSettings = initMobileSkinStore(state, () => {
+    if (isRadialRingSkin(state)) {
+      collapseProgress = 0;
+      const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
+      const swiperViewport = document.getElementById('m-month-swiper-viewport');
+      const foldWrapper = document.getElementById('m-month-fold-wrapper');
+      if (matrixWrapper) {
+        matrixWrapper.style.height = '';
+        matrixWrapper.classList.remove('is-folded');
+      }
+      if (swiperViewport) swiperViewport.style.height = '';
+      if (foldWrapper) {
+        foldWrapper.style.transform = 'translateY(0px)';
+        foldWrapper.style.height = '100%';
+      }
+    }
     renderActiveView();
   });
 
@@ -379,6 +396,7 @@ function initMobileApp() {
   }
 
   function renderMonthCollapse(progress: number) {
+    if (isRadialRingSkin(state)) return;
     collapseProgress = Math.max(0, Math.min(1, progress));
     const metrics = getCollapseMetrics();
     const {
@@ -431,6 +449,7 @@ function initMobileApp() {
   }
 
   function animateMonthCollapse(targetProgress: number, duration: number = 220) {
+    if (isRadialRingSkin(state)) return;
     if (collapseAnimFrameId) cancelAnimationFrame(collapseAnimFrameId);
     const startP = collapseProgress;
     const diff = targetProgress - startP;
@@ -570,7 +589,7 @@ function initMobileApp() {
           isHorizontal = Math.abs(dx) > Math.abs(dy);
 
           // If vertical swipe in month view, determine if it should drive continuous collapse
-          if (!isHorizontal && state.currentView === 'month') {
+          if (!isHorizontal && state.currentView === 'month' && !isRadialRingSkin(state)) {
             const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
             const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
             const targetEl = (e?.target as HTMLElement) || null;
@@ -602,7 +621,7 @@ function initMobileApp() {
         if (e && e.cancelable) e.preventDefault();
         currentDeltaX = dx;
 
-        if (state.currentView === 'month' && track) {
+        if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
           track.style.transition = 'none';
           track.style.transform = `translateX(calc(-33.333333% + ${dx}px))`;
 
@@ -755,7 +774,7 @@ function initMobileApp() {
         authUI?.isDeregisterOpen?.();
 
       if (isModalOpen) {
-        if (state.currentView === 'month' && track) {
+        if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
           track.style.transition = 'transform 0.2s ease-out';
           track.style.transform = 'translateX(-33.333333%)';
         }
@@ -823,7 +842,7 @@ function initMobileApp() {
       const isFlickNext = velocityX < -0.28 && currentDeltaX < -15;
       const isFlickPrev = velocityX > 0.28 && currentDeltaX > 15;
 
-      if (state.currentView === 'month' && track) {
+      if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
         const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
         const currGrid = document.getElementById('m-calendar-grid');
         const prevGrid = document.getElementById('m-calendar-grid-prev');
@@ -973,7 +992,7 @@ function initMobileApp() {
   // Mouse wheel listener on month container for desktop testing
   const monthContainer = document.getElementById('m-view-container-month');
   monthContainer?.addEventListener('wheel', (e: WheelEvent) => {
-    if (state.currentView !== 'month') return;
+    if (state.currentView !== 'month' || isRadialRingSkin(state)) return;
     const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
     const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
     const maxScroll = bottomSheet ? Math.max(0, bottomSheet.scrollHeight - bottomSheet.clientHeight) : 0;

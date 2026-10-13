@@ -283,6 +283,85 @@ export function isRadialRingSkin(ctx: CalendarAppContext): boolean {
     (typeof document !== 'undefined' && Boolean(document?.documentElement?.getAttribute?.('data-skin') === 'astrolabe-compass'));
 }
 
+export function renderAstrolabeAgendaCard(
+  cardEl: HTMLElement,
+  dateKey: string,
+  dateObj: Date,
+  titleSuffix: string,
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers
+) {
+  try {
+    cardEl.innerHTML = '';
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const lunar = getLunarDateInfo(y!, m!, d!);
+    const holiday = getHolidayStatus(y!, m!, d!);
+
+    const header = document.createElement('div');
+    header.className = 'astrolabe-agenda-header';
+    const holidayBadge = holiday
+      ? `<span style="font-size: 9.5px; padding: 1px 4px; border-radius: 4px; background: ${holiday.isWork ? 'rgba(244, 63, 94, 0.2)' : 'rgba(52, 211, 153, 0.2)'}; color: ${holiday.isWork ? '#fda4af' : '#6ee7b7'}; margin-left: 4px;">${holiday.isWork ? '班' : '休'}</span>`
+      : '';
+
+    header.innerHTML = `
+      <div class="astrolabe-agenda-title">
+        <span style="font-size: 13px; color: #38bdf8;">✦</span>
+        <span>${m}月${d}日${titleSuffix ? ' · ' + titleSuffix : ''}</span>
+        ${holidayBadge}
+      </div>
+      <div class="astrolabe-agenda-sub">${lunar.lunarMonthChinese}${lunar.lunarDayChinese} · ${lunar.solarTerm || lunar.yearGanZhi + '年'}</div>
+    `;
+    cardEl.appendChild(header);
+
+    const evts = getEventsForDay(ctx.events, dateKey);
+    if (evts.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'astrolabe-agenda-empty';
+      emptyEl.textContent = '本日无星轨日程';
+      cardEl.appendChild(emptyEl);
+    } else {
+      const listEl = document.createElement('div');
+      listEl.className = 'astrolabe-agenda-list';
+      evts.forEach((evt) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'astrolabe-agenda-item';
+        const catColor = getCategoryColor(evt.category_id || 'work');
+        itemEl.style.borderLeftColor = catColor.border;
+
+        const sD = new Date(evt.start_timestamp);
+        const eD = new Date(evt.end_timestamp);
+        const sTime = evt.is_all_day ? '全天' : `${String(sD.getHours()).padStart(2, '0')}:${String(sD.getMinutes()).padStart(2, '0')}`;
+        const eTime = evt.is_all_day ? '' : ` - ${String(eD.getHours()).padStart(2, '0')}:${String(eD.getMinutes()).padStart(2, '0')}`;
+
+        itemEl.innerHTML = `
+          <div style="flex: 1; min-width: 0;">
+            <div class="astrolabe-agenda-item-title">${evt.title}</div>
+            <div class="astrolabe-agenda-item-time">${sTime}${eTime}</div>
+          </div>
+          <span style="font-size: 11px; color: ${catColor.border}; margin-left: 8px;">✦</span>
+        `;
+        itemEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handlers.onOpenEditModal(evt);
+        });
+        listEl.appendChild(itemEl);
+      });
+      cardEl.appendChild(listEl);
+    }
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'astrolabe-agenda-add-btn';
+    addBtn.innerHTML = '<span>+</span> 添加当日星轨日程';
+    addBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onOpenCreateModal(dateKey, 540);
+    });
+    cardEl.appendChild(addBtn);
+  } catch (err) {
+    // Graceful error recovery
+  }
+}
+
 export function renderRadialMonthView(
   ctx: CalendarAppContext,
   handlers: MobileViewHandlers
@@ -301,20 +380,37 @@ export function renderRadialMonthView(
     matrixWrapper.classList.add('is-radial-compass');
     matrixWrapper.style.setProperty('--month-rows', '1');
     matrixWrapper.style.setProperty('--selected-row-idx', '0');
+    matrixWrapper.style.height = '350px';
     const weekdaysEl = matrixWrapper.querySelector('.m-weekdays') as HTMLElement | null;
     if (weekdaysEl) weekdaysEl.style.display = 'none';
   }
 
+  currGrid.style.display = 'flex';
+  currGrid.style.width = '100%';
+  currGrid.style.height = '100%';
+  currGrid.style.flex = '1 1 100%';
+  currGrid.style.gridTemplateColumns = 'none';
+  currGrid.style.gridTemplateRows = 'none';
+  currGrid.style.gap = '0';
+  currGrid.style.padding = '0';
+  currGrid.style.alignItems = 'center';
+  currGrid.style.justifyContent = 'center';
+  currGrid.style.background = 'transparent';
+
   const container = document.createElement('div');
   container.className = 'astrolabe-dial-container astrolabe-month-dial';
 
-  const width = currGrid.clientWidth || 340;
-  const height = Math.max(340, currGrid.clientHeight || 340);
-  const size = Math.min(width, height, 380);
+  const availWidth = (typeof window !== 'undefined' ? window.innerWidth : 360);
+  const width = currGrid.clientWidth || availWidth;
+  const size = Math.min(Math.max(280, width - 24), 340);
   const cx = size / 2;
   const cy = size / 2;
-  const radius = size * 0.4;
+  const radius = size * 0.40;
   const innerRadius = size * 0.22;
+
+  container.style.width = `${size}px`;
+  container.style.height = `${size}px`;
+  container.style.minHeight = `${size}px`;
 
   const totalDays = new Date(ctx.currentYear, ctx.currentMonth, 0).getDate();
   const [selY, selM, selD] = ctx.selectedDateKey.split('-').map(Number);
@@ -371,10 +467,11 @@ export function renderRadialMonthView(
   hub.style.top = `${cy}px`;
   hub.style.transform = 'translate(-50%, -50%)';
 
-  const lunar = getLunarDateInfo(ctx.currentYear, ctx.currentMonth, Math.min(15, totalDays));
+  const curSelectedDay = (selY === ctx.currentYear && selM === ctx.currentMonth) ? selD : 1;
+  const initialLunar = getLunarDateInfo(ctx.currentYear, ctx.currentMonth, curSelectedDay);
   hub.innerHTML = `
     <div class="astrolabe-center-title">${ctx.currentMonth}月 · 宿</div>
-    <div class="astrolabe-center-sub">${lunar.yearGanZhi}${lunar.yearShengXiao}年</div>
+    <div class="astrolabe-center-sub">${curSelectedDay}日 · ${initialLunar.lunarDayChinese}</div>
   `;
   container.appendChild(hub);
 
@@ -405,6 +502,11 @@ export function renderRadialMonthView(
       e.stopPropagation();
       container.querySelectorAll('.astrolabe-node').forEach((n) => n.classList.remove('selected'));
       node.classList.add('selected');
+      const dLunar = getLunarDateInfo(ctx.currentYear, ctx.currentMonth, day);
+      hub.innerHTML = `
+        <div class="astrolabe-center-title">${ctx.currentMonth}月 · 宿</div>
+        <div class="astrolabe-center-sub">${day}日 · ${dLunar.lunarDayChinese}</div>
+      `;
       handlers.onSelectDate(dateKey, ctx.currentYear, ctx.currentMonth, day);
     });
 
@@ -432,10 +534,26 @@ export function renderMonthView(
 
   if (matrixWrapper) {
     matrixWrapper.classList.remove('is-radial-compass');
+    if (typeof matrixWrapper.style?.removeProperty === 'function') {
+      matrixWrapper.style.removeProperty('--month-rows');
+      matrixWrapper.style.removeProperty('--selected-row-idx');
+    }
+    matrixWrapper.style.height = '';
   }
   if (weekdaysEl) {
     weekdaysEl.style.display = '';
   }
+  currGrid.style.display = '';
+  currGrid.style.width = '';
+  currGrid.style.height = '';
+  currGrid.style.flex = '';
+  currGrid.style.gridTemplateColumns = '';
+  currGrid.style.gridTemplateRows = '';
+  currGrid.style.gap = '';
+  currGrid.style.padding = '';
+  currGrid.style.alignItems = '';
+  currGrid.style.justifyContent = '';
+  currGrid.style.background = '';
 
   // Render current month
   renderSingleMonthGrid(currGrid, ctx.currentYear, ctx.currentMonth, ctx.selectedDateKey, ctx.events, handlers, true);
@@ -681,6 +799,21 @@ export function renderRadialWeekView(
   if (!columnsGrid) return;
   columnsGrid.innerHTML = '';
 
+  const scrollContainer = document.getElementById('m-week-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = 0;
+  }
+
+  columnsGrid.style.display = 'flex';
+  columnsGrid.style.flexDirection = 'column';
+  columnsGrid.style.alignItems = 'center';
+  columnsGrid.style.width = '100%';
+  columnsGrid.style.height = 'auto';
+  columnsGrid.style.minHeight = '100%';
+  columnsGrid.style.background = 'transparent';
+  columnsGrid.style.backgroundImage = 'none';
+  columnsGrid.style.padding = '0 12px 60px';
+
   const [startD, endD] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
 
   if (headerBar) {
@@ -695,13 +828,17 @@ export function renderRadialWeekView(
   const container = document.createElement('div');
   container.className = 'astrolabe-dial-container astrolabe-week-dial';
 
-  const width = columnsGrid.clientWidth || 340;
-  const height = Math.max(340, columnsGrid.clientHeight || 340);
-  const size = Math.min(width, height, 380);
+  const availWidth = (typeof window !== 'undefined' ? window.innerWidth : 360);
+  const width = columnsGrid.clientWidth || availWidth;
+  const size = Math.min(Math.max(280, width - 24), 340);
   const cx = size / 2;
   const cy = size / 2;
   const radius = size * 0.38;
   const innerRadius = size * 0.22;
+
+  container.style.width = `${size}px`;
+  container.style.height = `${size}px`;
+  container.style.minHeight = `${size}px`;
 
   const svg = createSvgElement('svg');
   svg.setAttribute('class', 'astrolabe-celestial-canvas');
@@ -782,6 +919,20 @@ export function renderRadialWeekView(
 
   container.appendChild(svg);
 
+  // Determine active selected day within week
+  let activeIndex = weekDates.findIndex(
+    (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === ctx.selectedDateKey
+  );
+  if (activeIndex === -1) {
+    activeIndex = weekDates.findIndex(
+      (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === todayStr
+    );
+    if (activeIndex === -1) activeIndex = 0;
+  }
+
+  const selDateObj = weekDates[activeIndex]!;
+  const selDateKey = `${selDateObj.getFullYear()}-${String(selDateObj.getMonth() + 1).padStart(2, '0')}-${String(selDateObj.getDate()).padStart(2, '0')}`;
+
   const hub = document.createElement('div');
   hub.className = 'astrolabe-center-hub';
   const hubSize = innerRadius * 1.6;
@@ -791,12 +942,14 @@ export function renderRadialWeekView(
   hub.style.top = `${cy}px`;
   hub.style.transform = 'translate(-50%, -50%)';
 
-  const [selY, selM, selD] = ctx.selectedDateKey.split('-').map(Number);
   hub.innerHTML = `
     <div class="astrolabe-center-title">七曜罗盘</div>
-    <div class="astrolabe-center-sub">${selM}月${selD}日</div>
+    <div class="astrolabe-center-sub">${selDateObj.getMonth() + 1}月${selDateObj.getDate()}日 · ${sevenDaysNames[activeIndex]?.yao}</div>
   `;
   container.appendChild(hub);
+
+  const agendaCard = document.createElement('div');
+  agendaCard.className = 'astrolabe-agenda-card';
 
   for (let i = 0; i < 7; i++) {
     const angle = PolarGeometryEngine.dayOfWeekToAngle(i);
@@ -804,7 +957,7 @@ export function renderRadialWeekView(
     const curD = weekDates[i]!;
     const dKey = `${curD.getFullYear()}-${String(curD.getMonth() + 1).padStart(2, '0')}-${String(curD.getDate()).padStart(2, '0')}`;
     const isToday = dKey === todayStr;
-    const isSelected = dKey === ctx.selectedDateKey;
+    const isSelected = i === activeIndex;
     const dayEvts = getEventsForDay(ctx.events, dKey);
 
     const node = document.createElement('div');
@@ -825,13 +978,21 @@ export function renderRadialWeekView(
       e.stopPropagation();
       container.querySelectorAll('.astrolabe-node').forEach((n) => n.classList.remove('selected'));
       node.classList.add('selected');
+      hub.innerHTML = `
+        <div class="astrolabe-center-title">七曜罗盘</div>
+        <div class="astrolabe-center-sub">${curD.getMonth() + 1}月${curD.getDate()}日 · ${sevenDaysNames[i]?.yao}</div>
+      `;
       handlers.onSelectDate(dKey, curD.getFullYear(), curD.getMonth() + 1, curD.getDate());
+      renderAstrolabeAgendaCard(agendaCard, dKey, curD, sevenDaysNames[i]?.yao || '', ctx, handlers);
     });
 
     container.appendChild(node);
   }
 
   columnsGrid.appendChild(container);
+
+  renderAstrolabeAgendaCard(agendaCard, selDateKey, selDateObj, sevenDaysNames[activeIndex]?.yao || '', ctx, handlers);
+  columnsGrid.appendChild(agendaCard);
 }
 
 export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
@@ -846,6 +1007,15 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     return;
   } else {
     hoursCol.style.display = '';
+    columnsGrid.style.display = '';
+    columnsGrid.style.flexDirection = '';
+    columnsGrid.style.alignItems = '';
+    columnsGrid.style.width = '';
+    columnsGrid.style.height = '';
+    columnsGrid.style.minHeight = '';
+    columnsGrid.style.background = '';
+    columnsGrid.style.backgroundImage = '';
+    columnsGrid.style.padding = '';
   }
 
   if (currentExpandedMobileRetractTimer) {
@@ -1365,6 +1535,21 @@ export function renderRadialDayView(
   if (!colArea) return;
   colArea.innerHTML = '';
 
+  const scrollContainer = document.getElementById('m-day-timeline-scroll');
+  if (scrollContainer) {
+    scrollContainer.scrollTop = 0;
+  }
+
+  colArea.style.display = 'flex';
+  colArea.style.flexDirection = 'column';
+  colArea.style.alignItems = 'center';
+  colArea.style.width = '100%';
+  colArea.style.height = 'auto';
+  colArea.style.minHeight = '100%';
+  colArea.style.background = 'transparent';
+  colArea.style.backgroundImage = 'none';
+  colArea.style.padding = '0 12px 60px';
+
   const [y, m, d] = ctx.selectedDateKey.split('-').map(Number);
   const targetDate = new Date(y!, m! - 1, d!);
   const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -1391,14 +1576,18 @@ export function renderRadialDayView(
   const container = document.createElement('div');
   container.className = 'astrolabe-dial-container astrolabe-day-dial';
 
-  const width = colArea.clientWidth || 340;
-  const height = Math.max(340, colArea.clientHeight || 340);
-  const size = Math.min(width, height, 380);
+  const availWidth = (typeof window !== 'undefined' ? window.innerWidth : 360);
+  const width = colArea.clientWidth || availWidth;
+  const size = Math.min(Math.max(280, width - 24), 340);
   const cx = size / 2;
   const cy = size / 2;
   const dialRadius = size * 0.42;
   const eventArcRadius = size * 0.28;
   const innerRadius = size * 0.18;
+
+  container.style.width = `${size}px`;
+  container.style.height = `${size}px`;
+  container.style.minHeight = `${size}px`;
 
   const svg = createSvgElement('svg');
   svg.setAttribute('class', 'astrolabe-celestial-canvas');
@@ -1541,6 +1730,11 @@ export function renderRadialDayView(
   }
 
   colArea.appendChild(container);
+
+  const agendaCard = document.createElement('div');
+  agendaCard.className = 'astrolabe-agenda-card';
+  renderAstrolabeAgendaCard(agendaCard, ctx.selectedDateKey, targetDate, dayNames[targetDate.getDay()], ctx, handlers);
+  colArea.appendChild(agendaCard);
 }
 
 export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
@@ -1555,6 +1749,15 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     return;
   } else {
     hoursCol.style.display = '';
+    colArea.style.display = '';
+    colArea.style.flexDirection = '';
+    colArea.style.alignItems = '';
+    colArea.style.width = '';
+    colArea.style.height = '';
+    colArea.style.minHeight = '';
+    colArea.style.background = '';
+    colArea.style.backgroundImage = '';
+    colArea.style.padding = '';
   }
 
   const now = new Date();
@@ -1687,16 +1890,27 @@ export function renderRadialYearView(
   if (!containerGrid) return;
   containerGrid.innerHTML = '';
 
+  containerGrid.style.display = 'flex';
+  containerGrid.style.alignItems = 'center';
+  containerGrid.style.justifyContent = 'center';
+  containerGrid.style.width = '100%';
+  containerGrid.style.height = '100%';
+  containerGrid.style.gridTemplateColumns = 'none';
+
   const container = document.createElement('div');
   container.className = 'astrolabe-dial-container astrolabe-year-dial';
 
-  const width = containerGrid.clientWidth || 340;
-  const height = Math.max(340, containerGrid.clientHeight || 340);
-  const size = Math.min(width, height, 380);
+  const availWidth = (typeof window !== 'undefined' ? window.innerWidth : 360);
+  const width = containerGrid.clientWidth || availWidth;
+  const size = Math.min(Math.max(280, width - 24), 340);
   const cx = size / 2;
   const cy = size / 2;
-  const radius = size * 0.4;
+  const radius = size * 0.40;
   const innerRadius = size * 0.22;
+
+  container.style.width = `${size}px`;
+  container.style.height = `${size}px`;
+  container.style.minHeight = `${size}px`;
 
   const svg = createSvgElement('svg');
   svg.setAttribute('class', 'astrolabe-celestial-canvas');
@@ -1796,6 +2010,13 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
   if (isRadialRingSkin(ctx)) {
     renderRadialYearView(ctx, handlers);
     return;
+  } else {
+    container.style.display = '';
+    container.style.alignItems = '';
+    container.style.justifyContent = '';
+    container.style.width = '';
+    container.style.height = '';
+    container.style.gridTemplateColumns = '';
   }
 
   container.innerHTML = '';
@@ -1806,6 +2027,7 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
   const currentMonthNum = now.getMonth() + 1;
 
   for (let m = 1; m <= 12; m++) {
+    const isCurrentMonth = isCurrentYear && m === currentMonthNum;
     const card = document.createElement('div');
     card.className = `m-year-card ${isCurrentMonth ? 'current-month' : ''}`;
 

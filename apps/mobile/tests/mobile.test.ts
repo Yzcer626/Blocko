@@ -320,8 +320,8 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
     class MockNode {
       public tagName: string;
       public className: string = '';
-      public textContent: string = '';
       public _innerHTML: string = '';
+      private _textContent: string | null = null;
       public id: string = '';
       public attributes: Record<string, string> = {};
       public children: MockNode[] = [];
@@ -362,6 +362,31 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
         };
       }
 
+      get nodeName(): string {
+        return this.tagName;
+      }
+
+      get textContent(): string {
+        if (this._textContent !== null) return this._textContent;
+        if (this.children.length > 0) {
+          return this.children.map((c) => c.textContent).join('');
+        }
+        if (this._innerHTML) {
+          return this._innerHTML.replace(/<[^>]*>/g, '');
+        }
+        return '';
+      }
+
+      set textContent(text: string) {
+        this._textContent = text;
+        this._innerHTML = text;
+        this.children = [];
+      }
+
+      get outerHTML(): string {
+        return `<${this.tagName.toLowerCase()}${this.className ? ` class="${this.className}"` : ''}${this.id ? ` id="${this.id}"` : ''}>${this.innerHTML}</${this.tagName.toLowerCase()}>`;
+      }
+
       get innerHTML(): string {
         if (this._innerHTML) return this._innerHTML;
         return this.children.map((c) => c.innerHTML).join('');
@@ -369,6 +394,7 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
 
       set innerHTML(html: string) {
         this._innerHTML = html;
+        this._textContent = null;
         this.children = [];
         const idMatches = html.match(/id="([^"]+)"/g);
         if (idMatches) {
@@ -908,6 +934,8 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       const grid = document.getElementById('m-calendar-grid');
       const dial = grid?.querySelector('.astrolabe-month-dial');
       expect(dial).toBeTruthy();
+      expect(grid?.style.display).toBe('flex');
+      expect(grid?.style.gridTemplateColumns).toBe('none');
 
       const hub = dial?.querySelector('.astrolabe-center-hub');
       expect(hub?.innerHTML).toContain('10月');
@@ -920,7 +948,7 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(handlers.onSelectDate).toHaveBeenCalledWith('2026-10-13', 2026, 10, 13);
     });
 
-    it('renders radial week astrolabe dial with 7 heptagram weekday nodes', async () => {
+    it('renders radial week astrolabe dial with 7 heptagram weekday nodes and mounts interactive agenda card', async () => {
       const { renderWeekView } = await import('../src/modules/calendar-views');
       mockCtx.currentView = 'week';
       renderWeekView(mockCtx, handlers);
@@ -928,15 +956,33 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       const cols = document.getElementById('m-week-columns');
       const dial = cols?.querySelector('.astrolabe-week-dial');
       expect(dial).toBeTruthy();
+      expect(cols?.style.display).toBe('flex');
+      expect(cols?.style.flexDirection).toBe('column');
 
       const nodes = dial?.querySelectorAll('.astrolabe-node');
       expect(nodes?.length).toBe(7);
 
       const hoursCol = document.getElementById('m-week-hours-col');
       expect(hoursCol?.style.display).toBe('none');
+
+      // Verify that agenda card is mounted below the dial with current day's events
+      const agendaCard = cols?.querySelector('.astrolabe-agenda-card');
+      expect(agendaCard).toBeTruthy();
+      expect(agendaCard?.textContent).toContain('星轨研发评审');
+
+      // Verify add button is rendered inside agenda card
+      const addBtn = agendaCard?.querySelector('.astrolabe-agenda-add-btn') as HTMLElement;
+      expect(addBtn).toBeTruthy();
+      addBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(handlers.onOpenCreateModal).toHaveBeenCalled();
+
+      // Test clicking another weekday node switches date and agenda card
+      const mondayNode = nodes?.[0] as HTMLElement;
+      mondayNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(handlers.onSelectDate).toHaveBeenCalled();
     });
 
-    it('renders radial day astrolabe dial with 24 hour ticks and orbital event arcs', async () => {
+    it('renders radial day astrolabe dial with 24 hour ticks and orbital event arcs and agenda card', async () => {
       const { renderDayView } = await import('../src/modules/calendar-views');
       mockCtx.currentView = 'day';
       renderDayView(mockCtx, handlers);
@@ -944,6 +990,7 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       const col = document.getElementById('m-day-column');
       const dial = col?.querySelector('.astrolabe-day-dial');
       expect(dial).toBeTruthy();
+      expect(col?.style.display).toBe('flex');
 
       const hoursTicks = dial?.querySelectorAll('.astrolabe-node');
       expect(hoursTicks?.length).toBe(24);
@@ -954,6 +1001,10 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       const arc = eventArcs?.[0] as SVGElement;
       arc?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       expect(handlers.onOpenEditModal).toHaveBeenCalled();
+
+      const agendaCard = col?.querySelector('.astrolabe-agenda-card');
+      expect(agendaCard).toBeTruthy();
+      expect(agendaCard?.textContent).toContain('星轨研发评审');
     });
 
     it('renders radial year astrolabe dial with 12 zodiac month nodes', async () => {
@@ -967,6 +1018,37 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
 
       const monthNodes = dial?.querySelectorAll('.astrolabe-node');
       expect(monthNodes?.length).toBe(12);
+    });
+
+    it('cleanly rolls back to Cartesian layout when switching back to default-light skin', async () => {
+      const { renderMonthView, renderWeekView, renderDayView, renderYearView } = await import('../src/modules/calendar-views');
+
+      mockCtx.activeSkinId = 'default-light';
+
+      mockCtx.currentView = 'month';
+      renderMonthView(mockCtx, handlers);
+      const grid = document.getElementById('m-calendar-grid');
+      expect(grid?.style.display).toBe('');
+      expect(grid?.style.gridTemplateColumns).toBe('');
+
+      mockCtx.currentView = 'week';
+      renderWeekView(mockCtx, handlers);
+      const cols = document.getElementById('m-week-columns');
+      const hoursCol = document.getElementById('m-week-hours-col');
+      expect(cols?.style.display).toBe('');
+      expect(hoursCol?.style.display).toBe('');
+
+      mockCtx.currentView = 'day';
+      renderDayView(mockCtx, handlers);
+      const col = document.getElementById('m-day-column');
+      const dayHours = document.getElementById('m-day-hours-col');
+      expect(col?.style.display).toBe('');
+      expect(dayHours?.style.display).toBe('');
+
+      mockCtx.currentView = 'year';
+      renderYearView(mockCtx, handlers);
+      const yearGrid = document.getElementById('m-year-grid');
+      expect(yearGrid?.style.display).toBe('');
     });
   });
 });
