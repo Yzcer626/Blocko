@@ -1605,21 +1605,23 @@ export function renderRadialDayView(
   svg.appendChild(dialCircle);
 
   // Day & Night Shaded Celestial Arcs
-  const nightArcD = PolarGeometryEngine.describeArc(cx, cy, dialRadius, 180, 360);
-  const nightArc = createSvgElement('path');
-  nightArc.setAttribute('d', nightArcD);
-  nightArc.setAttribute('stroke', 'rgba(99, 102, 241, 0.22)');
-  nightArc.setAttribute('stroke-width', '8');
-  nightArc.setAttribute('fill', 'none');
-  svg.appendChild(nightArc);
-
-  const dayArcD = PolarGeometryEngine.describeArc(cx, cy, dialRadius, 0, 180);
+  // 昼弧: 06:00 (90°) ~ 18:00 (270°) 为白昼微光弧 (晨昼自右向底向左)
+  const dayArcD = PolarGeometryEngine.describeArc(cx, cy, dialRadius, 90, 270);
   const dayArc = createSvgElement('path');
   dayArc.setAttribute('d', dayArcD);
   dayArc.setAttribute('stroke', 'rgba(56, 189, 248, 0.28)');
   dayArc.setAttribute('stroke-width', '8');
   dayArc.setAttribute('fill', 'none');
   svg.appendChild(dayArc);
+
+  // 夜弧: 18:00 (270°) ~ 06:00 (90°) 为墨夜星空弧 (子夜0点在正上方)
+  const nightArcD = PolarGeometryEngine.describeArc(cx, cy, dialRadius, 270, 90);
+  const nightArc = createSvgElement('path');
+  nightArc.setAttribute('d', nightArcD);
+  nightArc.setAttribute('stroke', 'rgba(99, 102, 241, 0.22)');
+  nightArc.setAttribute('stroke-width', '8');
+  nightArc.setAttribute('fill', 'none');
+  svg.appendChild(nightArc);
 
   // Event Orbital Arcs
   const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
@@ -1725,7 +1727,7 @@ export function renderRadialDayView(
     const pointer = document.createElement('div');
     pointer.className = 'astrolabe-ray-pointer';
     pointer.style.width = `${dialRadius}px`;
-    pointer.style.transform = `rotate(${pointerAngle}deg)`;
+    pointer.style.transform = `rotate(${pointerAngle - 90}deg)`;
     container.appendChild(pointer);
   }
 

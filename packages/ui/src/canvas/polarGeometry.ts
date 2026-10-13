@@ -59,10 +59,10 @@ export class PolarGeometryEngine {
   }
 
   /**
-   * 日视图：24 小时映射为 360 度 (每小时 15 度，正午 12:00 在顶部 0度，子夜 0:00 在底部 180度)
+   * 日视图：24 小时映射为 360 度 (以时钟顺时针顺序排列，0:00 在最上方 0 度，12:00 在最下方 180 度)
    */
   static minuteToDayAngle(minute: number): number {
-    const normalizedMin = (minute + 720) % 1440;
+    const normalizedMin = ((minute % 1440) + 1440) % 1440;
     return (normalizedMin / 1440) * 360;
   }
 

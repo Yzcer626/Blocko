@@ -1005,6 +1005,23 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       const agendaCard = col?.querySelector('.astrolabe-agenda-card');
       expect(agendaCard).toBeTruthy();
       expect(agendaCard?.textContent).toContain('星轨研发评审');
+
+      // Verify hours are in clockwise clock order with 0:00 at the very top (0 degrees)
+      const { PolarGeometryEngine } = await import('@blocko/ui');
+      expect(PolarGeometryEngine.minuteToDayAngle(0)).toBe(0);
+      expect(PolarGeometryEngine.minuteToDayAngle(6 * 60)).toBe(90);
+      expect(PolarGeometryEngine.minuteToDayAngle(12 * 60)).toBe(180);
+      expect(PolarGeometryEngine.minuteToDayAngle(18 * 60)).toBe(270);
+
+      // Major hour ticks should contain labels 0, 6, 12, 18
+      const tick0 = hoursTicks?.[0] as HTMLElement;
+      expect(tick0?.textContent).toContain('0');
+      const tick6 = hoursTicks?.[6] as HTMLElement;
+      expect(tick6?.textContent).toContain('6');
+      const tick12 = hoursTicks?.[12] as HTMLElement;
+      expect(tick12?.textContent).toContain('12');
+      const tick18 = hoursTicks?.[18] as HTMLElement;
+      expect(tick18?.textContent).toContain('18');
     });
 
     it('renders radial year astrolabe dial with 12 zodiac month nodes', async () => {
