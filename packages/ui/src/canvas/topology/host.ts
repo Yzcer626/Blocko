@@ -25,11 +25,10 @@ import {
   mountSlotsInWorld,
   moveFreeBoardItemInWorld
 } from './hostLayout';
+import { bindHostEvents } from './hostEvents';
 import {
   type HostPreviewContext,
   computeAnchorGeometry,
-  handleDelegatedClick,
-  handleDelegatedDoubleClick,
   injectAnchorProperties,
   resolvePreviewConfig,
   syncPreviewStateToDOM
@@ -68,9 +67,6 @@ export class CanvasTopologyHost {
   private zoom = 1;
   private panX = 0;
   private panY = 0;
-  private isDraggingPan = false;
-  private panStartPointer = { x: 0, y: 0 };
-  private panStartOffset = { x: 0, y: 0 };
   private disposed = false;
 
   constructor(options: CanvasMountOptions) {
@@ -125,7 +121,12 @@ export class CanvasTopologyHost {
       syncPreviewStateToDOM(this.createPreviewContext(), snap);
     });
 
-    this.bindEvents();
+    bindHostEvents({
+      previewCtx: this.createPreviewContext(),
+      signal: this.abortController.signal,
+      getPan: () => ({ x: this.panX, y: this.panY }),
+      setPan: (x: number, y: number, applyDamping: boolean) => this.setPan(x, y, applyDamping)
+    });
   }
 
   getViewport(): HTMLElement {
@@ -342,131 +343,6 @@ export class CanvasTopologyHost {
 
   notifyPreviewAnimationEnd(): void {
     this.previewMachine.notifyAnimationEnd();
-  }
-
-  private bindEvents(): void {
-    const { signal } = this.abortController;
-    const previewCtx = this.createPreviewContext();
-
-    const attachDelegation = (root: HTMLElement) => {
-      root.addEventListener('click', (e) => handleDelegatedClick(previewCtx, e), { signal });
-    };
-
-    attachDelegation(this.worldEl);
-    if (this.teleportHost && this.teleportHost !== this.worldEl) {
-      attachDelegation(this.teleportHost);
-      this.teleportHost.addEventListener(
-        'animationend',
-        () => {
-          this.previewMachine.notifyAnimationEnd();
-        },
-        { signal }
-      );
-    }
-
-    this.worldEl.addEventListener('dblclick', (e) => handleDelegatedDoubleClick(previewCtx, e), { signal });
-
-    // Hover & focus activation when configured
-    this.worldEl.addEventListener(
-      'mouseenter',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        const sliceEl = target?.closest?.('.blocko-slice') as HTMLElement | null;
-        if (!sliceEl) return;
-        const cfg = resolvePreviewConfig(this.getActiveViewDef(), 'event');
-        if (cfg.trigger === 'hover_and_focus') {
-          const sliceId = sliceEl.getAttribute('data-slice-id');
-          if (sliceId) {
-            this.previewMachine.open({ level: 'event', targetId: sliceId });
-          } else {
-            sliceEl.setAttribute('data-preview-active', 'true');
-          }
-        }
-      },
-      { capture: true, signal }
-    );
-
-    this.worldEl.addEventListener(
-      'mouseleave',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        const sliceEl = target?.closest?.('.blocko-slice') as HTMLElement | null;
-        if (!sliceEl) return;
-        const cfg = resolvePreviewConfig(this.getActiveViewDef(), 'event');
-        if (cfg.trigger === 'hover_and_focus') {
-          this.previewMachine.retract();
-          sliceEl.setAttribute('data-preview-active', 'false');
-        }
-      },
-      { capture: true, signal }
-    );
-
-    this.worldEl.addEventListener(
-      'focusin',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        const sliceEl = target?.closest?.('.blocko-slice') as HTMLElement | null;
-        if (!sliceEl) return;
-        const cfg = resolvePreviewConfig(this.getActiveViewDef(), 'event');
-        if (cfg.trigger === 'hover_and_focus') {
-          const sliceId = sliceEl.getAttribute('data-slice-id');
-          if (sliceId) {
-            this.previewMachine.open({ level: 'event', targetId: sliceId });
-          }
-        }
-      },
-      { signal }
-    );
-
-    this.viewportEl.addEventListener(
-      'keydown',
-      (e: Event) => {
-        const ke = e as KeyboardEvent;
-        if (ke.key === 'Escape') {
-          this.closePreview();
-        }
-      },
-      { signal }
-    );
-
-    // Viewport pan runtime (CANVAS_ENGINE_SPEC.md §2.4)
-    this.viewportEl.addEventListener(
-      'pointerdown',
-      (e: Event) => {
-        const pe = e as PointerEvent;
-        const viewDef = this.getActiveViewDef();
-        if (viewDef?.viewport?.pannable === false) return;
-        const target = pe.target as HTMLElement | null;
-        if (target?.closest?.('.blocko-slice, .blocko-global-preview-host, button, input')) {
-          return;
-        }
-        this.isDraggingPan = true;
-        this.panStartPointer = { x: pe.clientX ?? 0, y: pe.clientY ?? 0 };
-        this.panStartOffset = { x: this.panX, y: this.panY };
-      },
-      { signal }
-    );
-
-    this.viewportEl.addEventListener(
-      'pointermove',
-      (e: Event) => {
-        if (!this.isDraggingPan) return;
-        const pe = e as PointerEvent;
-        const dx = (pe.clientX ?? 0) - this.panStartPointer.x;
-        const dy = (pe.clientY ?? 0) - this.panStartPointer.y;
-        this.setPan(this.panStartOffset.x + dx, this.panStartOffset.y + dy, true);
-      },
-      { signal }
-    );
-
-    const endPan = () => {
-      if (!this.isDraggingPan) return;
-      this.isDraggingPan = false;
-      this.setPan(this.panX, this.panY, false);
-    };
-
-    this.viewportEl.addEventListener('pointerup', endPan, { signal });
-    this.viewportEl.addEventListener('pointercancel', endPan, { signal });
   }
 
   /**
