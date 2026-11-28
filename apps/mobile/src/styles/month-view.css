@@ -1,0 +1,162 @@
+    .m-month-matrix-wrapper {
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 auto;
+      --cell-row-height: 48px;
+      /* 动态高度：根据月份行数动态计算，保证每行恒定48px，不压缩行高 */
+      height: calc(26px + var(--month-rows, 6) * var(--cell-row-height, 48px) + (var(--month-rows, 6) - 1) * 3px);
+      margin-bottom: 4px;
+      position: relative;
+      z-index: 5;
+      background: var(--m-bg, #f8fafc);
+      will-change: height;
+      touch-action: none;
+    }
+    .m-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+      font-size: 11px; font-weight: 600; color: var(--m-sub); margin-bottom: 4px;
+      flex-shrink: 0;
+    }
+    .m-weekdays .we { color: #d97706; }
+    .m-month-swiper-viewport {
+      overflow: hidden;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      touch-action: none;
+      will-change: height;
+    }
+    .m-month-fold-wrapper {
+      width: 100%;
+      height: 100%;
+      transform: translateY(0);
+      will-change: transform;
+    }
+    .m-month-swiper-track {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transform: translateX(-33.333333%);
+      will-change: transform;
+    }
+    .m-month-swiper-track > .m-grid {
+      width: 33.333333%;
+      flex: 0 0 33.333333%;
+      height: auto;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: var(--cell-row-height, 48px);
+      grid-template-rows: repeat(var(--grid-rows, var(--month-rows, 6)), var(--cell-row-height, 48px));
+      gap: 3px;
+      min-height: 0;
+    }
+    .m-cell {
+      height: var(--cell-row-height, 48px);
+      min-height: 0;
+      min-width: 0;
+      background: var(--m-card); border: 1px solid var(--m-border);
+      border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; position: relative; padding: 2px 1px; box-sizing: border-box;
+      transition: background 0.12s ease, border-color 0.12s ease;
+      overflow: hidden;
+    }
+    .m-month-matrix-wrapper.is-folded .m-grid .m-cell:not([data-row-selected="true"]) {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    .m-cell.empty {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+    .m-cell.other { opacity: 0.35; }
+    .m-cell.other.selected { opacity: 0.9; }
+    .m-cell.today { background: var(--m-today); border: 1.5px solid var(--m-today-border); }
+    .m-cell.selected { border: 1.5px solid var(--m-primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+    .m-cell strong { font-size: 14px; font-weight: 700; line-height: 1; }
+    .m-lunar {
+      font-size: 7.2px;
+      color: var(--m-sub);
+      margin-top: 1.5px;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      padding: 0 1px;
+      box-sizing: border-box;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip; /* 杜绝移动端/WebView 原生 text-overflow 插入居中省略号 ··· */
+      text-align: center;
+      line-height: 1.15;
+    }
+    .m-lunar.term { color: var(--m-term-color, #0284c7); font-weight: 600; }
+    .m-lunar.festival { color: var(--m-festival-color, #ea580c); font-weight: 600; }
+    .m-dots {
+      font-family: Arial, "Helvetica Neue", Helvetica, -apple-system, sans-serif !important;
+      font-size: 8px;
+      font-weight: 700;
+      line-height: 1;
+      vertical-align: baseline;
+      letter-spacing: -0.5px;
+      display: inline-block;
+      font-variant-ligatures: none;
+      font-feature-settings: "calt" 0;
+    }
+    .m-badge {
+      position: absolute; top: 1.5px; right: 2px; font-size: 8px; line-height: 1;
+      font-weight: 700; transform: scale(0.85);
+      background: transparent !important;
+      pointer-events: none;
+    }
+    .m-badge.work { color: #dc2626; }
+    .m-badge.rest { color: #16a34a; }
+    .m-cell-dot {
+      width: 4px; height: 4px; border-radius: 50%; background: var(--m-primary);
+      position: absolute; bottom: 2px;
+    }
+
+    .m-month-bottom-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: 60px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      will-change: transform;
+    }
+    .m-month-bottom-sheet::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+    .m-month-bottom-sheet .m-detail-card {
+      flex-shrink: 0;
+    }
+    .m-month-bottom-sheet .m-festival-card {
+      flex-shrink: 0;
+    }
+    .m-month-bottom-sheet .m-agenda-card {
+      flex: none;
+      min-height: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .m-month-bottom-sheet .m-events-list {
+      flex: none;
+      min-height: auto;
+      max-height: none;
+      overflow-y: visible;
+    }

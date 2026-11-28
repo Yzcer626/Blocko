@@ -1,0 +1,217 @@
+    /* Year View: 2 columns per row, smooth scroll, no overflow */
+    .m-year-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-auto-rows: max-content;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 6px 2px 80px 2px;
+      touch-action: pan-y;
+      box-sizing: border-box;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .m-year-grid::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+    .m-year-card {
+      background: var(--m-card, #ffffff);
+      border: 1px solid var(--m-border, #e2e8f0);
+      border-radius: 12px;
+      padding: 10px 8px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      overflow: hidden;
+    }
+    .m-year-card:active {
+      transform: scale(0.985);
+      background: var(--cell-bg, #f8fafc);
+    }
+    .m-year-card.current-month {
+      border-color: var(--m-primary, #2563eb);
+      box-shadow: 0 0 0 1px var(--m-primary, #2563eb), 0 3px 10px rgba(37, 99, 235, 0.1);
+    }
+    .m-year-h {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--m-text, #0f172a);
+      margin-bottom: 6px;
+      text-align: center;
+      flex-shrink: 0;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .m-year-card.current-month .m-year-h {
+      color: var(--m-primary, #2563eb);
+    }
+    .m-year-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--m-sub, #64748b);
+      margin-bottom: 5px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .m-year-weekdays .we {
+      color: #d97706;
+    }
+    .m-year-mini {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2.5px;
+      flex-shrink: 0;
+    }
+    .m-ym-day {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--m-text, #1e293b);
+      border-radius: 4px;
+      line-height: 1;
+      box-sizing: border-box;
+      position: relative;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .m-ym-day.other {
+      opacity: 0.22;
+      color: var(--m-sub, #64748b);
+    }
+    .m-ym-day.has-evt {
+      background: #eff6ff;
+      color: var(--m-primary, #2563eb);
+      font-weight: 700;
+    }
+    .m-ym-day.today {
+      background: var(--m-primary, #2563eb) !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      border-radius: 6px;
+    }
+
+    /* Cards */
+    .mobile-card {
+      background: var(--m-card); border: 1px solid var(--m-border);
+      border-radius: 12px; padding: 12px;
+    }
+    .card-title { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: var(--m-text); display: flex; align-items: center; gap: 6px; }
+    .section-icon { width: 14px; height: 14px; color: var(--m-primary); }
+    #m-detail-card-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--m-text, #0f172a);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    #m-detail-card-title .section-icon {
+      width: 16px;
+      height: 16px;
+      color: var(--m-primary, #2563eb);
+    }
+    .card-desc { font-size: 11.5px; line-height: 1.5; color: #334155; }
+    .m-lunar-date-text {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--m-sub, #475569);
+      letter-spacing: 0.2px;
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .m-lunar-festival-label {
+      color: var(--m-festival-color, #ea580c);
+      font-weight: 600;
+    }
+    .m-lunar-year-text {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--m-sub, #64748b);
+    }
+
+    /* Festival & Solar Term Card (Minimalist with Accent Border) */
+    .m-festival-card {
+      background: var(--m-card, #ffffff);
+      border: 1px solid var(--m-border, #e2e8f0);
+      border-left: 3.5px solid var(--m-festival-color, #ea580c);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      animation: festivalCardFadeIn 0.2s ease-out;
+      transition: border-left-color 0.15s ease;
+    }
+    .m-festival-card.is-term {
+      border-left-color: var(--m-term-color, #0284c7);
+    }
+    @keyframes festivalCardFadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .m-festival-details {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .m-festival-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+    .m-festival-row:not(:last-child) {
+      border-bottom: 1px dashed #f1f5f9;
+      padding-bottom: 8px;
+    }
+    .m-festival-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--m-text, #0f172a);
+      line-height: 1.2;
+    }
+    .m-festival-badge {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--m-sub, #94a3b8);
+      background: transparent;
+      padding: 0;
+      border: none;
+      line-height: 1.2;
+    }
+    .m-spec-list { list-style: none; font-size: 11px; line-height: 1.7; color: var(--m-sub); }
+    .m-spec-list strong { color: var(--m-text); }
+    .m-events-list { display: flex; flex-direction: column; gap: 6px; max-height: none; overflow-y: visible; font-size: 12px; }
+    .m-agenda-item {
+      padding: 8px; border-radius: 6px; background: #f8fafc; border: 1px solid var(--m-border);
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .m-agenda-title { font-weight: 600; color: var(--m-text); }
+    .m-agenda-time { font-size: 10px; color: var(--m-sub); }
+    .m-tag { font-size: 9.5px; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
+    .tag-work { background: #dbeafe; color: #1e40af; }
+    .tag-life { background: #dcfce7; color: #166534; }
+    .tag-dev { background: #ede9fe; color: #5b21b6; }
+    .tag-health { background: #fef3c7; color: #92400e; }
+    .tag-urgent { background: #fee2e2; color: #b91c1c; }
+    .tag-study { background: #e0e7ff; color: #4338ca; }
