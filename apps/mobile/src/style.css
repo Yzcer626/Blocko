@@ -406,7 +406,7 @@
     }
     .m-week-h-item.today { color: var(--m-primary); font-weight: 700; }
     .m-week-h-item.today .m-week-h-day { color: var(--m-primary); }
-    .m-week-h-item.selected { background: #eff6ff; font-weight: 700; }
+    .m-week-h-item.selected { background: var(--today-bg, #eff6ff); font-weight: 700; }
     .m-week-h-item.is-collapsed-sibling {
       flex: 0 0 0% !important;
       width: 0px !important;
@@ -430,7 +430,7 @@
       font-weight: 700;
       color: var(--m-text);
       cursor: pointer;
-      background: #eff6ff;
+      background: var(--today-bg, #eff6ff);
       padding: 4px 10px;
     }
     .m-week-h-day { font-size: 11px; font-weight: 600; color: var(--m-text); display: block; }
@@ -458,7 +458,7 @@
 
     .m-timeline-scroll {
       display: flex; flex: 1; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative;
-      border: 1px solid var(--m-border); border-radius: 8px; background: #fff;
+      border: 1px solid var(--m-border); border-radius: 8px; background: var(--m-card, #fff);
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
@@ -473,20 +473,20 @@
     }
     .m-hours-col {
       width: 32px; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box;
-      flex-shrink: 0; border-right: 1px solid #e2e8f0; background: #fff;
+      flex-shrink: 0; border-right: 1px solid var(--timeline-border, #e2e8f0); background: var(--m-card, #fff);
     }
-    .m-hour-label { height: 48px; font-size: 8.5px; color: #94a3b8; text-align: right; padding-right: 3px; transform: translateY(-5px); }
+    .m-hour-label { height: 48px; font-size: 8.5px; color: var(--text-muted, #94a3b8); text-align: right; padding-right: 3px; transform: translateY(-5px); }
     .m-hour-label.h24-label { height: 0; transform: translateY(-5px); }
     .m-week-cols {
-      display: flex; flex: 1; position: relative; background-color: #fff;
+      display: flex; flex: 1; position: relative; background-color: var(--m-card, #fff);
       background-image:
-        linear-gradient(to bottom, #f1f5f9 1px, transparent 1px),
+        linear-gradient(to bottom, var(--timeline-border, #f1f5f9) 1px, transparent 1px),
         repeating-linear-gradient(
           to bottom,
           transparent 0px,
           transparent 47px,
-          #f1f5f9 47px,
-          #f1f5f9 48px
+          var(--timeline-border, #f1f5f9) 47px,
+          var(--timeline-border, #f1f5f9) 48px
         );
       background-position: 0 10px, 0 10px;
       background-repeat: repeat-x, repeat;
@@ -494,7 +494,7 @@
       touch-action: pan-y;
     }
     .m-week-c {
-      border-right: 1px solid #e2e8f0; position: relative; height: 1176px;
+      border-right: 1px solid var(--timeline-border, #e2e8f0); position: relative; height: 1176px;
       padding-top: 10px; padding-bottom: 14px; box-sizing: border-box;
       flex: 1 1 0%;
       width: calc(100% / 7);
@@ -529,13 +529,13 @@
       max-width: 100% !important;
       border-right: none !important;
     }
-    .m-day-col { flex: 1; position: relative; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box; background: #fff; touch-action: pan-y; }
-    .m-hour-slot { height: 48px; border-bottom: 1px dashed #f1f5f9; box-sizing: border-box; }
-    .m-hour-slot:first-child { border-top: 1px dashed #f1f5f9; }
+    .m-day-col { flex: 1; position: relative; height: 1176px; padding-top: 10px; padding-bottom: 14px; box-sizing: border-box; background: var(--m-card, #fff); touch-action: pan-y; }
+    .m-hour-slot { height: 48px; border-bottom: 1px dashed var(--timeline-border, #f1f5f9); box-sizing: border-box; }
+    .m-hour-slot:first-child { border-top: 1px dashed var(--timeline-border, #f1f5f9); }
     .m-now-line { position: absolute; left: 0; right: 0; height: 2px; background: #ef4444; z-index: 20; pointer-events: none; }
     .m-event-b, .m-evt-block {
       position: absolute !important; border-radius: 4px; padding: 2px 3px; font-size: 8.5px;
-      overflow: hidden; cursor: pointer; border-left: 2.5px solid; background: #eff6ff; color: var(--m-text); z-index: 10;
+      overflow: hidden; cursor: pointer; border-left: 2.5px solid; background: var(--slice-bg, #eff6ff); color: var(--m-text); z-index: 10;
       box-sizing: border-box;
       display: flex; flex-direction: column; justify-content: flex-start;
       touch-action: pan-y;
@@ -2558,278 +2558,92 @@
     }
 
     /* ==========================================================================
-       Astrolabe Compass (Radial Ring Topology) Mobile Styles & Overrides
+       Generic Radial Ring, Free Board & Preview Host Mobile Styles
+       (Astrolabe skin-specific overrides live in @blocko/skins)
        ========================================================================== */
 
-    :root[data-skin="astrolabe-compass"] {
-      --bg: #060913;
-      --card-bg: #0c1224;
-      --card-border: rgba(99, 102, 241, 0.28);
-      --card-shadow: 0 12px 40px rgba(2, 6, 23, 0.75), 0 0 24px rgba(99, 102, 241, 0.15);
-      --text-main: #f1f5f9;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --primary: #818cf8;
-      --primary-hover: #a5b4fc;
-      --accent: #38bdf8;
-      --m-bg: #060913;
-      --m-card: #0c1224;
-      --m-border: rgba(99, 102, 241, 0.28);
-      --m-text: #f1f5f9;
-      --m-sub: #94a3b8;
-      --m-primary: #818cf8;
-      --today-bg: rgba(129, 140, 248, 0.2);
-      --today-border: #818cf8;
-      --cell-bg: #0a0f1d;
-      --cell-hover: #131b34;
-      --timeline-border: rgba(99, 102, 241, 0.18);
-      --slice-bg: rgba(129, 140, 248, 0.22);
-      --switcher-bg: rgba(255, 255, 255, 0.08);
-      --weekend-color: #f59e0b;
-      --solar-term-color: #38bdf8;
+    .m-skin-notice {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--m-card);
+      border: 1px solid var(--m-border);
+      color: var(--m-sub);
+      font-size: 12px;
     }
-
-    [data-skin="astrolabe-compass"] body,
-    [data-skin="astrolabe-compass"] .m-app-container,
-    [data-topology-type="radial_ring"] body,
-    [data-topology-type="radial_ring"] .m-app-container {
-      background: #060913 !important;
-      color: #f1f5f9 !important;
+    .m-skin-author { font-size: 11px; color: var(--m-sub); margin-top: 2px; }
+    .skin-store-error {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--badge-work-bg, #fef2f2);
+      color: var(--badge-work-text, #b91c1c);
+      border: 1px solid var(--badge-work-text, #fecaca);
+      font-size: 12px;
     }
-
-    [data-skin="astrolabe-compass"] .m-month-matrix-wrapper,
-    [data-skin="astrolabe-compass"] #m-week-timeline-viewport,
-    [data-skin="astrolabe-compass"] #m-day-timeline-viewport,
-    [data-skin="astrolabe-compass"] #m-view-container-year,
-    [data-topology-type="radial_ring"] .m-month-matrix-wrapper,
-    [data-topology-type="radial_ring"] #m-week-timeline-viewport,
-    [data-topology-type="radial_ring"] #m-day-timeline-viewport,
-    [data-topology-type="radial_ring"] #m-view-container-year {
-      background: radial-gradient(circle at center, #0b1126 0%, #060913 70%, #03050a 100%) !important;
+    .skin-import-section {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--m-card);
+      border: 1px solid var(--m-border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-
-    /* 1. Month View Radial Overrides */
-    [data-skin="astrolabe-compass"] .m-month-matrix-wrapper,
-    [data-topology-type="radial_ring"] .m-month-matrix-wrapper {
-      height: 350px !important;
-      min-height: 350px !important;
-      max-height: 350px !important;
-      flex: 0 0 350px !important;
-      overflow: visible !important;
-      touch-action: pan-y !important;
-      margin-bottom: 0px !important;
-      background: radial-gradient(circle at center, rgba(16, 24, 52, 0.95) 0%, rgba(6, 9, 19, 0.98) 75%) !important;
-      border-bottom: 1px solid rgba(129, 140, 248, 0.25) !important;
-      border-radius: 0 0 16px 16px !important;
-      box-shadow: 0 8px 32px rgba(2, 6, 23, 0.8) !important;
+    .skin-import-row { font-size: 11.5px; color: var(--m-sub); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .skin-import-textarea {
+      width: 100%;
+      min-height: 64px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--m-border);
+      background: var(--m-bg);
+      color: var(--m-text);
+      font-family: monospace;
+      font-size: 11px;
     }
+    .skin-import-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
-    [data-skin="astrolabe-compass"] .m-weekdays,
-    [data-topology-type="radial_ring"] .m-weekdays {
-      display: none !important;
+    .blocko-global-preview-host { display: none; }
+    .blocko-global-preview-host[data-preview-active="true"] {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 68vh;
+      background: var(--m-card, var(--card-bg, #ffffff));
+      border-top: 1px solid var(--m-border);
+      border-radius: 16px 16px 0 0;
+      padding: 14px;
+      z-index: 1100;
+      overflow-y: auto;
+      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.2);
     }
-
-    [data-skin="astrolabe-compass"] .m-month-swiper-viewport,
-    [data-topology-type="radial_ring"] .m-month-swiper-viewport {
-      overflow: visible !important;
-      width: 100% !important;
-      height: 100% !important;
-      flex: 1 !important;
+    .blocko-global-preview-host[data-anchor-mode="viewport_modal"][data-preview-active="true"] {
+      top: 50%;
+      bottom: auto;
+      left: 50%;
+      right: auto;
+      transform: translate(-50%, -50%);
+      width: 90vw;
+      max-width: 400px;
+      border-radius: 14px;
     }
-
-    [data-skin="astrolabe-compass"] .m-month-fold-wrapper,
-    [data-topology-type="radial_ring"] .m-month-fold-wrapper {
-      width: 100% !important;
-      height: 100% !important;
-      transform: none !important;
+    .m-free-board-card {
+      width: calc(25% - 6px);
+      min-height: 60px;
+      background: var(--m-card);
+      border: 1px solid var(--m-border);
+      border-radius: 8px;
+      padding: 6px;
     }
-
-    [data-skin="astrolabe-compass"] .m-month-swiper-track,
-    [data-topology-type="radial_ring"] .m-month-swiper-track {
-      width: 100% !important;
-      height: 100% !important;
-      transform: none !important;
-      display: flex !important;
-      justify-content: center !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-grid-prev,
-    [data-skin="astrolabe-compass"] .m-grid-next,
-    [data-topology-type="radial_ring"] .m-grid-prev,
-    [data-topology-type="radial_ring"] .m-grid-next {
-      display: none !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-calendar-grid,
-    [data-topology-type="radial_ring"] #m-calendar-grid {
-      display: flex !important;
-      width: 100% !important;
-      height: 100% !important;
-      flex: 1 1 100% !important;
-      grid-template-columns: none !important;
-      grid-template-rows: none !important;
-      gap: 0 !important;
-      padding: 0 !important;
-      align-items: center !important;
-      justify-content: center !important;
-      background: transparent !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-month-bottom-sheet-viewport,
-    [data-topology-type="radial_ring"] .m-month-bottom-sheet-viewport {
-      flex: 1 !important;
-      min-height: 0 !important;
-      overflow: hidden !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-month-bottom-sheet,
-    [data-topology-type="radial_ring"] .m-month-bottom-sheet {
-      background: #060913 !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-month-bottom-sheet .mobile-card,
-    [data-topology-type="radial_ring"] .m-month-bottom-sheet .mobile-card {
-      background: rgba(12, 18, 36, 0.85) !important;
-      border: 1px solid rgba(129, 140, 248, 0.22) !important;
-      box-shadow: 0 4px 16px rgba(2, 6, 23, 0.6) !important;
-    }
-
-    [data-skin="astrolabe-compass"] .card-desc,
-    [data-skin="astrolabe-compass"] .m-lunar-date-text,
-    [data-topology-type="radial_ring"] .card-desc,
-    [data-topology-type="radial_ring"] .m-lunar-date-text {
-      color: #94a3b8 !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-agenda-item,
-    [data-topology-type="radial_ring"] .m-agenda-item {
-      background: rgba(16, 24, 52, 0.75) !important;
-      border: 1px solid rgba(129, 140, 248, 0.2) !important;
-      color: #f1f5f9 !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-agenda-title,
-    [data-topology-type="radial_ring"] .m-agenda-title {
-      color: #f1f5f9 !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-agenda-time,
-    [data-topology-type="radial_ring"] .m-agenda-time {
-      color: #94a3b8 !important;
-    }
-
-    /* 2. Week View Radial Overrides */
-    [data-skin="astrolabe-compass"] #m-week-header,
-    [data-topology-type="radial_ring"] #m-week-header {
-      border-bottom: 1px solid rgba(129, 140, 248, 0.25) !important;
-      background: rgba(12, 18, 36, 0.9) !important;
-      backdrop-filter: blur(12px) !important;
-      min-height: 40px !important;
-      padding: 0 !important;
-    }
-
-    [data-skin="astrolabe-compass"] .m-week-h-spacer-l,
-    [data-skin="astrolabe-compass"] .m-week-h-spacer-r,
-    [data-topology-type="radial_ring"] .m-week-h-spacer-l,
-    [data-topology-type="radial_ring"] .m-week-h-spacer-r {
-      display: none !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-week-timeline-viewport,
-    [data-topology-type="radial_ring"] #m-week-timeline-viewport {
-      overflow: hidden !important;
-      background: transparent !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-week-timeline-scroll,
-    [data-topology-type="radial_ring"] #m-week-timeline-scroll {
-      display: flex !important;
-      flex-direction: column !important;
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      border: none !important;
-      background: transparent !important;
-      border-radius: 0 !important;
-      padding-bottom: 60px !important;
-      height: 100% !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-week-hours-col,
-    [data-topology-type="radial_ring"] #m-week-hours-col {
-      display: none !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-week-columns,
-    [data-topology-type="radial_ring"] #m-week-columns {
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      width: 100% !important;
-      height: auto !important;
-      min-height: auto !important;
-      background: transparent !important;
-      background-image: none !important;
-      padding: 0 12px 60px !important;
-      box-sizing: border-box !important;
-    }
-
-    /* 3. Day View Radial Overrides */
-    [data-skin="astrolabe-compass"] #m-day-header,
-    [data-topology-type="radial_ring"] #m-day-header {
-      border-bottom: 1px solid rgba(129, 140, 248, 0.25) !important;
-      background: rgba(12, 18, 36, 0.9) !important;
-      backdrop-filter: blur(12px) !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-day-timeline-viewport,
-    [data-topology-type="radial_ring"] #m-day-timeline-viewport {
-      overflow: hidden !important;
-      background: transparent !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-day-timeline-scroll,
-    [data-topology-type="radial_ring"] #m-day-timeline-scroll {
-      display: flex !important;
-      flex-direction: column !important;
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      border: none !important;
-      background: transparent !important;
-      border-radius: 0 !important;
-      padding-bottom: 60px !important;
-      height: 100% !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-day-hours-col,
-    [data-topology-type="radial_ring"] #m-day-hours-col {
-      display: none !important;
-    }
-
-    [data-skin="astrolabe-compass"] #m-day-column,
-    [data-topology-type="radial_ring"] #m-day-column {
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      width: 100% !important;
-      height: auto !important;
-      min-height: auto !important;
-      background: transparent !important;
-      background-image: none !important;
-      padding: 0 12px 60px !important;
-      box-sizing: border-box !important;
-    }
-
-    /* 4. Year View Radial Overrides */
-    [data-skin="astrolabe-compass"] #m-year-grid,
-    [data-topology-type="radial_ring"] #m-year-grid {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      width: 100% !important;
-      height: 100% !important;
-      flex: 1 !important;
-      grid-template-columns: none !important;
-      overflow: hidden !important;
+    .m-month-matrix-wrapper.is-free-board { height: 350px; overflow-y: auto; }
+    .m-month-matrix-wrapper.is-radial-compass {
+      height: 350px;
+      min-height: 350px;
+      max-height: 350px;
+      flex: 0 0 350px;
+      overflow: visible;
     }
 
     /* 5. Astrolabe Components */

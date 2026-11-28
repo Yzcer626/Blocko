@@ -30,6 +30,23 @@
   --cat-dev-border: #8b5cf6;
   --cat-health-bg: rgba(245, 158, 11, 0.12);
   --cat-health-border: #f59e0b;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f1f5f9;
+  --bg-muted: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent-primary: #2563eb;
+  --accent-primary-hover: #1d4ed8;
+  --accent-text: #ffffff;
+  --status-rest: #ef4444;
+  --status-work: #64748b;
+  --status-indicator: #ef4444;
+  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.1);
 }
 
 @keyframes default-dock-slide-in {
@@ -54,33 +71,90 @@
   }
 }
 
+.blocko-slice[data-preview-active="false"] .part-preview-card,
+.blocko-slot[data-slot-preview-active="false"] .part-slot-preview,
+.blocko-month-cluster[data-month-preview-active="false"] .part-month-preview {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.blocko-slice[data-preview-active="true"] .part-preview-card,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-slot-preview,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-month-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-preview-card,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-event-detail-preview {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  pointer-events: auto;
   animation: default-dock-slide-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .blocko-global-preview-host[data-preview-state="closing"] .part-slot-preview,
 .blocko-global-preview-host[data-preview-state="closing"] .part-month-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-preview-card,
 .blocko-global-preview-host[data-preview-state="closing"] .part-event-detail-preview {
   animation: default-dock-slide-out 0.20s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.blocko-global-preview-host .blocko-card {
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+[data-skin="default-light"] .blocko-global-preview-host .blocko-card,
+[data-skin="default-light"] .blocko-slice .part-preview-card {
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--card-border, rgba(15, 23, 42, 0.08));
+  box-shadow: var(--card-shadow, 0 4px 20px -2px rgba(15, 23, 42, 0.05));
   border-radius: 12px;
+  color: var(--text-main, #0f172a);
 }
-.blocko-global-preview-host .card-header h3 {
-  color: #0f172a;
+
+[data-skin="default-light"] .blocko-global-preview-host .card-header h3,
+[data-skin="default-light"] .blocko-global-preview-host .preview-title,
+[data-skin="default-light"] .blocko-slice .part-preview-card .preview-title {
+  color: var(--text-main, #0f172a);
   font-weight: 600;
 }
-.blocko-global-preview-host .part-agenda-item {
-  border: 1px solid #e2e8f0;
+
+[data-skin="default-light"] .blocko-global-preview-host .part-day-date,
+[data-skin="default-light"] .blocko-global-preview-host .part-month-title {
+  color: var(--primary, #2563eb);
+  font-weight: 700;
+}
+
+[data-skin="default-light"] .blocko-global-preview-host .part-day-lunar-group,
+[data-skin="default-light"] .blocko-global-preview-host .part-month-stats {
+  background: var(--bg-surface-hover, #f1f5f9);
+  border: 1px solid var(--timeline-border, #e2e8f0);
+  border-radius: 8px;
+  color: var(--text-sub, #64748b);
+}
+
+[data-skin="default-light"] .blocko-global-preview-host .part-agenda-item,
+[data-skin="default-light"] .blocko-global-preview-host .part-month-agenda-item {
+  background: var(--cell-bg, #ffffff);
+  border: 1px solid var(--timeline-border, #e2e8f0);
+  border-radius: 8px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.blocko-global-preview-host .part-agenda-item:hover {
-  border-color: #2563eb;
+
+[data-skin="default-light"] .blocko-global-preview-host .part-agenda-item:hover,
+[data-skin="default-light"] .blocko-global-preview-host .part-month-agenda-item:hover {
+  border-color: var(--primary, #2563eb);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(37, 99, 235, 0.08));
+}
+
+[data-skin="default-light"] .blocko-global-preview-host .preview-inner,
+[data-skin="default-light"] .blocko-slice .part-preview-card .preview-inner {
+  color: var(--text-main, #0f172a);
+}
+
+[data-skin="default-light"] .blocko-global-preview-host .preview-time-bar,
+[data-skin="default-light"] .blocko-global-preview-host .preview-meta-section,
+[data-skin="default-light"] .blocko-global-preview-host .preview-notes-section {
+  color: var(--text-sub, #64748b);
+}
+
+[data-skin="default-light"] .blocko-global-preview-host .preview-actions .preview-btn {
+  border: 1px solid var(--timeline-border, #e2e8f0);
+  border-radius: 8px;
 }

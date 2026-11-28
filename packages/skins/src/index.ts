@@ -12,6 +12,16 @@ export * from './builtin/morandi-nature';
 export * from './builtin/parchment-scrapbook';
 export * from './builtin/astrolabe-compass';
 
+function cloneSkinDefinition(skin: SkinPackageDefinition): SkinPackageDefinition {
+  return {
+    ...skin,
+    tokens: { ...skin.tokens },
+    manifest: structuredClone(skin.manifest),
+    ...(skin.assets ? { assets: { ...skin.assets } } : {}),
+    ...(skin.animations ? { animations: structuredClone(skin.animations) } : {})
+  };
+}
+
 /**
  * 官方标准皮肤包集合 (包含 4 款默认内置 + 第 5 款星轨罗盘云端/下载皮肤，符合 SKIN_PROTOCOL_SPEC.md v4.7 规范)
  */
@@ -38,9 +48,8 @@ export function getSkinById(id: string): SkinPackageDefinition | undefined {
 }
 
 /**
- * 获取所有可用内置/商店皮肤包
+ * 获取所有可用内置/商店皮肤包（返回防御性深拷贝，防止调用方篡改共享内置配置）
  */
 export function getAllSkins(): SkinPackageDefinition[] {
-  return [...BUILTIN_SKINS];
+  return BUILTIN_SKINS.map(cloneSkinDefinition);
 }
-

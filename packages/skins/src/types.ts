@@ -1,5 +1,15 @@
-import type { SkinManifest } from '@blocko/core';
-import type { DlcSkinItem } from '@blocko/ui';
+import type { DlcSkinItem, SkinManifest } from '@blocko/core';
+
+export interface SkinAssetsConfig {
+  preview?: string;
+  shapes?: string;
+  slot_bg?: string;
+  [key: string]: string | undefined;
+}
+
+export interface SkinAnimationsConfig {
+  [key: string]: unknown;
+}
 
 export interface SkinPackageDefinition extends DlcSkinItem {
   id: string;
@@ -13,4 +23,6 @@ export interface SkinPackageDefinition extends DlcSkinItem {
   version: string;
   manifest: SkinManifest;
   rawCss: string;
+  assets?: SkinAssetsConfig;
+  animations?: SkinAnimationsConfig;
 }

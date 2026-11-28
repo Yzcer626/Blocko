@@ -30,11 +30,26 @@
   --cat-dev-border: #a855f7;
   --cat-health-bg: rgba(245, 158, 11, 0.22);
   --cat-health-border: #f59e0b;
-
-  /* 星轨极坐标专属令牌 (Celestial Ring Specific) */
   --celestial-ring-radius: 280px;
   --celestial-ring-glow: 0 0 32px rgba(129, 140, 248, 0.35);
   --celestial-compass-dial: conic-gradient(from 0deg, rgba(99, 102, 241, 0.15), rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.2), rgba(99, 102, 241, 0.15));
+  --bg-canvas: #060913;
+  --bg-surface: #0c1224;
+  --bg-surface-hover: #131b34;
+  --bg-muted: #1e293b;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-subtle: rgba(99, 102, 241, 0.18);
+  --border-strong: rgba(129, 140, 248, 0.35);
+  --accent-primary: #818cf8;
+  --accent-primary-hover: #a5b4fc;
+  --accent-text: #060913;
+  --status-rest: #6ee7b7;
+  --status-work: #fda4af;
+  --status-indicator: #38bdf8;
+  --shadow-sm: 0 2px 8px rgba(2, 6, 23, 0.55);
+  --shadow-md: 0 12px 32px rgba(2, 6, 23, 0.7);
+  --shadow-lg: 0 16px 40px rgba(2, 6, 23, 0.85);
 }
 
 @keyframes astrolabe-orbit-expand {
@@ -76,80 +91,111 @@
   }
 }
 
+.blocko-slice[data-preview-active="false"] .part-preview-card,
+.blocko-slot[data-slot-preview-active="false"] .part-slot-preview,
+.blocko-month-cluster[data-month-preview-active="false"] .part-month-preview {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.blocko-slice[data-preview-active="true"] .part-preview-card,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-slot-preview,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-month-preview,
+.blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-preview-card,
 .blocko-global-preview-host[data-preview-active="true"]:not([data-preview-state="closing"]) .part-event-detail-preview {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  pointer-events: auto;
   animation: astrolabe-orbit-expand 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: center center;
 }
 
 .blocko-global-preview-host[data-preview-state="closing"] .part-slot-preview,
 .blocko-global-preview-host[data-preview-state="closing"] .part-month-preview,
+.blocko-global-preview-host[data-preview-state="closing"] .part-preview-card,
 .blocko-global-preview-host[data-preview-state="closing"] .part-event-detail-preview {
   animation: astrolabe-orbit-retract 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
   transform-origin: center center;
 }
 
-.blocko-global-preview-host .blocko-card {
-  background: radial-gradient(circle at top right, rgba(19, 28, 56, 0.92), rgba(12, 18, 36, 0.95));
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .blocko-card,
+[data-skin="astrolabe-compass"] .blocko-slice .part-preview-card {
+  background: radial-gradient(circle at top right, rgba(19, 28, 56, 0.92), var(--card-bg, #0c1224));
   backdrop-filter: blur(18px);
-  border: 1px solid rgba(129, 140, 248, 0.35);
-  box-shadow: 0 16px 40px rgba(2, 6, 23, 0.75), inset 0 0 20px rgba(99, 102, 241, 0.12);
+  border: 1px solid var(--border-strong, rgba(129, 140, 248, 0.35));
+  box-shadow: var(--card-shadow, 0 16px 40px rgba(2, 6, 23, 0.75)), inset 0 0 20px rgba(99, 102, 241, 0.12);
   border-radius: 14px;
+  color: var(--text-main, #f1f5f9);
 }
 
-.blocko-global-preview-host .card-header h3 {
-  color: #a5b4fc;
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .card-header h3,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .preview-title,
+[data-skin="astrolabe-compass"] .blocko-slice .part-preview-card .preview-title {
+  color: var(--primary-hover, #a5b4fc);
   text-shadow: 0 0 10px rgba(165, 180, 252, 0.5);
   letter-spacing: 0.8px;
   font-weight: 600;
 }
 
-.blocko-global-preview-host .part-day-date,
-.blocko-global-preview-host .part-month-title {
-  color: #818cf8;
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-day-date,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-month-title {
+  color: var(--primary, #818cf8);
   text-shadow: 0 0 12px rgba(129, 140, 248, 0.45);
 }
 
-.blocko-global-preview-host .part-day-lunar-group {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-day-lunar-group {
+  background: var(--cell-bg, #0a0f1d);
+  border: 1px solid var(--accent, #38bdf8);
   box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.1);
   border-radius: 8px;
+  color: var(--text-sub, #94a3b8);
 }
 
-.blocko-global-preview-host .part-month-stats {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(129, 140, 248, 0.3);
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-month-stats {
+  background: var(--cell-bg, #0a0f1d);
+  border: 1px solid var(--border-strong, rgba(129, 140, 248, 0.35));
   border-radius: 8px;
+  color: var(--text-sub, #94a3b8);
 }
 
-.blocko-global-preview-host .part-agenda-item,
-.blocko-global-preview-host .part-month-agenda-item {
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(99, 102, 241, 0.22);
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-agenda-item,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-month-agenda-item {
+  background: var(--cell-bg, #0a0f1d);
+  border: 1px solid var(--card-border, rgba(99, 102, 241, 0.28));
   border-radius: 6px;
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.blocko-global-preview-host .part-agenda-item:hover,
-.blocko-global-preview-host .part-month-agenda-item:hover {
-  border-color: #38bdf8;
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-agenda-item:hover,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .part-month-agenda-item:hover {
+  border-color: var(--accent, #38bdf8);
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
   transform: translateY(-1px) scale(1.01);
 }
 
-.blocko-canvas-viewport[data-topology-type="radial_ring"],
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .preview-time-bar,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .preview-meta-section,
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .preview-notes-section {
+  color: var(--text-sub, #94a3b8);
+}
+
+[data-skin="astrolabe-compass"] .blocko-global-preview-host .preview-actions .preview-btn {
+  border: 1px solid var(--card-border, rgba(99, 102, 241, 0.28));
+  border-radius: 8px;
+}
+
+/* Scoped radial_ring viewport & mobile layout overrides */
+[data-skin="astrolabe-compass"] .blocko-canvas-viewport[data-topology-type="radial_ring"],
 [data-skin="astrolabe-compass"] .m-month-matrix-wrapper,
 [data-skin="astrolabe-compass"] #m-week-timeline-viewport,
 [data-skin="astrolabe-compass"] #m-day-timeline-viewport,
 [data-skin="astrolabe-compass"] #m-view-container-year {
-  background: radial-gradient(circle at center, #0b1126 0%, #060913 70%, #03050a 100%);
+  background: radial-gradient(circle at center, #0b1126 0%, var(--bg, #060913) 70%, #03050a 100%);
 }
 
-/* --- 1. 月视图极坐标自适应覆盖 --- */
-[data-skin="astrolabe-compass"] .m-month-matrix-wrapper,
-[data-topology-type="radial_ring"] .m-month-matrix-wrapper {
+[data-skin="astrolabe-compass"] .m-month-matrix-wrapper {
   height: 350px !important;
   min-height: 350px !important;
   max-height: 350px !important;
@@ -164,42 +210,36 @@
 }
 
 [data-skin="astrolabe-compass"] .m-weekdays,
-[data-topology-type="radial_ring"] .m-weekdays {
+[data-skin="astrolabe-compass"] .m-grid-prev,
+[data-skin="astrolabe-compass"] .m-grid-next,
+[data-skin="astrolabe-compass"] .m-week-h-spacer-l,
+[data-skin="astrolabe-compass"] .m-week-h-spacer-r,
+[data-skin="astrolabe-compass"] #m-week-hours-col,
+[data-skin="astrolabe-compass"] #m-day-hours-col {
   display: none !important;
 }
 
-[data-skin="astrolabe-compass"] .m-month-swiper-viewport,
-[data-topology-type="radial_ring"] .m-month-swiper-viewport {
+[data-skin="astrolabe-compass"] .m-month-swiper-viewport {
   overflow: visible !important;
   width: 100% !important;
   height: 100% !important;
   flex: 1 !important;
 }
 
-[data-skin="astrolabe-compass"] .m-month-fold-wrapper,
-[data-topology-type="radial_ring"] .m-month-fold-wrapper {
+[data-skin="astrolabe-compass"] .m-month-fold-wrapper {
   width: 100% !important;
   height: 100% !important;
   transform: none !important;
 }
 
-[data-skin="astrolabe-compass"] .m-month-swiper-track,
-[data-topology-type="radial_ring"] .m-month-swiper-track {
+[data-skin="astrolabe-compass"] .m-month-swiper-track {
   width: 100% !important;
   height: 100% !important;
   transform: none !important;
   display: flex !important;
 }
 
-[data-skin="astrolabe-compass"] .m-grid-prev,
-[data-skin="astrolabe-compass"] .m-grid-next,
-[data-topology-type="radial_ring"] .m-grid-prev,
-[data-topology-type="radial_ring"] .m-grid-next {
-  display: none !important;
-}
-
-[data-skin="astrolabe-compass"] #m-calendar-grid,
-[data-topology-type="radial_ring"] #m-calendar-grid {
+[data-skin="astrolabe-compass"] #m-calendar-grid {
   display: flex !important;
   width: 100% !important;
   height: 100% !important;
@@ -213,16 +253,14 @@
   background: transparent !important;
 }
 
-[data-skin="astrolabe-compass"] .m-month-bottom-sheet-viewport,
-[data-topology-type="radial_ring"] .m-month-bottom-sheet-viewport {
+[data-skin="astrolabe-compass"] .m-month-bottom-sheet-viewport {
   flex: 1 !important;
   min-height: 0 !important;
   overflow: hidden !important;
 }
 
-/* --- 2. 周视图极坐标自适应覆盖 --- */
 [data-skin="astrolabe-compass"] #m-week-header,
-[data-topology-type="radial_ring"] #m-week-header {
+[data-skin="astrolabe-compass"] #m-day-header {
   border-bottom: 1px solid rgba(129, 140, 248, 0.25) !important;
   background: rgba(12, 18, 36, 0.9) !important;
   backdrop-filter: blur(12px) !important;
@@ -230,21 +268,14 @@
   padding: 0 !important;
 }
 
-[data-skin="astrolabe-compass"] .m-week-h-spacer-l,
-[data-skin="astrolabe-compass"] .m-week-h-spacer-r,
-[data-topology-type="radial_ring"] .m-week-h-spacer-l,
-[data-topology-type="radial_ring"] .m-week-h-spacer-r {
-  display: none !important;
-}
-
 [data-skin="astrolabe-compass"] #m-week-timeline-viewport,
-[data-topology-type="radial_ring"] #m-week-timeline-viewport {
+[data-skin="astrolabe-compass"] #m-day-timeline-viewport {
   overflow: hidden !important;
   background: transparent !important;
 }
 
 [data-skin="astrolabe-compass"] #m-week-timeline-scroll,
-[data-topology-type="radial_ring"] #m-week-timeline-scroll {
+[data-skin="astrolabe-compass"] #m-day-timeline-scroll {
   display: flex !important;
   flex-direction: column !important;
   overflow-y: auto !important;
@@ -254,15 +285,10 @@
   border-radius: 0 !important;
   padding-bottom: 60px !important;
   height: 100% !important;
-}
-
-[data-skin="astrolabe-compass"] #m-week-hours-col,
-[data-topology-type="radial_ring"] #m-week-hours-col {
-  display: none !important;
 }
 
 [data-skin="astrolabe-compass"] #m-week-columns,
-[data-topology-type="radial_ring"] #m-week-columns {
+[data-skin="astrolabe-compass"] #m-day-column {
   display: flex !important;
   flex-direction: column !important;
   width: 100% !important;
@@ -273,53 +299,7 @@
   padding: 0 !important;
 }
 
-/* --- 3. 日视图极坐标自适应覆盖 --- */
-[data-skin="astrolabe-compass"] #m-day-header,
-[data-topology-type="radial_ring"] #m-day-header {
-  border-bottom: 1px solid rgba(129, 140, 248, 0.25) !important;
-  background: rgba(12, 18, 36, 0.9) !important;
-  backdrop-filter: blur(12px) !important;
-}
-
-[data-skin="astrolabe-compass"] #m-day-timeline-viewport,
-[data-topology-type="radial_ring"] #m-day-timeline-viewport {
-  overflow: hidden !important;
-  background: transparent !important;
-}
-
-[data-skin="astrolabe-compass"] #m-day-timeline-scroll,
-[data-topology-type="radial_ring"] #m-day-timeline-scroll {
-  display: flex !important;
-  flex-direction: column !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  border: none !important;
-  background: transparent !important;
-  border-radius: 0 !important;
-  padding-bottom: 60px !important;
-  height: 100% !important;
-}
-
-[data-skin="astrolabe-compass"] #m-day-hours-col,
-[data-topology-type="radial_ring"] #m-day-hours-col {
-  display: none !important;
-}
-
-[data-skin="astrolabe-compass"] #m-day-column,
-[data-topology-type="radial_ring"] #m-day-column {
-  display: flex !important;
-  flex-direction: column !important;
-  width: 100% !important;
-  height: auto !important;
-  min-height: auto !important;
-  background: transparent !important;
-  background-image: none !important;
-  padding: 0 !important;
-}
-
-/* --- 4. 年视图极坐标自适应覆盖 --- */
-[data-skin="astrolabe-compass"] #m-year-grid,
-[data-topology-type="radial_ring"] #m-year-grid {
+[data-skin="astrolabe-compass"] #m-year-grid {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -330,7 +310,7 @@
   overflow: hidden !important;
 }
 
-.astrolabe-dial-container {
+[data-skin="astrolabe-compass"] .astrolabe-dial-container {
   position: relative;
   width: 100%;
   height: 350px;
@@ -343,55 +323,55 @@
   flex-shrink: 0;
 }
 
-.astrolabe-agenda-card {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-card {
   width: 100%;
   margin-top: 8px;
   margin-bottom: 12px;
   background: rgba(12, 18, 36, 0.85);
-  border: 1px solid rgba(129, 140, 248, 0.28);
+  border: 1px solid var(--card-border, rgba(129, 140, 248, 0.28));
   border-radius: 12px;
   padding: 12px;
   box-shadow: 0 4px 20px rgba(2, 6, 23, 0.5);
   box-sizing: border-box;
 }
 
-.astrolabe-agenda-header {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(129, 140, 248, 0.18);
+  border-bottom: 1px solid var(--timeline-border, rgba(129, 140, 248, 0.18));
   padding-bottom: 8px;
   margin-bottom: 8px;
 }
 
-.astrolabe-agenda-title {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-title {
   font-size: 13px;
   font-weight: 700;
-  color: #38bdf8;
+  color: var(--accent, #38bdf8);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.astrolabe-agenda-sub {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-sub {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-sub, #94a3b8);
 }
 
-.astrolabe-agenda-empty {
-  color: #64748b;
+[data-skin="astrolabe-compass"] .astrolabe-agenda-empty {
+  color: var(--text-muted, #64748b);
   font-size: 11px;
   text-align: center;
   padding: 16px 0;
 }
 
-.astrolabe-agenda-list {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.astrolabe-agenda-item {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -404,24 +384,24 @@
   transition: all 0.18s ease;
 }
 
-.astrolabe-agenda-item:hover {
-  border-color: #38bdf8;
+[data-skin="astrolabe-compass"] .astrolabe-agenda-item:hover {
+  border-color: var(--accent, #38bdf8);
   transform: translateY(-1px);
 }
 
-.astrolabe-agenda-item-title {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-item-title {
   font-size: 12px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text-main, #f1f5f9);
 }
 
-.astrolabe-agenda-item-time {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-item-time {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--text-sub, #94a3b8);
   margin-top: 2px;
 }
 
-.astrolabe-agenda-add-btn {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-add-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -432,19 +412,19 @@
   background: rgba(129, 140, 248, 0.12);
   border: 1px dashed rgba(129, 140, 248, 0.35);
   border-radius: 6px;
-  color: #a5b4fc;
+  color: var(--primary-hover, #a5b4fc);
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.astrolabe-agenda-add-btn:hover {
+[data-skin="astrolabe-compass"] .astrolabe-agenda-add-btn:hover {
   background: rgba(129, 140, 248, 0.2);
-  border-color: #38bdf8;
-  color: #38bdf8;
+  border-color: var(--accent, #38bdf8);
+  color: var(--accent, #38bdf8);
 }
 
-.astrolabe-celestial-canvas {
+[data-skin="astrolabe-compass"] .astrolabe-celestial-canvas {
   position: absolute;
   top: 0;
   left: 0;
@@ -453,7 +433,7 @@
   pointer-events: none;
 }
 
-.astrolabe-orbit-ring {
+[data-skin="astrolabe-compass"] .astrolabe-orbit-ring {
   position: absolute;
   border-radius: 50%;
   border: 1px dashed rgba(129, 140, 248, 0.22);
@@ -461,7 +441,7 @@
   pointer-events: none;
 }
 
-.astrolabe-center-hub {
+[data-skin="astrolabe-compass"] .astrolabe-center-hub {
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -476,21 +456,21 @@
   pointer-events: auto;
 }
 
-.astrolabe-center-title {
-  color: #38bdf8;
+[data-skin="astrolabe-compass"] .astrolabe-center-title {
+  color: var(--accent, #38bdf8);
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.5px;
   text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
 }
 
-.astrolabe-center-sub {
-  color: #94a3b8;
+[data-skin="astrolabe-compass"] .astrolabe-center-sub {
+  color: var(--text-sub, #94a3b8);
   font-size: 10px;
   margin-top: 2px;
 }
 
-.astrolabe-node {
+[data-skin="astrolabe-compass"] .astrolabe-node {
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -499,50 +479,50 @@
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(129, 140, 248, 0.3);
-  color: #e2e8f0;
+  color: var(--text-main, #f1f5f9);
   cursor: pointer;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s, box-shadow 0.22s;
   z-index: 5;
 }
 
-.astrolabe-node:hover,
-.astrolabe-node.selected {
-  border-color: #38bdf8;
-  transform: translate(-50%, -50%) scale(1.15) !important;
+[data-skin="astrolabe-compass"] .astrolabe-node:hover,
+[data-skin="astrolabe-compass"] .astrolabe-node.selected {
+  border-color: var(--accent, #38bdf8);
+  transform: translate(-50%, -50%) scale(1.15);
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
   background: rgba(30, 41, 59, 0.95);
   z-index: 15;
 }
 
-.astrolabe-node.is-today {
-  border-color: #38bdf8;
+[data-skin="astrolabe-compass"] .astrolabe-node.is-today {
+  border-color: var(--accent, #38bdf8);
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
   animation: astrolabe-star-pulse 3s infinite ease-in-out;
 }
 
-.astrolabe-node-day {
+[data-skin="astrolabe-compass"] .astrolabe-node-day {
   font-weight: 700;
   font-size: 12px;
   line-height: 1;
 }
 
-.astrolabe-node-lunar {
+[data-skin="astrolabe-compass"] .astrolabe-node-lunar {
   font-size: 8.5px;
-  color: #94a3b8;
+  color: var(--text-sub, #94a3b8);
   margin-top: 2px;
   transform: scale(0.9);
 }
 
-.astrolabe-node-dot {
+[data-skin="astrolabe-compass"] .astrolabe-node-dot {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: var(--accent, #38bdf8);
   margin-top: 2px;
-  box-shadow: 0 0 6px #38bdf8;
+  box-shadow: 0 0 6px var(--accent, #38bdf8);
 }
 
-.astrolabe-ray-pointer {
+[data-skin="astrolabe-compass"] .astrolabe-ray-pointer {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -554,14 +534,14 @@
   z-index: 8;
 }
 
-.astrolabe-event-arc {
+[data-skin="astrolabe-compass"] .astrolabe-event-arc {
   fill: none;
   stroke-linecap: round;
   cursor: pointer;
   transition: stroke-width 0.2s, opacity 0.2s, filter 0.2s;
 }
 
-.astrolabe-event-arc:hover {
-  stroke-width: 9px !important;
+[data-skin="astrolabe-compass"] .astrolabe-event-arc:hover {
+  stroke-width: 9px;
   filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.8));
 }

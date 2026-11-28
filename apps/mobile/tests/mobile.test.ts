@@ -453,12 +453,15 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       }
 
       closest(selector: string): MockNode | null {
-        let curr: MockNode | null = this;
-        while (curr) {
-          if (curr.matches(selector)) return curr;
-          curr = curr.parentNode;
-        }
-        return null;
+        const walk = (start: MockNode | null): MockNode | null => {
+          let curr: MockNode | null = start;
+          while (curr) {
+            if (curr.matches(selector)) return curr;
+            curr = curr.parentNode;
+          }
+          return null;
+        };
+        return walk(this);
       }
 
       contains(node: any): boolean {
@@ -570,7 +573,13 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       };
       (globalThis as any).document = {
         body: rootNode,
+        documentElement: rootNode,
         createElement: (tag: string) => new MockNode(tag),
+        createTextNode: (text: string) => {
+          const t = new MockNode('#text');
+          t.textContent = text;
+          return t;
+        },
         getElementById: (id: string) => rootNode.querySelector(`#${id}`),
         querySelectorAll: (selector: string) => rootNode.querySelectorAll(selector),
         querySelector: (selector: string) => rootNode.querySelector(selector),
@@ -1066,6 +1075,87 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       renderYearView(mockCtx, handlers);
       const yearGrid = document.getElementById('m-year-grid');
       expect(yearGrid?.style.display).toBe('');
+    });
+  });
+
+  describe('Mobile Skin Protocol, XSS Safety & Free Board Topology', () => {
+    it('resolves manifest topology across all 3 modes and renders free_board month cards cleanly', async () => {
+      const { getActiveViewTopology, renderMonthView } = await import('../src/modules/calendar-views');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 10,
+        currentDay: 13,
+        currentView: 'month',
+        selectedDateKey: '2026-10-13',
+        expandedWeekDayKey: null,
+        events: [],
+        editingEventId: null,
+        activeSkinId: 'parchment-scrapbook'
+      };
+      const handlers: any = {
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn(),
+        onRefreshView: vi.fn()
+      };
+
+      expect(getActiveViewTopology(ctx, 'month')).toBe('free_board');
+      renderMonthView(ctx, handlers);
+      const wrapper = document.getElementById('m-month-matrix-wrapper');
+      const grid = document.getElementById('m-calendar-grid');
+      expect(wrapper?.classList.contains('is-free-board')).toBe(true);
+      expect(grid?.querySelectorAll('.m-free-board-card').length).toBeGreaterThan(28);
+
+      // Roll back cleanly to linear_grid
+      ctx.activeSkinId = 'default-light';
+      expect(getActiveViewTopology(ctx, 'month')).toBe('linear_grid');
+      renderMonthView(ctx, handlers);
+      expect(wrapper?.classList.contains('is-free-board')).toBe(false);
+    });
+
+    it('renders event titles safely without injecting HTML tags in mobile day and sidebar views', async () => {
+      const { renderDayView, renderSidebarDetails } = await import('../src/modules/calendar-views');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 10,
+        currentDay: 13,
+        currentView: 'day',
+        selectedDateKey: '2026-10-13',
+        expandedWeekDayKey: null,
+        events: [
+          {
+            id: 'evt-mobile-xss',
+            title: '<img src=x onerror=alert(1)>会议',
+            start_timestamp: new Date(2026, 9, 13, 10, 0).getTime(),
+            end_timestamp: new Date(2026, 9, 13, 11, 0).getTime(),
+            is_all_day: false,
+            category_id: 'work',
+            status: 'CONFIRMED'
+          }
+        ],
+        editingEventId: null,
+        activeSkinId: 'default-light'
+      };
+      const handlers: any = {
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn(),
+        onRefreshView: vi.fn()
+      };
+
+      renderDayView(ctx, handlers);
+      const dayCol = document.getElementById('m-day-column');
+      expect(dayCol?.querySelector('img')).toBeNull();
+      expect(dayCol?.textContent).toContain('<img src=x onerror=alert(1)>会议');
+
+      const eventsHost = document.createElement('div');
+      eventsHost.id = 'm-selected-events';
+      document.body.appendChild(eventsHost);
+
+      renderSidebarDetails(ctx, handlers);
+      const eventsList = document.getElementById('m-selected-events');
+      expect(eventsList).toBeTruthy();
+      expect(eventsList?.querySelector('img')).toBeNull();
     });
   });
 });

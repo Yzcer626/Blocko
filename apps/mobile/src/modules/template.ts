@@ -14,7 +14,7 @@ export const MOBILE_TEMPLATE_HTML = `
         </div>
       </header>
 
-      <main class="mobile-body">
+      <main class="mobile-body blocko-canvas-viewport" id="blocko-canvas-viewport" data-skin-id="default-light" data-view-id="month" data-topology-type="linear_grid">
         <!-- Month View -->
         <div id="m-view-container-month" class="m-view-container active">
           <div class="m-month-matrix-wrapper" id="m-month-matrix-wrapper">
@@ -90,6 +90,9 @@ export const MOBILE_TEMPLATE_HTML = `
           <div id="m-year-grid" class="m-year-grid"></div>
         </div>
       </main>
+
+      <!-- Skin-Driven Global Preview Host conforming to SKIN_PROTOCOL_SPEC v4.7 -->
+      <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite" data-preview-active="false" data-preview-state="closed"></div>
 
       <!-- Bottom-Left Floating View Selector FAB (Morphs from circle into segmented selector box) -->
       <div class="m-view-fab-container is-collapsed" id="m-view-fab-container">
@@ -333,7 +336,22 @@ export const MOBILE_TEMPLATE_HTML = `
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
-          <div class="m-skin-body" id="m-skin-list"></div>
+          <div class="m-skin-body">
+            <div id="m-skin-store-error" class="skin-store-error" role="alert" style="display: none;"></div>
+            <div id="m-skin-notice" class="m-skin-notice" style="display: none;"></div>
+            <div id="m-skin-list" class="m-skin-list"></div>
+            <div class="skin-import-section">
+              <div class="skin-import-header">
+                <strong>导入自定义皮肤 (沙箱校验)</strong>
+                <label class="m-btn skin-import-file-label">
+                  选择 JSON
+                  <input type="file" id="m-skin-import-file" accept=".json,application/json" style="display: none;" />
+                </label>
+              </div>
+              <textarea id="m-skin-import-json" class="m-textarea skin-import-textarea" rows="3" placeholder="粘贴 manifest.json 或皮肤 JSON"></textarea>
+              <button type="button" id="m-btn-import-skin-json" class="m-btn m-btn-primary" style="width: 100%; margin-top: 6px;">校验并导入皮肤</button>
+            </div>
+          </div>
         </div>
       </div>
 

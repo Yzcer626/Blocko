@@ -4,6 +4,25 @@ export interface ConsentState {
   policyVersion: string;
 }
 
+function isValidConsentState(value: unknown): value is ConsentState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const obj = value as Record<string, unknown>;
+  if (Object.prototype.hasOwnProperty.call(obj, '__proto__') ||
+      Object.prototype.hasOwnProperty.call(obj, 'constructor') ||
+      Object.prototype.hasOwnProperty.call(obj, 'prototype')) {
+    return false;
+  }
+  if (typeof obj['hasAgreed'] !== 'boolean' || typeof obj['policyVersion'] !== 'string') {
+    return false;
+  }
+  if (obj['agreedTimestamp'] !== undefined && typeof obj['agreedTimestamp'] !== 'number') {
+    return false;
+  }
+  return true;
+}
+
 export class ConsentManager {
   private static readonly STORAGE_KEY = 'blocko_user_consent';
   private currentPolicyVersion: string;
@@ -20,7 +39,11 @@ export class ConsentManager {
     this.currentPolicyVersion = policyVersion;
     this.storage = storage || {
       getItem: (k: string) => {
-        return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null;
+        try {
+          return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null;
+        } catch {
+          return null;
+        }
       },
       setItem: (k: string, v: string) => {
         if (typeof localStorage !== 'undefined') localStorage.setItem(k, v);
@@ -30,7 +53,16 @@ export class ConsentManager {
     const saved = this.storage.getItem(ConsentManager.STORAGE_KEY);
     if (saved) {
       try {
-        this.state = JSON.parse(saved);
+        const parsed: unknown = JSON.parse(saved);
+        if (isValidConsentState(parsed)) {
+          this.state = {
+            hasAgreed: parsed.hasAgreed,
+            policyVersion: parsed.policyVersion,
+            ...(parsed.agreedTimestamp !== undefined ? { agreedTimestamp: parsed.agreedTimestamp } : {})
+          };
+        } else {
+          this.state = { hasAgreed: false, policyVersion: this.currentPolicyVersion };
+        }
       } catch {
         this.state = { hasAgreed: false, policyVersion: this.currentPolicyVersion };
       }
@@ -49,7 +81,11 @@ export class ConsentManager {
       agreedTimestamp: Date.now(),
       policyVersion: this.currentPolicyVersion
     };
-    this.storage.setItem(ConsentManager.STORAGE_KEY, JSON.stringify(this.state));
+    try {
+      this.storage.setItem(ConsentManager.STORAGE_KEY, JSON.stringify(this.state));
+    } catch {
+      // Guard against QuotaExceededError / restricted storage environments
+    }
   }
 
   getState(): ConsentState {

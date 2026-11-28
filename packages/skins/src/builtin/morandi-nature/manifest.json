@@ -1,4 +1,5 @@
 {
+  "$schema": "https://blocko.app/schemas/skin-manifest-v4.7.json",
   "id": "morandi-nature",
   "bundle_id": "com.blocko.skin.morandi-nature",
   "name": "莫兰迪 · 舒缓自然",
@@ -6,16 +7,127 @@
   "author": "Nordic Palette Lab",
   "minAppVersion": "1.0.0",
   "description": "低饱和度大地与鼠尾草绿，轻柔垂直微浮展开与有机圆角美学",
-  "tokens": {},
+  "meta": {
+    "name": "莫兰迪 · 舒缓自然",
+    "author": "Nordic Palette Lab",
+    "description": "低饱和度大地与鼠尾草绿，轻柔垂直微浮展开与有机圆角美学",
+    "preview": "preview.svg"
+  },
+  "tokens": {
+    "--bg": "#f4f1ea",
+    "--card-bg": "#faf8f5",
+    "--card-border": "#ded0b6",
+    "--card-shadow": "0 4px 16px rgba(96, 114, 116, 0.08)",
+    "--text-main": "#2c3333",
+    "--text-sub": "#607274",
+    "--text-muted": "#939b9b",
+    "--primary": "#607274",
+    "--primary-hover": "#4f5d5e",
+    "--accent": "#b2a59b",
+    "--today-bg": "#ede8dc",
+    "--today-border": "#607274",
+    "--cell-bg": "#ffffff",
+    "--cell-hover": "#f9f8f4",
+    "--timeline-border": "#e2ded5",
+    "--slice-bg": "#ece7dd",
+    "--switcher-bg": "#ded8cd",
+    "--weekend-color": "#c2410c",
+    "--solar-term-color": "#0f766e",
+    "--badge-rest-bg": "#e2ece9",
+    "--badge-rest-text": "#2d6a4f",
+    "--badge-work-bg": "#f5e6e8",
+    "--badge-work-text": "#9d0208",
+    "--cat-work-bg": "rgba(96, 114, 116, 0.15)",
+    "--cat-work-border": "#607274",
+    "--cat-life-bg": "rgba(101, 143, 110, 0.15)",
+    "--cat-life-border": "#4d7c57",
+    "--cat-dev-bg": "rgba(123, 104, 154, 0.15)",
+    "--cat-dev-border": "#7b689a",
+    "--cat-health-bg": "rgba(197, 144, 78, 0.15)",
+    "--cat-health-border": "#b87d3b",
+    "--bg-canvas": "#f4f1ea",
+    "--bg-surface": "#faf8f5",
+    "--bg-surface-hover": "#f9f8f4",
+    "--bg-muted": "#ded8cd",
+    "--text-primary": "#2c3333",
+    "--text-secondary": "#607274",
+    "--border-subtle": "#e2ded5",
+    "--border-strong": "#ded0b6",
+    "--accent-primary": "#607274",
+    "--accent-primary-hover": "#4f5d5e",
+    "--accent-text": "#faf8f5",
+    "--status-rest": "#2d6a4f",
+    "--status-work": "#9d0208",
+    "--status-indicator": "#c2410c",
+    "--shadow-sm": "0 2px 6px rgba(96, 114, 116, 0.06)",
+    "--shadow-md": "0 4px 16px rgba(96, 114, 116, 0.1)",
+    "--shadow-lg": "0 10px 26px rgba(96, 114, 116, 0.14)"
+  },
   "navigation": {
     "default_view": "month",
     "supported_views": ["day", "week", "month", "year"],
+    "switcher_ui": "system_minimal",
     "jumps": {
       "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
-      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" },
+      "week_to_day": { "source": "week", "target": "day", "trigger": "dblclick" }
     }
   },
   "views": {
+    "day": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        }
+      }
+    },
+    "week": {
+      "topology": { "type": "linear_grid" },
+      "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "linear_flow",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        }
+      }
+    },
     "month": {
       "topology": { "type": "linear_grid" },
       "viewport": { "pannable": false, "pan_bounds": "unlimited", "zoomable": false },
@@ -67,6 +179,20 @@
           "animation": "morandi-dock-gentle-slide"
         },
         "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "morandi-dock-gentle-slide"
+        },
+        "event_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,

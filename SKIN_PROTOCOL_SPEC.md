@@ -43,7 +43,7 @@ Blocko 采用**双轨分层时空拓扑引擎**，彻底解耦“日历数据计
 skin-package/
 ├── manifest.json            # 元数据、视图拓扑声明与三级预览流派配置
 ├── skin.tokens.css          # 核心样式、CSS 变量覆盖、原子零件重排与弹出动画
-├── preview.png              # 皮肤商店展示缩略图 (16:9)
+├── preview.png              # 皮肤商店展示缩略图 (16:9，亦可使用 preview.svg)
 ├── assets/                  # 静态图像与矢量剪裁资产
 │   ├── shapes.svg           # 自定义外形剪裁库 (<clipPath id="..."> / <maskNode>)
 │   ├── slot_bg.svg          # 槽位背景（或 9-Slice 位图）
@@ -238,8 +238,8 @@ export type Dispatcher = (action: SlotAction) => void;
   <div class="part-tags"><span class="part-tag" data-tag="核心">核心</span></div>
   <button class="part-action-toggle" role="checkbox" aria-label="完成状态切换"></button>
 
-  <!-- 【日程级详情预览卡片】：点击或激活时展示完整详情与操作 -->
-  <div class="part-preview-card" role="dialog" data-preview-level="event">
+  <!-- 【日程级详情预览卡片】：点击或激活时展示完整详情与操作（主语义类 .part-preview-card；内置皮肤亦可兼容包裹 .part-event-detail-preview） -->
+  <div class="part-preview-card" role="dialog" data-preview-level="event" data-preview-state="closed">
     <div class="preview-inner">
       <div class="preview-header">
         <span class="preview-tag-badge">核心</span>
@@ -302,12 +302,13 @@ export type Dispatcher = (action: SlotAction) => void;
 
 ### 4.4 顶层全局传送宿主 (`.blocko-global-preview-host`)
 
-当切片或槽位配置 `teleport: true` 时，预览节点将被镜像传送至顶层宿主 `<div class="blocko-global-preview-host">` 中渲染，避免被父级 `transform` 或 `overflow: hidden` 裁剪：
+当切片或槽位配置 `teleport: true` 时，预览节点将被镜像传送至顶层宿主 `<div class="blocko-global-preview-host">` 中渲染，避免被父级 `transform` 或 `overflow: hidden` 裁剪。宿主同时驱动四阶段预览状态机 `PreviewStateMachine`（`closed` → `opening` → `active` → `closing` → `closed`）：
 ```html
 <div 
   class="blocko-global-preview-host"
   data-preview-level="day"
   data-preview-active="true"
+  data-preview-state="active"
   data-anchor-mode="drawer_side"
 >
   <!-- 传送过来的 .part-slot-preview / .part-preview-card / .part-month-preview -->
@@ -323,14 +324,24 @@ export type Dispatcher = (action: SlotAction) => void;
 ```json
 {
   "$schema": "https://blocko.app/schemas/skin-manifest-v4.7.json",
+  "id": "cyber-ring",
   "bundle_id": "com.blocko.skin.cyber-ring",
+  "name": "赛博星轨罗盘",
   "version": "4.7.0",
+  "author": "Blocko Design Lab",
+  "minAppVersion": "1.0.0",
+  "description": "极坐标时空环形排布与霓虹流光主题，支持三级全动态动画预览",
   "meta": {
     "name": "赛博星轨罗盘",
     "author": "Blocko Design Lab",
     "description": "极坐标时空环形排布与霓虹流光主题，支持三级全动态动画预览",
-    "preview": "preview.png"
+    "preview": "preview.svg"
   },
+  "tokens": {
+    "--bg": "#090d16",
+    "--primary": "#06b6d4"
+  },
+  "css_override": "",
   "navigation": {
     "default_view": "month",
     "supported_views": ["day", "week", "month", "year"],
@@ -465,7 +476,7 @@ export type Dispatcher = (action: SlotAction) => void;
 }
 
 /* 2. 皮肤决定以【右侧滑出抽屉】形式展示日详情与日程列表 */
-.blocko-global-preview-host[data-preview-level="day"][data-preview-active="true"] .part-slot-preview {
+.blocko-global-preview-host[data-preview-level="day"][data-preview-active="true"]:not([data-preview-state="closing"]) .part-slot-preview {
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -483,13 +494,29 @@ export type Dispatcher = (action: SlotAction) => void;
   animation: parchment-drawer-slide 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.blocko-global-preview-host[data-preview-level="day"][data-preview-state="closing"] .part-slot-preview {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  animation: parchment-drawer-retract 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 @keyframes parchment-drawer-slide {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
 }
 
-/* 3. 皮肤重排中国传统历法零件 */
-.part-slot-preview .part-day-header {
+@keyframes parchment-drawer-retract {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+/* 3. 皮肤重排中国传统历法零件（所有选择器必须限定在 .blocko-* / :root / [data-skin*] 作用域内） */
+.blocko-global-preview-host .part-slot-preview .part-day-header {
   font-family: "PingFang SC", "Noto Sans SC", sans-serif;
   font-size: 22px;
   font-weight: 700;
@@ -498,7 +525,7 @@ export type Dispatcher = (action: SlotAction) => void;
   padding-bottom: 8px;
 }
 
-.part-slot-preview .part-day-lunar-group {
+.blocko-global-preview-host .part-slot-preview .part-day-lunar-group {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -511,7 +538,7 @@ export type Dispatcher = (action: SlotAction) => void;
 }
 
 /* 4. 皮肤渲染当日日程待办列表 */
-.part-slot-preview .part-day-agenda-list {
+.blocko-global-preview-host .part-slot-preview .part-day-agenda-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -519,7 +546,7 @@ export type Dispatcher = (action: SlotAction) => void;
   flex: 1;
 }
 
-.part-slot-preview .part-agenda-item {
+.blocko-global-preview-host .part-slot-preview .part-agenda-item {
   background: #ffffff;
   border: 1px solid #e5ded2;
   border-radius: 8px;
@@ -530,7 +557,7 @@ export type Dispatcher = (action: SlotAction) => void;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.part-slot-preview .part-agenda-item:hover {
+.blocko-global-preview-host .part-slot-preview .part-agenda-item:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
@@ -586,13 +613,13 @@ export type Dispatcher = (action: SlotAction) => void;
 }
 
 /* 3. 月度统计进度与日程清单 */
-.part-month-preview .part-month-header {
+.blocko-global-preview-host .part-month-preview .part-month-header {
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
 }
 
-.part-month-preview .part-month-stats {
+.blocko-global-preview-host .part-month-preview .part-month-stats {
   display: flex;
   justify-content: space-between;
   margin: 14px 0 20px 0;
@@ -603,14 +630,14 @@ export type Dispatcher = (action: SlotAction) => void;
   font-size: 13px;
 }
 
-.part-month-preview .part-month-agenda-list {
+.blocko-global-preview-host .part-month-preview .part-month-agenda-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
 }
 
-.part-month-preview .part-month-agenda-item {
+.blocko-global-preview-host .part-month-preview .part-month-agenda-item {
   padding: 10px 14px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
@@ -632,3 +659,22 @@ export type Dispatcher = (action: SlotAction) => void;
    - 任何官方 DLC 皮肤包均不得包含可执行 JS 文件，所有预览的排版重构、浮窗定位与弹出动效必须 100% 依托 CSS 规范实现。
 3. **GPU 负载与省电**：
    - 预览展开后，Tab 键焦点流顺畅传导至卡片与操作按键上，符合 WAI-ARIA 规范；离开视口时自动冻结底层矢量动效，空闲状态 GPU 占用率 $\le 3\%$。
+
+---
+
+## 8. 安全沙箱与校验契约 (Security Sandbox & Verification Rules)
+
+所有官方及第三方皮肤包在进入运行态前，必须通过 `@blocko/core` 中 `SkinSecurityScanner` 与 `SkinSignatureVerifier` 的全链路安全校验：
+
+1. **路径与扩展名白名单**：
+   - 严格拦截 Zip-Slip（`../`、绝对路径、URL 编码 `%2e`、`C:` 盘符、NTFS ADS `:`、控制字符/空字节）及 Windows 保留设备名（含尾部空格/点号绕过）。
+   - 仅允许白名单静态扩展名：`.json`、`.css`、`.svg`、`.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`、`.woff2`、`.lottie`、`.riv`。
+2. **CSS 安全扫描与作用域隔离**：
+   - 扫描前剥离注释并解码 CSS 转义序列，严禁 `</style>` / `<script>` 逃逸、`@import`、`@font-face`、`@namespace`、`expression()`、`behavior:`、`-moz-binding:`、`image-set()` 及外部/脚本 `url()`（仅允许包内相对静态资产或本地 `#id` 片段）。
+   - 所有样式规则必须限定在 `:root`、`.blocko-*` 或 `[data-skin*]` 作用域内（`@keyframes`/`@media`/`@supports` 除外），严禁全局选择器泄漏。
+   - `tokens` 键名必须匹配 `--[a-zA-Z0-9_-]+`，值禁止包含 `;`、`{`、`}`、`<`、`>`、`url(`、`expression(` 等注入字符。
+3. **SVG XSS 防护**：
+   - 严禁 `<script>`、`<!DOCTYPE>` / `<!ENTITY>`、`on*` 内联事件属性、`<foreignObject>`、SMIL 动画标签（`<animate>`、`<set>` 等）以及非 `#local-id` 的外部或脚本 `href` / `xlink:href`。
+4. **原型链防污染与全量数字签名**：
+   - `manifest.json` 必须通过 `safeJsonParse` 拦截 `__proto__`、`constructor`、`prototype`，且 `id` / `bundle_id` / `version` / `views.*.topology.type` 严格受 schema 约束。
+   - `SkinSignatureVerifier` 对完整规范化清单（含 `id`、`bundle_id`、`meta`、`navigation`、`views`、`tokens`、`css_override` 及可选文件哈希）执行 ECDSA P-256 + SHA-256 验签。

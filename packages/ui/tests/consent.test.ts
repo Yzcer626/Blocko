@@ -38,4 +38,18 @@ describe('CP 8.1.1 User Agreement & Privacy Policy Consent Gate', () => {
     const consentV2 = new ConsentManager('2.0.0', mockStorage);
     expect(consentV2.isConsentRequired()).toBe(true);
   });
+
+  it('rejects malformed stored JSON and handles QuotaExceededError safely', () => {
+    const mockStorage = {
+      getItem: () => JSON.stringify({ hasAgreed: 'yes', policyVersion: 123 }),
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      }
+    };
+
+    const consent = new ConsentManager('1.0.0', mockStorage);
+    expect(consent.isConsentRequired()).toBe(true);
+    expect(() => consent.agree()).not.toThrow();
+    expect(consent.isConsentRequired()).toBe(false);
+  });
 });

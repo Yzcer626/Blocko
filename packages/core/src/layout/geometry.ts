@@ -12,6 +12,19 @@ export interface SnapResult {
   snappedY: boolean;
 }
 
+export interface PanBounds {
+  min_x: number;
+  max_x: number;
+  min_y: number;
+  max_y: number;
+  damping?: number | undefined;
+}
+
+export interface PanCoordinates {
+  x: number;
+  y: number;
+}
+
 const SNAP_THRESHOLD_PX = 8;
 
 /**
@@ -28,7 +41,7 @@ export function checkAABBCollision(boxA: BoundingBox, boxB: BoundingBox): boolea
 
 /**
  * Magnetic snap calculation:
- * Snaps target coordinates to reference coordinates/edges within 8px threshold
+ * Snaps target coordinates to reference coordinates/edges within threshold
  */
 export function calculateMagneticSnap(
   target: BoundingBox,
@@ -94,6 +107,39 @@ export function calculateMagneticSnap(
   };
 }
 
+/**
+ * Viewport pan boundary clamping & damping algorithm (CANVAS_ENGINE_SPEC.md §2.4).
+ * When applyDamping=true (active drag), applies elastic resistance beyond bounds;
+ * when applyDamping=false (pointerup restitution), hard-clamps inside bounds.
+ */
+export function clampPanBounds(
+  x: number,
+  y: number,
+  bounds: 'unlimited' | PanBounds,
+  applyDamping: boolean = true
+): PanCoordinates {
+  if (bounds === 'unlimited') {
+    return { x, y };
+  }
+
+  const damping = Math.min(1, Math.max(0, bounds.damping ?? 0.25));
+
+  const clampAxis = (val: number, min: number, max: number): number => {
+    if (val < min) {
+      return applyDamping ? min - (min - val) * damping : min;
+    }
+    if (val > max) {
+      return applyDamping ? max + (val - max) * damping : max;
+    }
+    return val;
+  };
+
+  return {
+    x: clampAxis(x, bounds.min_x, bounds.max_x),
+    y: clampAxis(y, bounds.min_y, bounds.max_y)
+  };
+}
+
 export interface FlowGridItem {
   id: string;
   colSpan: number; // e.g. 1 to totalColumns
@@ -105,39 +151,82 @@ export interface PlacedFlowItem {
   column: number;
   row: number;
   colSpan: number;
+  rowSpan?: number;
 }
 
 /**
- * 48 or 96 column flow grid layout packing algorithm
+ * 48 or 96 column flow grid layout packing algorithm (honors colSpan & rowSpan)
  */
 export function calculateFlowGridLayout(
   items: FlowGridItem[],
   totalColumns: 48 | 96 = 48
 ): PlacedFlowItem[] {
   const placed: PlacedFlowItem[] = [];
-  let currentRow = 0;
-  let currentCol = 0;
+  const occupied: boolean[][] = [];
+
+  const ensureRow = (rowIdx: number) => {
+    while (occupied.length <= rowIdx) {
+      occupied.push(new Array<boolean>(totalColumns).fill(false));
+    }
+  };
+
+  const canPlace = (row: number, col: number, colSpan: number, rowSpan: number): boolean => {
+    if (col + colSpan > totalColumns) return false;
+    for (let r = row; r < row + rowSpan; r++) {
+      ensureRow(r);
+      for (let c = col; c < col + colSpan; c++) {
+        if (occupied[r]![c]) return false;
+      }
+    }
+    return true;
+  };
+
+  const markOccupied = (row: number, col: number, colSpan: number, rowSpan: number) => {
+    for (let r = row; r < row + rowSpan; r++) {
+      ensureRow(r);
+      for (let c = col; c < col + colSpan; c++) {
+        occupied[r]![c] = true;
+      }
+    }
+  };
+
+  let cursorRow = 0;
+  let cursorCol = 0;
 
   for (const item of items) {
     const colSpan = Math.min(Math.max(1, item.colSpan), totalColumns);
+    const rowSpan = item.rowSpan !== undefined ? Math.max(1, Math.floor(item.rowSpan)) : 1;
 
-    // If current row cannot fit the column span, wrap to the next row
-    if (currentCol + colSpan > totalColumns) {
-      currentRow++;
-      currentCol = 0;
+    let placedRow = cursorRow;
+    let placedCol = cursorCol;
+
+    // Scan forward from cursor for the first free slot that fits colSpan x rowSpan
+    while (!canPlace(placedRow, placedCol, colSpan, rowSpan)) {
+      placedCol++;
+      if (placedCol + colSpan > totalColumns) {
+        placedRow++;
+        placedCol = 0;
+      }
     }
 
-    placed.push({
-      id: item.id,
-      column: currentCol,
-      row: currentRow,
-      colSpan
-    });
+    markOccupied(placedRow, placedCol, colSpan, rowSpan);
 
-    currentCol += colSpan;
-    if (currentCol >= totalColumns) {
-      currentRow++;
-      currentCol = 0;
+    const entry: PlacedFlowItem = {
+      id: item.id,
+      column: placedCol,
+      row: placedRow,
+      colSpan
+    };
+    if (item.rowSpan !== undefined) {
+      entry.rowSpan = rowSpan;
+    }
+    placed.push(entry);
+
+    cursorRow = placedRow;
+    cursorCol = placedCol + colSpan;
+    if (cursorCol >= totalColumns) {
+      cursorRow++;
+      cursorCol = 0;
     }
   }
 

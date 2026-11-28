@@ -1,3 +1,4 @@
+import '@blocko/ui/theme.css';
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { mobileScheduler, initNotificationSystem, syncAllEventsToScheduler } from './modules/services';
@@ -15,10 +16,11 @@ import {
   renderCollapsedAdjacentWeekGrids,
   restoreFullMonthAdjacentGrids,
   isRadialRingSkin,
+  retractMobilePreview,
   MobileViewHandlers
 } from './modules/calendar-views';
 import { initMobileEventModal } from './modules/event-modal';
-import { initMobileSkinStore } from './modules/skin-settings';
+import { initMobileSkinStore, resolveViewTopology, syncTopologyAttributes } from './modules/skin-settings';
 import { initAuthUI } from './modules/auth-modal';
 import { syncManager } from './modules/sync-manager';
 
@@ -46,8 +48,14 @@ function initMobileApp() {
     selectedDateKey: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
     expandedWeekDayKey: null,
     events: loadStoredEvents(),
-    editingEventId: null
+    editingEventId: null,
+    activePreview: null,
+    activeSkinId: 'default-light'
   };
+
+  function isNonLinearMonthSkin(): boolean {
+    return isRadialRingSkin(state) || resolveViewTopology(state.activeSkinManifest, 'month') !== 'linear_grid';
+  }
 
   app.innerHTML = MOBILE_TEMPLATE_HTML;
   initNotificationSystem().catch(() => {});
@@ -113,6 +121,7 @@ function initMobileApp() {
 
   function renderActiveView() {
     updatePeriodLabel(state);
+    syncTopologyAttributes(state);
     updateTodayBtnVisibility();
 
     document.querySelectorAll('.m-view-container').forEach((el) => el.classList.remove('active'));
@@ -134,9 +143,9 @@ function initMobileApp() {
     }
 
     if (state.currentView === 'month') {
-      const isRadial = isRadialRingSkin(state);
-      renderMonthView(state, handlers, !isRadial && collapseProgress > 0.5);
-      if (collapseProgress > 0.05 && !isRadial) {
+      const nonLinear = isNonLinearMonthSkin();
+      renderMonthView(state, handlers, !nonLinear && collapseProgress > 0.5);
+      if (collapseProgress > 0.05 && !nonLinear) {
         renderMonthCollapse(collapseProgress);
       }
     }
@@ -152,7 +161,7 @@ function initMobileApp() {
   });
 
   const skinSettings = initMobileSkinStore(state, () => {
-    if (isRadialRingSkin(state)) {
+    if (isNonLinearMonthSkin()) {
       collapseProgress = 0;
       const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
       const swiperViewport = document.getElementById('m-month-swiper-viewport');
@@ -218,6 +227,9 @@ function initMobileApp() {
       e.stopPropagation();
       const v = btn.getAttribute('data-view') as CalendarViewType;
       if (v) {
+        if (state.activePreview) {
+          retractMobilePreview(state, handlers, { immediate: true });
+        }
         state.currentView = v;
         if (v === 'day' || v === 'week') {
           const [y, m, d] = state.selectedDateKey.split('-').map(Number);
@@ -396,7 +408,7 @@ function initMobileApp() {
   }
 
   function renderMonthCollapse(progress: number) {
-    if (isRadialRingSkin(state)) return;
+    if (isNonLinearMonthSkin()) return;
     collapseProgress = Math.max(0, Math.min(1, progress));
     const metrics = getCollapseMetrics();
     const {
@@ -449,7 +461,7 @@ function initMobileApp() {
   }
 
   function animateMonthCollapse(targetProgress: number, duration: number = 220) {
-    if (isRadialRingSkin(state)) return;
+    if (isNonLinearMonthSkin()) return;
     if (collapseAnimFrameId) cancelAnimationFrame(collapseAnimFrameId);
     const startP = collapseProgress;
     const diff = targetProgress - startP;
@@ -589,7 +601,7 @@ function initMobileApp() {
           isHorizontal = Math.abs(dx) > Math.abs(dy);
 
           // If vertical swipe in month view, determine if it should drive continuous collapse
-          if (!isHorizontal && state.currentView === 'month' && !isRadialRingSkin(state)) {
+          if (!isHorizontal && state.currentView === 'month' && !isNonLinearMonthSkin()) {
             const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
             const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
             const targetEl = (e?.target as HTMLElement) || null;
@@ -621,7 +633,7 @@ function initMobileApp() {
         if (e && e.cancelable) e.preventDefault();
         currentDeltaX = dx;
 
-        if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
+        if (state.currentView === 'month' && track && !isNonLinearMonthSkin()) {
           track.style.transition = 'none';
           track.style.transform = `translateX(calc(-33.333333% + ${dx}px))`;
 
@@ -774,7 +786,7 @@ function initMobileApp() {
         authUI?.isDeregisterOpen?.();
 
       if (isModalOpen) {
-        if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
+        if (state.currentView === 'month' && track && !isNonLinearMonthSkin()) {
           track.style.transition = 'transform 0.2s ease-out';
           track.style.transform = 'translateX(-33.333333%)';
         }
@@ -842,7 +854,7 @@ function initMobileApp() {
       const isFlickNext = velocityX < -0.28 && currentDeltaX < -15;
       const isFlickPrev = velocityX > 0.28 && currentDeltaX > 15;
 
-      if (state.currentView === 'month' && track && !isRadialRingSkin(state)) {
+      if (state.currentView === 'month' && track && !isNonLinearMonthSkin()) {
         const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
         const currGrid = document.getElementById('m-calendar-grid');
         const prevGrid = document.getElementById('m-calendar-grid-prev');
@@ -992,7 +1004,7 @@ function initMobileApp() {
   // Mouse wheel listener on month container for desktop testing
   const monthContainer = document.getElementById('m-view-container-month');
   monthContainer?.addEventListener('wheel', (e: WheelEvent) => {
-    if (state.currentView !== 'month' || isRadialRingSkin(state)) return;
+    if (state.currentView !== 'month' || isNonLinearMonthSkin()) return;
     const bottomSheet = (document.getElementById('m-month-bottom-sheet') || document.querySelector('.m-month-bottom-sheet')) as HTMLElement | null;
     const bsScrollTop = bottomSheet ? bottomSheet.scrollTop : 0;
     const maxScroll = bottomSheet ? Math.max(0, bottomSheet.scrollHeight - bottomSheet.clientHeight) : 0;
@@ -1076,6 +1088,9 @@ function initMobileApp() {
       if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
       if (authUI?.isOpen()) authUI.closeModal();
       if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
+      if (state.activePreview) {
+        retractMobilePreview(state, handlers);
+      }
     }
   });
 

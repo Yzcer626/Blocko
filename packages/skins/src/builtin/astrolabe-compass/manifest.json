@@ -1,4 +1,5 @@
 {
+  "$schema": "https://blocko.app/schemas/skin-manifest-v4.7.json",
   "id": "astrolabe-compass",
   "bundle_id": "com.blocko.skin.astrolabe-compass",
   "name": "星轨罗盘 · 宿度周天",
@@ -6,16 +7,146 @@
   "author": "Blocko Celestial Observatory",
   "minAppVersion": "1.0.0",
   "description": "古今天文星象与天体仪美学，极坐标环形时空罗盘、星辉流光旋转脉冲与星云宿度展开",
-  "tokens": {},
+  "meta": {
+    "name": "星轨罗盘 · 宿度周天",
+    "author": "Blocko Celestial Observatory",
+    "description": "古今天文星象与天体仪美学，极坐标环形时空罗盘、星辉流光旋转脉冲与星云宿度展开",
+    "preview": "preview.svg"
+  },
+  "tokens": {
+    "--bg": "#060913",
+    "--card-bg": "#0c1224",
+    "--card-border": "rgba(99, 102, 241, 0.28)",
+    "--card-shadow": "0 12px 40px rgba(2, 6, 23, 0.75), 0 0 24px rgba(99, 102, 241, 0.15)",
+    "--text-main": "#f1f5f9",
+    "--text-sub": "#94a3b8",
+    "--text-muted": "#64748b",
+    "--primary": "#818cf8",
+    "--primary-hover": "#a5b4fc",
+    "--accent": "#38bdf8",
+    "--today-bg": "rgba(129, 140, 248, 0.2)",
+    "--today-border": "#818cf8",
+    "--cell-bg": "#0a0f1d",
+    "--cell-hover": "#131b34",
+    "--timeline-border": "rgba(99, 102, 241, 0.18)",
+    "--slice-bg": "rgba(129, 140, 248, 0.22)",
+    "--switcher-bg": "rgba(255, 255, 255, 0.08)",
+    "--weekend-color": "#f59e0b",
+    "--solar-term-color": "#38bdf8",
+    "--badge-rest-bg": "rgba(52, 211, 153, 0.2)",
+    "--badge-rest-text": "#6ee7b7",
+    "--badge-work-bg": "rgba(244, 63, 94, 0.2)",
+    "--badge-work-text": "#fda4af",
+    "--cat-work-bg": "rgba(129, 140, 248, 0.22)",
+    "--cat-work-border": "#818cf8",
+    "--cat-life-bg": "rgba(56, 189, 248, 0.22)",
+    "--cat-life-border": "#38bdf8",
+    "--cat-dev-bg": "rgba(168, 85, 247, 0.22)",
+    "--cat-dev-border": "#a855f7",
+    "--cat-health-bg": "rgba(245, 158, 11, 0.22)",
+    "--cat-health-border": "#f59e0b",
+    "--celestial-ring-radius": "280px",
+    "--celestial-ring-glow": "0 0 32px rgba(129, 140, 248, 0.35)",
+    "--celestial-compass-dial": "conic-gradient(from 0deg, rgba(99, 102, 241, 0.15), rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.2), rgba(99, 102, 241, 0.15))",
+    "--bg-canvas": "#060913",
+    "--bg-surface": "#0c1224",
+    "--bg-surface-hover": "#131b34",
+    "--bg-muted": "#1e293b",
+    "--text-primary": "#f1f5f9",
+    "--text-secondary": "#94a3b8",
+    "--border-subtle": "rgba(99, 102, 241, 0.18)",
+    "--border-strong": "rgba(129, 140, 248, 0.35)",
+    "--accent-primary": "#818cf8",
+    "--accent-primary-hover": "#a5b4fc",
+    "--accent-text": "#060913",
+    "--status-rest": "#6ee7b7",
+    "--status-work": "#fda4af",
+    "--status-indicator": "#38bdf8",
+    "--shadow-sm": "0 2px 8px rgba(2, 6, 23, 0.55)",
+    "--shadow-md": "0 12px 32px rgba(2, 6, 23, 0.7)",
+    "--shadow-lg": "0 16px 40px rgba(2, 6, 23, 0.85)"
+  },
   "navigation": {
     "default_view": "month",
     "supported_views": ["day", "week", "month", "year"],
+    "switcher_ui": "system_minimal",
     "jumps": {
       "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
-      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" },
+      "week_to_day": { "source": "week", "target": "day", "trigger": "dblclick" }
     }
   },
   "views": {
+    "day": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 160,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    },
+    "week": {
+      "topology": {
+        "type": "radial_ring",
+        "radius_px": 220,
+        "center_offset": [0, 0]
+      },
+      "viewport": {
+        "pannable": true,
+        "pan_bounds": "unlimited",
+        "zoomable": true
+      },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "freeform_canvas",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        }
+      }
+    },
     "month": {
       "topology": {
         "type": "radial_ring",
@@ -57,60 +188,6 @@
         }
       }
     },
-    "week": {
-      "topology": {
-        "type": "radial_ring",
-        "radius_px": 220,
-        "center_offset": [0, 0]
-      },
-      "viewport": {
-        "pannable": true,
-        "pan_bounds": "unlimited",
-        "zoomable": true
-      },
-      "navigation_jump": {
-        "trigger": "dblclick",
-        "target_view": "day",
-        "enabled": true
-      },
-      "preview": {
-        "layout_archetype": "freeform_canvas",
-        "interactive_preview": {
-          "trigger": "click",
-          "anchor_mode": "viewport_dock",
-          "teleport": true,
-          "toggle_on_reclick": true,
-          "animation": "astrolabe-orbit-expand"
-        }
-      }
-    },
-    "day": {
-      "topology": {
-        "type": "radial_ring",
-        "radius_px": 160,
-        "center_offset": [0, 0]
-      },
-      "viewport": {
-        "pannable": true,
-        "pan_bounds": "unlimited",
-        "zoomable": true
-      },
-      "navigation_jump": {
-        "trigger": "dblclick",
-        "target_view": "week",
-        "enabled": true
-      },
-      "preview": {
-        "layout_archetype": "freeform_canvas",
-        "interactive_preview": {
-          "trigger": "click",
-          "anchor_mode": "viewport_dock",
-          "teleport": true,
-          "toggle_on_reclick": true,
-          "animation": "astrolabe-orbit-expand"
-        }
-      }
-    },
     "year": {
       "topology": {
         "type": "radial_ring",
@@ -137,6 +214,20 @@
           "animation": "astrolabe-orbit-expand"
         },
         "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "astrolabe-orbit-expand"
+        },
+        "event_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,

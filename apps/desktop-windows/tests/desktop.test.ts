@@ -102,5 +102,110 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
     });
   });
 
+  describe('Desktop Skin Protocol, Security & Topology Switching', () => {
+    it('clones builtin skins via getAllSkins, resolves dark/light themes and topology modes', async () => {
+      const { getAllSkins } = await import('../src/adapters/builtin-skins');
+      const { resolveSkinThemeMode, resolveViewTopology } = await import('../src/modules/skin-settings');
+
+      const list1 = getAllSkins();
+      const list2 = getAllSkins();
+      expect(list1).toHaveLength(5);
+      list1[0]!.name = 'mutated';
+      expect(list2[0]!.name).not.toBe('mutated');
+
+      expect(resolveSkinThemeMode({ id: 'cyber-dark', tokens: {} })).toBe('dark');
+      expect(resolveSkinThemeMode({ id: 'default-light', tokens: { '--bg': '#ffffff' } })).toBe('light');
+
+      const astrolabe = list2.find((s) => s.id === 'astrolabe-compass');
+      const scrapbook = list2.find((s) => s.id === 'parchment-scrapbook');
+      expect(resolveViewTopology(astrolabe?.manifest, 'month')).toBe('radial_ring');
+      expect(resolveViewTopology(scrapbook?.manifest, 'month')).toBe('free_board');
+      expect(resolveViewTopology(undefined, 'month')).toBe('linear_grid');
+    });
+
+    it('imports valid custom skin JSON and rejects unsafe CSS with rollback', async () => {
+      const listeners: Record<string, any> = {};
+      const storeMap = new Map<string, string>();
+      const makeEl = (id = '', tag = 'div'): any => {
+        const attrs: Record<string, string> = {};
+        const el: any = {
+          id,
+          tagName: tag.toUpperCase(),
+          className: '',
+          textContent: '',
+          value: '',
+          style: { setProperty: vi.fn(), removeProperty: vi.fn(), display: '' },
+          classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn(), contains: vi.fn(() => false) },
+          children: [],
+          attributes: attrs,
+          dataset: {},
+          setAttribute: (k: string, v: string) => { attrs[k] = v; },
+          getAttribute: (k: string) => attrs[k] ?? null,
+          removeAttribute: (k: string) => { delete attrs[k]; },
+          appendChild: (c: any) => { el.children.push(c); return c; },
+          replaceChildren: (...c: any[]) => { el.children = [...c]; },
+          addEventListener: (ev: string, fn: any) => { listeners[`${id}:${ev}`] = fn; },
+          querySelector: vi.fn(() => null),
+          querySelectorAll: vi.fn(() => [])
+        };
+        return el;
+      };
+      const elements = new Map<string, any>();
+      ['skin-store-error', 'blocko-canvas-viewport', 'skin-store-list', 'skin-store-modal', 'settings-modal'].forEach((id) => {
+        elements.set(id, makeEl(id));
+      });
+      const rootEl = makeEl('html', 'html');
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => storeMap.get(k) ?? null,
+        setItem: (k: string, v: string) => { storeMap.set(k, v); },
+        removeItem: (k: string) => { storeMap.delete(k); }
+      });
+      vi.stubGlobal('document', {
+        documentElement: rootEl,
+        head: makeEl('head', 'head'),
+        createElement: (tag: string) => makeEl('', tag),
+        getElementById: (id: string) => elements.get(id) ?? null,
+        querySelectorAll: () => []
+      });
+
+      const { initDesktopSkinStore } = await import('../src/modules/skin-settings');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'month',
+        selectedDateKey: '2026-09-24',
+        expandedWeekDayKey: null,
+        events: [],
+        editingEventId: null,
+        activePreview: null
+      };
+
+      const store = initDesktopSkinStore(ctx, vi.fn());
+      const bad = store.importCustomSkinJson(
+        JSON.stringify({ id: 'evil-theme', name: 'Evil', css_override: 'body { background: expression(alert(1)); }' })
+      );
+      expect(bad.ok).toBe(false);
+      expect(ctx.activeSkinId).toBe('default-light');
+      expect(elements.get('skin-store-error')?.style.display).toBe('block');
+
+      const good = store.importCustomSkinJson(
+        JSON.stringify({
+          id: 'custom-obsidian',
+          name: 'Obsidian',
+          version: '1.0.0',
+          author: 'Tester',
+          minAppVersion: '0.1.0',
+          tokens: { '--bg': '#090d16', '--text-main': '#f8fafc', '--primary': '#38bdf8' },
+          views: { month: { topology: { type: 'free_board' } } }
+        })
+      );
+      expect(good.ok).toBe(true);
+      expect(ctx.activeSkinId).toBe('custom-obsidian');
+      expect(rootEl.getAttribute('data-theme')).toBe('dark');
+      expect(rootEl.getAttribute('data-topology-type')).toBe('free_board');
+      vi.unstubAllGlobals();
+    });
+  });
 });
 

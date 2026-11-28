@@ -1,4 +1,5 @@
 import { CalendarEvent, expandOccurrences } from '@blocko/core';
+import type { SkinManifest } from '@blocko/core';
 
 export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
 
@@ -17,8 +18,9 @@ export interface CalendarAppContext {
   expandedWeekDayKey: string | null;
   events: CalendarEvent[];
   editingEventId: string | null;
-  activePreview?: ActivePreviewState;
-  activeSkinId?: string;
+  activePreview?: ActivePreviewState | undefined;
+  activeSkinId?: string | undefined;
+  activeSkinManifest?: SkinManifest | undefined;
 }
 
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {

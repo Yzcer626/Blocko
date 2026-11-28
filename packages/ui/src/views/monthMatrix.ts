@@ -14,17 +14,46 @@ export interface MonthMatrixCell {
   displayLunarText: string; // 节气优先，其次初一显示“X月”，其余显示初几
 }
 
+export interface GenerateMonthMatrixOptions {
+  startOnMonday?: boolean;
+  referenceDate?: Date;
+  dynamicRows?: boolean;
+}
+
 /**
- * Generate 42-cell calendar grid for a given year and month (1-12)
- * Aligns week starting on Monday (ISO 8601) or Sunday
+ * Computes how many 7-day rows a generated month matrix spans (4, 5, or 6)
+ */
+export function calculateMonthRowCount(cells: readonly MonthMatrixCell[]): number {
+  if (cells.length === 0) return 0;
+  return Math.ceil(cells.length / 7);
+}
+
+/**
+ * Generate 42-cell (6 rows x 7 cols) or dynamic 5/6-row calendar grid for a given year and month (1-12).
+ * Aligns week starting on Monday (ISO 8601) or Sunday.
  */
 export function generateMonthMatrix(
   year: number,
   month: number, // 1-12
-  startOnMonday: boolean = true
+  startOnMondayOrOptions: boolean | GenerateMonthMatrixOptions = true
 ): MonthMatrixCell[] {
+  if (!Number.isInteger(year)) {
+    throw new RangeError(`Invalid year: ${year}`);
+  }
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    throw new RangeError(`Month must be an integer between 1 and 12, received ${month}`);
+  }
+
+  const options: GenerateMonthMatrixOptions =
+    typeof startOnMondayOrOptions === 'boolean'
+      ? { startOnMonday: startOnMondayOrOptions }
+      : startOnMondayOrOptions;
+
+  const startOnMonday = options.startOnMonday ?? true;
+  const today = options.referenceDate ?? new Date();
+  const dynamicRows = options.dynamicRows ?? false;
+
   const cells: MonthMatrixCell[] = [];
-  const today = new Date();
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   const firstDayOfMonth = new Date(year, month - 1, 1);
@@ -52,11 +81,15 @@ export function generateMonthMatrix(
     cells.push(createMatrixCell(year, month, d, true, todayKey));
   }
 
-  // Succeeding month filler to reach 42 cells (6 rows x 7 cols)
+  // Succeeding month filler to complete either dynamic rows (CANVAS_ENGINE_SPEC.md §2.2) or 42 cells
   const nextMonth = month === 12 ? 1 : month + 1;
   const nextYear = month === 12 ? year + 1 : year;
+  const targetLength = dynamicRows
+    ? Math.ceil(cells.length / 7) * 7
+    : 42;
+
   let nextDay = 1;
-  while (cells.length < 42) {
+  while (cells.length < targetLength) {
     cells.push(createMatrixCell(nextYear, nextMonth, nextDay, false, todayKey));
     nextDay++;
   }

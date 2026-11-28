@@ -194,7 +194,7 @@ describe('Web PWA Adapters (CP 5.1)', () => {
     class MockNode {
       public tagName: string;
       public className: string = '';
-      public textContent: string = '';
+      private _textContent: string = '';
       public _innerHTML: string = '';
       public id: string = '';
       public attributes: Record<string, string> = {};
@@ -236,9 +236,33 @@ describe('Web PWA Adapters (CP 5.1)', () => {
         };
       }
 
+      get textContent(): string {
+        if (this.children.length > 0) {
+          return this.children.map((c) => c.textContent).join('');
+        }
+        return this._textContent;
+      }
+
+      set textContent(v: string) {
+        this._textContent = v;
+        this._innerHTML = '';
+        this.children = [];
+      }
+
+      get outerHTML(): string {
+        if (this.tagName === '#TEXT') return this._textContent;
+        const tag = this.tagName.toLowerCase();
+        const idAttr = this.id ? ` id="${this.id}"` : '';
+        const clsAttr = this.className ? ` class="${this.className}"` : '';
+        return `<${tag}${idAttr}${clsAttr}>${this.innerHTML}</${tag}>`;
+      }
+
       get innerHTML(): string {
         if (this._innerHTML) return this._innerHTML;
-        return this.children.map((c) => c.innerHTML).join('');
+        if (this.children.length > 0) {
+          return this.children.map((c) => c.outerHTML).join('');
+        }
+        return this._textContent;
       }
 
       set innerHTML(html: string) {
@@ -273,12 +297,15 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       removeAttribute(k: string) { delete this.attributes[k]; }
 
       appendChild(child: MockNode) {
+        this._innerHTML = '';
         child.parentNode = this;
         this.children.push(child);
         return child;
       }
 
       replaceChildren(...newChildren: MockNode[]) {
+        this._innerHTML = '';
+        this._textContent = '';
         this.children = [];
         newChildren.forEach((c) => this.appendChild(c));
       }
@@ -308,12 +335,15 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       }
 
       closest(selector: string): MockNode | null {
-        let curr: MockNode | null = this;
-        while (curr) {
-          if (curr.matches(selector)) return curr;
-          curr = curr.parentNode;
-        }
-        return null;
+        const walk = (start: MockNode | null): MockNode | null => {
+          let curr: MockNode | null = start;
+          while (curr) {
+            if (curr.matches(selector)) return curr;
+            curr = curr.parentNode;
+          }
+          return null;
+        };
+        return walk(this);
       }
 
       contains(node: any): boolean {
@@ -421,7 +451,14 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       (globalThis as any).MouseEvent = MockMouseEvent;
       (globalThis as any).document = {
         body: rootNode,
+        documentElement: rootNode,
+        head: new MockNode('HEAD'),
         createElement: (tag: string) => new MockNode(tag),
+        createTextNode: (text: string) => {
+          const t = new MockNode('#text');
+          t.textContent = text;
+          return t;
+        },
         getElementById: (id: string) => rootNode.querySelector(`#${id}`),
         querySelectorAll: (selector: string) => rootNode.querySelectorAll(selector),
         querySelector: (selector: string) => rootNode.querySelector(selector),
@@ -840,6 +877,229 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(dom2.innerHTML).toContain('不重复');
       expect(dom2.innerHTML).toContain('无提醒');
       expect(dom2.innerHTML).toContain('<div class="preview-notes-body is-empty">无</div>');
+    });
+  });
+
+  describe('Web Skin Protocol, Security & Topology Switching', () => {
+    it('detects dark/light theme mode and resolves view topology from manifests', async () => {
+      const { resolveSkinThemeMode, resolveViewTopology } = await import('../src/modules/skin-settings');
+      const { getSkinById } = await import('../src/adapters/builtin-skins');
+
+      expect(resolveSkinThemeMode({ id: 'cyber-dark', tokens: {} })).toBe('dark');
+      expect(resolveSkinThemeMode({ id: 'astrolabe-compass', tokens: {} })).toBe('dark');
+      expect(resolveSkinThemeMode({ id: 'custom-night', tokens: { '--bg': '#0f172a' } })).toBe('dark');
+      expect(resolveSkinThemeMode({ id: 'default-light', tokens: { '--bg': '#f8fafc' } })).toBe('light');
+
+      const astrolabe = getSkinById('astrolabe-compass');
+      const scrapbook = getSkinById('parchment-scrapbook');
+      expect(resolveViewTopology(astrolabe?.manifest, 'month')).toBe('radial_ring');
+      expect(resolveViewTopology(scrapbook?.manifest, 'month')).toBe('free_board');
+      expect(resolveViewTopology(undefined, 'month')).toBe('linear_grid');
+    });
+
+    it('escapes untrusted event titles in renderDayView and switches month topology across linear/radial/free_board', async () => {
+      const { renderMonthView, renderDayView, renderYearView } = await import('../src/modules/calendar-views');
+      const xssPayload = '<img src=x onerror="window.__xss=true">';
+
+      const originalCreateEl = document.createElement.bind(document);
+      const createdTags: string[] = [];
+      const docSpy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+        createdTags.push(tag.toLowerCase());
+        return originalCreateEl(tag);
+      }) as typeof document.createElement);
+
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'day',
+        selectedDateKey: '2026-09-24',
+        expandedWeekDayKey: null,
+        events: [
+          {
+            id: 'evt-xss-1',
+            title: xssPayload,
+            notes: '<script>alert(1)</script>',
+            start_timestamp: new Date(2026, 8, 24, 9, 0).getTime(),
+            end_timestamp: new Date(2026, 8, 24, 10, 0).getTime(),
+            is_all_day: false,
+            category_id: 'work',
+            status: 'CONFIRMED'
+          }
+        ],
+        activePreview: null,
+        activeSkinId: 'default-light'
+      };
+      const handlers: any = {
+        onRefreshView: vi.fn(),
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      const dayHeader = document.createElement('div');
+      dayHeader.id = 'day-header-bar';
+      document.body.appendChild(dayHeader);
+      const dayHours = document.createElement('div');
+      dayHours.id = 'day-hours-col';
+      document.body.appendChild(dayHours);
+      const dayColumn = document.createElement('div');
+      dayColumn.id = 'day-column-area';
+      document.body.appendChild(dayColumn);
+
+      const dayCol = document.getElementById('day-column-area');
+      const dayHdr = document.getElementById('day-header-bar');
+      const dayHrs = document.getElementById('day-hours-col');
+      expect(dayCol).toBeTruthy();
+      expect(dayHdr).toBeTruthy();
+      expect(dayHrs).toBeTruthy();
+
+      renderDayView(ctx, handlers);
+      expect(createdTags).not.toContain('img');
+      expect(createdTags).not.toContain('script');
+      docSpy.mockRestore();
+
+      const grid = document.getElementById('calendar-month-grid');
+      expect(grid).toBeTruthy();
+
+      // Switch to astrolabe-compass -> radial_ring
+      ctx.currentView = 'month';
+      ctx.activeSkinId = 'astrolabe-compass';
+      renderMonthView(ctx, handlers);
+      expect(grid?.getAttribute('data-topology-type')).toBe('radial_ring');
+      expect(grid?.querySelector('.astrolabe-web-dial')).toBeTruthy();
+
+      // Switch to parchment-scrapbook -> free_board
+      ctx.activeSkinId = 'parchment-scrapbook';
+      renderMonthView(ctx, handlers);
+      expect(grid?.getAttribute('data-topology-type')).toBe('free_board');
+      expect(grid?.querySelector('.blocko-free-board-canvas')).toBeTruthy();
+
+      // Year view radial_ring
+      ctx.currentView = 'year';
+      ctx.activeSkinId = 'astrolabe-compass';
+      renderYearView(ctx, handlers);
+      const yearGrid = document.getElementById('year-months-grid');
+      expect(yearGrid?.getAttribute('data-topology-type')).toBe('radial_ring');
+    });
+
+    it('rejects malicious custom skin JSON and shows error without mutating active skin', async () => {
+      const storeMap = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => storeMap.get(k) ?? null,
+        setItem: (k: string, v: string) => { storeMap.set(k, v); },
+        removeItem: (k: string) => { storeMap.delete(k); }
+      });
+      const errBoxNode = document.createElement('div');
+      errBoxNode.id = 'skin-store-error';
+      document.body.appendChild(errBoxNode);
+
+      const { initSkinStoreAndSettings } = await import('../src/modules/skin-settings');
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'month',
+        selectedDateKey: '2026-09-24',
+        expandedWeekDayKey: null,
+        events: [],
+        editingEventId: null,
+        activePreview: null,
+        activeSkinId: 'default-light'
+      };
+      const store = initSkinStoreAndSettings(ctx, vi.fn());
+      const res = store.importCustomSkinJson(
+        JSON.stringify({
+          id: 'bad-skin',
+          name: '<img src=x onerror=alert(1)>',
+          version: '1.0.0',
+          author: 'Attacker',
+          minAppVersion: '0.1.0',
+          tokens: { '--bg': '#ffffff' },
+          css_override: '@import url("https://evil.example/a.css"); body { color: red; }'
+        })
+      );
+      expect(res.ok).toBe(false);
+      expect(ctx.activeSkinId).toBe('default-light');
+      const errBox = document.getElementById('skin-store-error');
+      expect(errBox?.style.display).toBe('block');
+      vi.unstubAllGlobals();
+    });
+
+    it('reads nested manifest.views[view].preview.day_preview config and tuple offset [x, y]', async () => {
+      const { renderMonthView } = await import('../src/modules/calendar-views');
+      const host = document.getElementById('blocko-global-preview-host');
+      const main = document.getElementById('blocko-main');
+      expect(host).toBeTruthy();
+      expect(main).toBeTruthy();
+
+      const customManifest: any = {
+        id: 'nested-preview-skin',
+        name: 'Nested Preview',
+        version: '1.0.0',
+        author: 'Tester',
+        minAppVersion: '0.1.0',
+        tokens: {},
+        views: {
+          month: {
+            topology: { type: 'linear_grid' },
+            preview: {
+              layout_archetype: 'linear_flow',
+              interactive_preview: {
+                trigger: 'click',
+                anchor_mode: 'viewport_dock',
+                teleport: true,
+                toggle_on_reclick: true
+              },
+              day_preview: {
+                trigger: 'click',
+                anchor_mode: 'viewport_modal',
+                teleport: true,
+                toggle_on_reclick: false,
+                offset: [18, 32]
+              }
+            }
+          }
+        }
+      };
+
+      const ctx: any = {
+        currentYear: 2026,
+        currentMonth: 9,
+        currentDay: 24,
+        currentView: 'month',
+        selectedDateKey: '2026-09-24',
+        expandedWeekDayKey: null,
+        events: [],
+        activePreview: null,
+        activeSkinId: 'nested-preview-skin',
+        activeSkinManifest: customManifest
+      };
+      const handlers: any = {
+        onRefreshView: vi.fn(),
+        onSelectDate: vi.fn(),
+        onOpenCreateModal: vi.fn(),
+        onOpenEditModal: vi.fn()
+      };
+
+      renderMonthView(ctx, handlers);
+      const cell = document.querySelector('[data-slot-id="2026-09-10"]') as any;
+      expect(cell).toBeTruthy();
+      cell.getBoundingClientRect = () => ({ left: 100, top: 200, width: 80, height: 60 });
+
+      cell.dispatchEvent(new (globalThis as any).MouseEvent('click', { detail: 1, bubbles: true }));
+      vi.advanceTimersByTime(160);
+
+      expect(host?.getAttribute('data-preview-level')).toBe('day');
+      expect(host?.getAttribute('data-anchor-mode')).toBe('viewport_modal');
+      expect(host?.style.getPropertyValue('--anchor-x')).toBe('118px');
+      expect(host?.style.getPropertyValue('--anchor-y')).toBe('232px');
+
+      // Re-click respects toggle_on_reclick: false from nested day_preview
+      vi.advanceTimersByTime(100);
+      cell.dispatchEvent(new (globalThis as any).MouseEvent('click', { detail: 1, bubbles: true }));
+      vi.advanceTimersByTime(160);
+      expect(ctx.activePreview).toEqual({ type: 'day', dateKey: '2026-09-10' });
     });
   });
 });

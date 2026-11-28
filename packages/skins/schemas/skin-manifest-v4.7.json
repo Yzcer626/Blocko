@@ -4,6 +4,171 @@
   "description": "Blocko 日历皮肤包配置清单规范 (v4.7)",
   "type": "object",
   "required": ["id", "name", "version", "author"],
+  "additionalProperties": false,
+  "definitions": {
+    "viewId": {
+      "type": "string",
+      "enum": ["day", "week", "month", "year"]
+    },
+    "safeAssetRef": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^((?!.*(?:javascript:|vbscript:|\\.\\.|%2e|%2f|%5c|%00)).+)$"
+    },
+    "interactivePreviewConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "enum": ["click", "hover_and_focus", "always_visible"],
+          "default": "hover_and_focus"
+        },
+        "anchor_mode": {
+          "type": "string",
+          "enum": [
+            "slice_relative",
+            "slot_center",
+            "viewport_dock",
+            "in_situ",
+            "drawer_bottom",
+            "drawer_side",
+            "viewport_modal"
+          ],
+          "default": "slice_relative"
+        },
+        "teleport": {
+          "type": "boolean",
+          "default": false
+        },
+        "toggle_on_reclick": {
+          "type": "boolean",
+          "default": true
+        },
+        "offset": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "animation": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_-][a-zA-Z0-9_-]{0,63}$"
+        }
+      }
+    },
+    "viewDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "temporal_context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unit": { "$ref": "#/definitions/viewId", "default": "day" },
+            "window_size": { "type": "number", "exclusiveMinimum": 0, "default": 7 },
+            "step_stride": { "type": "number", "exclusiveMinimum": 0, "default": 7 }
+          }
+        },
+        "topology": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["linear_grid", "radial_ring", "free_board"],
+              "description": "宿主画布提前硬编码的拓扑驱动模式（皮肤唯一允许使用的硬编码契约）"
+            },
+            "radius_px": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "center_offset": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "viewport": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pannable": { "type": "boolean", "default": true },
+            "pan_bounds": {
+              "oneOf": [
+                { "type": "string", "const": "unlimited" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["min_x", "max_x", "min_y", "max_y"],
+                  "properties": {
+                    "min_x": { "type": "number" },
+                    "max_x": { "type": "number" },
+                    "min_y": { "type": "number" },
+                    "max_y": { "type": "number" },
+                    "damping": { "type": "number", "minimum": 0, "maximum": 1 }
+                  }
+                }
+              ],
+              "default": "unlimited"
+            },
+            "zoomable": { "type": "boolean", "default": true },
+            "zoom_range": {
+              "type": "array",
+              "items": { "type": "number", "exclusiveMinimum": 0 },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "navigation_jump": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "本视图内的双击或手势层级跳转声明",
+          "properties": {
+            "trigger": { "type": "string", "enum": ["click", "dblclick"], "default": "dblclick" },
+            "target_view": { "$ref": "#/definitions/viewId" },
+            "enabled": { "type": "boolean", "default": true }
+          },
+          "required": ["target_view"]
+        },
+        "preview": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "layout_archetype": {
+              "type": "string",
+              "enum": ["linear_flow", "stack_overlap", "freeform_canvas"],
+              "default": "linear_flow"
+            },
+            "interactive_preview": { "$ref": "#/definitions/interactivePreviewConfig" },
+            "event_preview": { "$ref": "#/definitions/interactivePreviewConfig" },
+            "day_preview": { "$ref": "#/definitions/interactivePreviewConfig" },
+            "month_preview": { "$ref": "#/definitions/interactivePreviewConfig" },
+            "shapes": { "$ref": "#/definitions/safeAssetRef" }
+          }
+        },
+        "animations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "engine": { "type": "string", "enum": ["lottie", "dotlottie", "rive"] },
+              "src": { "$ref": "#/definitions/safeAssetRef" },
+              "trigger": { "type": "string", "enum": ["viewport", "on_toggle_complete", "ambient"] },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "properties": {
     "$schema": {
       "type": "string",
@@ -12,11 +177,12 @@
     "id": {
       "type": "string",
       "description": "皮肤唯一标识码 (如 'default-light')",
-      "minLength": 1
+      "pattern": "^[a-z0-9][a-z0-9-_]{0,63}$"
     },
     "bundle_id": {
       "type": "string",
-      "description": "皮肤包命名空间识别码 (如 'com.blocko.skin.default-light')"
+      "description": "皮肤包命名空间识别码 (如 'com.blocko.skin.default-light')",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
     },
     "name": {
       "type": "string",
@@ -27,37 +193,53 @@
     "version": {
       "type": "string",
       "description": "皮肤版本号 (符合 SemVer，如 '4.7.0')",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.-]+)?$"
     },
     "author": {
       "type": "string",
       "description": "作者或工作室名称",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 80
     },
     "minAppVersion": {
       "type": "string",
       "description": "最低兼容应用版本 (如 '1.0.0')",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.-]+)?$",
       "default": "1.0.0"
     },
     "min_engine_version": {
       "type": "string",
-      "description": "最低兼容渲染引擎版本"
+      "description": "最低兼容渲染引擎版本",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.-]+)?$"
     },
     "description": {
       "type": "string",
-      "description": "皮肤简介与设计流派特色"
+      "description": "皮肤简介与设计流派特色",
+      "maxLength": 300
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 50 },
+        "author": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "preview": { "$ref": "#/definitions/safeAssetRef" }
+      }
     },
     "navigation": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "default_view": {
-          "type": "string",
+          "$ref": "#/definitions/viewId",
           "default": "month"
         },
         "supported_views": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": { "$ref": "#/definitions/viewId" },
+          "minItems": 1,
+          "uniqueItems": true,
           "default": ["day", "week", "month", "year"]
         },
         "switcher_ui": {
@@ -68,12 +250,13 @@
           "description": "视图层级间手势或双击跳转路由声明",
           "additionalProperties": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
-              "source": { "type": "string" },
-              "target": { "type": "string" },
+              "source": { "$ref": "#/definitions/viewId" },
+              "target": { "$ref": "#/definitions/viewId" },
               "trigger": { "type": "string", "enum": ["click", "dblclick"], "default": "dblclick" }
             },
-            "required": ["target"]
+            "required": ["source", "target"]
           }
         }
       }
@@ -81,74 +264,14 @@
     "views": {
       "type": "object",
       "description": "各视图时空拓扑映射配置",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "topology": {
-            "type": "object",
-            "required": ["type"],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": ["linear_grid", "radial_ring", "free_board"],
-                "description": "宿主画布提前硬编码的拓扑驱动模式（皮肤唯一允许使用的硬编码契约）"
-              },
-              "radius_px": { "type": "number" },
-              "center_offset": {
-                "type": "array",
-                "items": { "type": "number" },
-                "minItems": 2,
-                "maxItems": 2
-              }
-            }
-          },
-          "viewport": {
-            "type": "object",
-            "properties": {
-              "pannable": { "type": "boolean", "default": true },
-              "zoomable": { "type": "boolean", "default": true }
-            }
-          },
-          "navigation_jump": {
-            "type": "object",
-            "description": "本视图内的双击或手势层级跳转声明",
-            "properties": {
-              "trigger": { "type": "string", "enum": ["click", "dblclick"], "default": "dblclick" },
-              "target_view": { "type": "string", "enum": ["day", "week", "month", "year"] },
-              "enabled": { "type": "boolean", "default": true }
-            },
-            "required": ["target_view"]
-          },
-          "preview": {
-            "type": "object",
-            "properties": {
-              "layout_archetype": {
-                "type": "string",
-                "enum": ["linear_flow", "stack_overlap", "freeform_canvas"],
-                "default": "linear_flow"
-              },
-              "interactive_preview": {
-                "type": "object",
-                "properties": {
-                  "trigger": { "type": "string", "enum": ["click", "hover_and_focus", "always_visible"] },
-                  "anchor_mode": { "type": "string" },
-                  "teleport": { "type": "boolean" },
-                  "toggle_on_reclick": { "type": "boolean", "default": true },
-                  "animation": { "type": "string" }
-                }
-              },
-              "event_preview": { "type": "object" },
-              "day_preview": { "type": "object" },
-              "month_preview": { "type": "object" }
-            }
-          }
-        }
-      }
+      "propertyNames": { "$ref": "#/definitions/viewId" },
+      "additionalProperties": { "$ref": "#/definitions/viewDefinition" }
     },
     "tokens": {
       "type": "object",
       "description": "CSS 变量设计令牌集合",
-      "additionalProperties": { "type": "string" }
+      "propertyNames": { "pattern": "^--[a-zA-Z0-9_-]+$" },
+      "additionalProperties": { "type": "string", "maxLength": 512 }
     },
     "css_override": {
       "type": "string",

@@ -1,4 +1,5 @@
 {
+  "$schema": "https://blocko.app/schemas/skin-manifest-v4.7.json",
   "id": "parchment-scrapbook",
   "bundle_id": "com.blocko.skin.parchment-scrapbook",
   "name": "复古手账 · 撕纸便签",
@@ -6,16 +7,127 @@
   "author": "Vintage Paper Studio",
   "minAppVersion": "1.0.0",
   "description": "复古手账便签风格，微倾斜纸张展开动效、虚线缝合边与暖琥珀印章质感",
-  "tokens": {},
+  "meta": {
+    "name": "复古手账 · 撕纸便签",
+    "author": "Vintage Paper Studio",
+    "description": "复古手账便签风格，微倾斜纸张展开动效、虚线缝合边与暖琥珀印章质感",
+    "preview": "preview.svg"
+  },
+  "tokens": {
+    "--bg": "#fbf8f1",
+    "--card-bg": "#fffdf9",
+    "--card-border": "#e7dfcb",
+    "--card-shadow": "0 6px 18px rgba(180, 83, 9, 0.06)",
+    "--text-main": "#292524",
+    "--text-sub": "#78716c",
+    "--text-muted": "#a8a29e",
+    "--primary": "#b45309",
+    "--primary-hover": "#92400e",
+    "--accent": "#d97706",
+    "--today-bg": "#fef3c7",
+    "--today-border": "#b45309",
+    "--cell-bg": "#ffffff",
+    "--cell-hover": "#fdfaf2",
+    "--timeline-border": "#ece5d4",
+    "--slice-bg": "#fef3c7",
+    "--switcher-bg": "#e7dfcb",
+    "--weekend-color": "#b45309",
+    "--solar-term-color": "#92400e",
+    "--badge-rest-bg": "#ecfccb",
+    "--badge-rest-text": "#3f6212",
+    "--badge-work-bg": "#fee2e2",
+    "--badge-work-text": "#991b1b",
+    "--cat-work-bg": "rgba(180, 83, 9, 0.15)",
+    "--cat-work-border": "#b45309",
+    "--cat-life-bg": "rgba(101, 163, 13, 0.15)",
+    "--cat-life-border": "#65a30d",
+    "--cat-dev-bg": "rgba(147, 51, 234, 0.15)",
+    "--cat-dev-border": "#9333ea",
+    "--cat-health-bg": "rgba(217, 119, 6, 0.15)",
+    "--cat-health-border": "#d97706",
+    "--bg-canvas": "#fbf8f1",
+    "--bg-surface": "#fffdf9",
+    "--bg-surface-hover": "#fdfaf2",
+    "--bg-muted": "#e7dfcb",
+    "--text-primary": "#292524",
+    "--text-secondary": "#78716c",
+    "--border-subtle": "#ece5d4",
+    "--border-strong": "#d6caa9",
+    "--accent-primary": "#b45309",
+    "--accent-primary-hover": "#92400e",
+    "--accent-text": "#fffdf9",
+    "--status-rest": "#3f6212",
+    "--status-work": "#991b1b",
+    "--status-indicator": "#b45309",
+    "--shadow-sm": "0 2px 6px rgba(180, 83, 9, 0.06)",
+    "--shadow-md": "0 6px 18px rgba(180, 83, 9, 0.08)",
+    "--shadow-lg": "0 12px 28px rgba(180, 83, 9, 0.12)"
+  },
   "navigation": {
     "default_view": "month",
     "supported_views": ["day", "week", "month", "year"],
+    "switcher_ui": "system_minimal",
     "jumps": {
       "year_to_month": { "source": "year", "target": "month", "trigger": "dblclick" },
-      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" }
+      "month_to_day": { "source": "month", "target": "day", "trigger": "dblclick" },
+      "week_to_day": { "source": "week", "target": "day", "trigger": "dblclick" }
     }
   },
   "views": {
+    "day": {
+      "topology": { "type": "free_board" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "preview": {
+        "layout_archetype": "stack_overlap",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        }
+      }
+    },
+    "week": {
+      "topology": { "type": "free_board" },
+      "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
+      "navigation_jump": {
+        "trigger": "dblclick",
+        "target_view": "day",
+        "enabled": true
+      },
+      "preview": {
+        "layout_archetype": "stack_overlap",
+        "interactive_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "event_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        }
+      }
+    },
     "month": {
       "topology": { "type": "free_board" },
       "viewport": { "pannable": true, "pan_bounds": "unlimited", "zoomable": true },
@@ -67,6 +179,20 @@
           "animation": "parchment-dock-unfold"
         },
         "month_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "day_preview": {
+          "trigger": "click",
+          "anchor_mode": "viewport_dock",
+          "teleport": true,
+          "toggle_on_reclick": true,
+          "animation": "parchment-dock-unfold"
+        },
+        "event_preview": {
           "trigger": "click",
           "anchor_mode": "viewport_dock",
           "teleport": true,

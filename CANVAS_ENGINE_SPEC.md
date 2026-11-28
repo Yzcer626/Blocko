@@ -1,6 +1,6 @@
 # 时块 (Blocko) 画布引擎与皮肤协议承载规范 (v2.0)
 > **Canvas Engine & Skin Protocol Mounting Specification**  
-> 对应协议基准：[`SKIN_PROTOCOL_SPEC.md`](file:///d:/Temp/calendar/SKIN_PROTOCOL_SPEC.md) (v4.6)  
+> 对应协议基准：[`SKIN_PROTOCOL_SPEC.md`](./SKIN_PROTOCOL_SPEC.md) (v4.7)  
 > 适用工程：`@blocko/core`, `@blocko/ui` (或 `@blocko/web` / `@blocko/desktop`)
 
 ---

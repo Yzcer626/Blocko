@@ -43,8 +43,8 @@ export const APP_TEMPLATE_HTML = `
       </div>
     </header>
 
-    <main class="blocko-main" id="blocko-main" data-preview-active="false">
-      <section class="blocko-card calendar-workspace">
+    <main class="blocko-main" id="blocko-main" data-preview-active="false" data-preview-state="closed">
+      <section class="blocko-card calendar-workspace blocko-canvas-viewport" id="blocko-canvas-viewport" data-skin-id="default-light" data-view-id="month" data-topology-type="linear_grid">
         <!-- Month View Container -->
         <div id="view-container-month" class="view-container active">
           <div class="weekdays-bar">
@@ -78,7 +78,7 @@ export const APP_TEMPLATE_HTML = `
       </section>
 
       <!-- Skin-Driven Global Preview Host conforming to SKIN_PROTOCOL_SPEC v4.7 -->
-      <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite"></div>
+      <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite" data-preview-active="false" data-preview-state="closed"></div>
     </main>
 
     <!-- Event Modal (Create / Edit) -->
@@ -194,8 +194,22 @@ export const APP_TEMPLATE_HTML = `
             <strong>精心调配的视觉风格与主题色彩</strong>
             <p>提供多种精美视觉风格与配色方案，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
           </div>
+          <div id="skin-store-error" class="skin-store-error" role="alert" style="display: none;"></div>
           <div id="skin-store-grid" class="skin-store-grid">
             <!-- Dynamically populated from BUILTIN_SKINS -->
+          </div>
+          <div class="skin-import-section">
+            <div class="skin-import-header">
+              <strong>导入自定义皮肤清单 (Zero-Code Sandbox)</strong>
+              <label class="btn btn-ghost skin-import-file-label">
+                选择 JSON 文件
+                <input type="file" id="skin-import-file" accept=".json,application/json" style="display: none;" />
+              </label>
+            </div>
+            <textarea id="skin-import-json" class="form-textarea skin-import-textarea" rows="3" placeholder="粘贴经签名的 manifest.json 或皮肤包 JSON（经 SkinSecurityScanner 沙箱校验后安全加载）"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+              <button type="button" id="btn-import-skin-json" class="btn btn-primary">校验并导入皮肤</button>
+            </div>
           </div>
         </div>
       </div>

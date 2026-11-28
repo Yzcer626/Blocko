@@ -48,8 +48,8 @@ export const DESKTOP_TEMPLATE_HTML = `
         </div>
       </header>
 
-      <main class="desktop-main">
-        <section class="desktop-card calendar-workspace">
+      <main class="desktop-main blocko-main" id="blocko-main" data-preview-active="false" data-preview-state="closed">
+        <section class="desktop-card calendar-workspace blocko-canvas-viewport" id="blocko-canvas-viewport" data-skin-id="default-light" data-view-id="month" data-topology-type="linear_grid">
           <!-- Month View -->
           <div id="view-container-month" class="view-container active">
             <div class="weekdays-bar">
@@ -82,27 +82,8 @@ export const DESKTOP_TEMPLATE_HTML = `
           </div>
         </section>
 
-        <aside class="desktop-sidebar">
-          <div class="desktop-card details-card">
-            <div class="card-header">
-              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <h3>选中日期历法详情</h3>
-            </div>
-            <div id="selected-day-details" class="details-content">
-              点击左侧日期查看农历、节气与国务院节假日调休状态。
-            </div>
-          </div>
-
-          <div class="desktop-card agenda-card">
-            <div class="card-header">
-              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-              <h3 id="agenda-card-title">日程列表</h3>
-            </div>
-            <div id="selected-day-events" class="day-events-list">
-              暂无日程
-            </div>
-          </div>
-        </aside>
+        <!-- Skin-Driven Global Preview Host conforming to SKIN_PROTOCOL_SPEC v4.7 -->
+        <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite" data-preview-active="false" data-preview-state="closed"></div>
       </main>
 
       <!-- Event Modal -->
@@ -217,7 +198,21 @@ export const DESKTOP_TEMPLATE_HTML = `
               <strong>精心调配的视觉风格与主题色彩</strong>
               <p>跨端共享官方标准皮肤包，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
             </div>
+            <div id="skin-store-error" class="skin-store-error" role="alert" style="display: none;"></div>
             <div id="skin-store-grid" class="skin-store-grid"></div>
+            <div class="skin-import-section">
+              <div class="skin-import-header">
+                <strong>导入自定义皮肤清单 (Zero-Code Sandbox)</strong>
+                <label class="btn btn-ghost skin-import-file-label">
+                  选择 JSON 文件
+                  <input type="file" id="skin-import-file" accept=".json,application/json" style="display: none;" />
+                </label>
+              </div>
+              <textarea id="skin-import-json" class="form-textarea skin-import-textarea" rows="3" placeholder="粘贴经签名的 manifest.json 或皮肤包 JSON（经 SkinSecurityScanner 沙箱校验后安全加载）"></textarea>
+              <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" id="btn-import-skin-json" class="btn btn-primary">校验并导入皮肤</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

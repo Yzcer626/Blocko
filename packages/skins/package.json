@@ -18,8 +18,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@blocko/core": "workspace:*",
-    "@blocko/ui": "workspace:*"
+    "@blocko/core": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.6",

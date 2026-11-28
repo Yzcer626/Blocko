@@ -13,39 +13,56 @@ export interface ColumnAllocatedItem extends TimelineEventItem {
 
 /**
  * Adaptive overlapping column allocation algorithm:
- * Dynamically splits concurrent events into side-by-side columns
+ * Dynamically splits concurrent events (including zero-duration milestones) into side-by-side columns
  */
 export function layoutOverlappingTimeline(events: TimelineEventItem[]): ColumnAllocatedItem[] {
   if (events.length === 0) return [];
 
-  // Sort primarily by startMinute, secondarily by duration descending
-  const sorted = [...events].sort((a, b) => {
+  // Normalize and clamp coordinates into [0, 1440] with endMinute >= startMinute
+  const normalized = events.map(ev => {
+    const clampedStart = Math.max(0, Math.min(1440, ev.startMinute));
+    const clampedEnd = Math.max(clampedStart, Math.min(1440, ev.endMinute));
+    return {
+      ...ev,
+      startMinute: clampedStart,
+      endMinute: clampedEnd
+    };
+  });
+
+  // Sort primarily by startMinute ascending, secondarily by duration descending
+  const sorted = [...normalized].sort((a, b) => {
     if (a.startMinute !== b.startMinute) {
       return a.startMinute - b.startMinute;
     }
     return (b.endMinute - b.startMinute) - (a.endMinute - a.startMinute);
   });
 
-  // Group into overlapping clusters
+  // Group into overlapping connected-component clusters
   const clusters: TimelineEventItem[][] = [];
   let currentCluster: TimelineEventItem[] = [];
-  let clusterEnd = -1;
+  let clusterEnd = -Infinity;
+  let clusterHasZeroPointAtEnd = false;
 
   for (const event of sorted) {
-    if (currentCluster.length === 0) {
+    const isZeroPoint = event.startMinute === event.endMinute;
+    const overlapsCluster =
+      currentCluster.length === 0 ||
+      event.startMinute < clusterEnd ||
+      (isZeroPoint && clusterHasZeroPointAtEnd && event.startMinute === clusterEnd);
+
+    if (overlapsCluster) {
       currentCluster.push(event);
-      clusterEnd = event.endMinute;
-    } else {
-      if (event.startMinute < clusterEnd) {
-        // Overlaps with current cluster
-        currentCluster.push(event);
-        clusterEnd = Math.max(clusterEnd, event.endMinute);
-      } else {
-        // New disjoint cluster
-        clusters.push(currentCluster);
-        currentCluster = [event];
+      if (event.endMinute > clusterEnd) {
         clusterEnd = event.endMinute;
+        clusterHasZeroPointAtEnd = isZeroPoint;
+      } else if (event.endMinute === clusterEnd && isZeroPoint) {
+        clusterHasZeroPointAtEnd = true;
       }
+    } else {
+      clusters.push(currentCluster);
+      currentCluster = [event];
+      clusterEnd = event.endMinute;
+      clusterHasZeroPointAtEnd = isZeroPoint;
     }
   }
   if (currentCluster.length > 0) {
@@ -58,22 +75,28 @@ export function layoutOverlappingTimeline(events: TimelineEventItem[]): ColumnAl
   for (let cIdx = 0; cIdx < clusters.length; cIdx++) {
     const cluster = clusters[cIdx]!;
     const clusterId = `cluster_${cluster[0]?.startMinute ?? 0}_${cIdx}`;
-    const columns: number[] = []; // tracks the endMinute of event in column i
+    const columns: Array<{ endMinute: number; isZeroPoint: boolean }> = [];
     const allocatedInCluster: { event: TimelineEventItem; col: number }[] = [];
 
     for (const ev of cluster) {
+      const isZeroPoint = ev.startMinute === ev.endMinute;
       let placedCol = -1;
+
       for (let i = 0; i < columns.length; i++) {
-        const colEnd = columns[i];
-        if (colEnd !== undefined && ev.startMinute >= colEnd) {
-          columns[i] = ev.endMinute;
+        const col = columns[i]!;
+        const canReuse =
+          isZeroPoint && col.isZeroPoint
+            ? col.endMinute < ev.startMinute
+            : col.endMinute <= ev.startMinute;
+        if (canReuse) {
+          columns[i] = { endMinute: ev.endMinute, isZeroPoint };
           placedCol = i;
           break;
         }
       }
       if (placedCol === -1) {
         placedCol = columns.length;
-        columns.push(ev.endMinute);
+        columns.push({ endMinute: ev.endMinute, isZeroPoint });
       }
       allocatedInCluster.push({ event: ev, col: placedCol });
     }

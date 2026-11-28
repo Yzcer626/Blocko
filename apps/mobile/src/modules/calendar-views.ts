@@ -5,21 +5,34 @@ import {
   TimelineEventItem,
   ColumnAllocatedItem,
   PolarGeometryEngine,
+  renderDayPreviewDOM,
+  renderMonthPreviewDOM,
+  renderEventPreviewDOM,
+  renderSliceDOM,
+  type DayPreviewContext,
+  type MonthPreviewContext,
   type MonthMatrixCell,
   type YearMonthSummary
 } from '@blocko/ui';
+import type { EventSlice, SkinManifest, TopologyMode } from '@blocko/core';
 import {
   CalendarEvent,
   getLunarDateInfo,
-  getHolidayStatus
+  getHolidayStatus,
+  buildSlotSlices,
+  TemporalEntity
 } from '@blocko/core';
 import {
   CalendarAppContext,
+  ActivePreviewState,
   getEventsForDay,
   formatMinutesToTime,
   getCategoryColor,
   getWeekRange
 } from './calendar-state';
+import { saveStoredEvents } from './event-store';
+import { getSkinById, defaultLightSkin } from '../adapters/builtin-skins';
+import { resolveViewTopology } from './skin-settings';
 
 export interface MobileViewHandlers {
   onSelectDate: (dateKey: string, y: number, m: number, d: number) => void;
@@ -95,40 +108,51 @@ export function createMonthCellElement(
   handlers: MobileViewHandlers
 ): HTMLElement {
   const cellEl = document.createElement('div');
-  cellEl.className = `m-cell ${!cell.isCurrentMonth ? 'other' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+  cellEl.className = `m-cell blocko-slot ${!cell.isCurrentMonth ? 'other' : ''} ${cell.isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`;
+  cellEl.setAttribute('data-slot-id', cell.dateKey);
 
-  let badgeHtml = '';
   if (cell.holiday) {
-    badgeHtml = cell.holiday.isWork
-      ? `<span class="m-badge work">班</span>`
-      : `<span class="m-badge rest">休</span>`;
+    const badgeEl = document.createElement('span');
+    badgeEl.className = `m-badge ${cell.holiday.isWork ? 'work' : 'rest'}`;
+    badgeEl.textContent = cell.holiday.isWork ? '班' : '休';
+    cellEl.appendChild(badgeEl);
   }
 
-  const dayEvts = getEventsForDay(events, cell.dateKey);
-  const dotHtml = dayEvts.length > 0 ? `<span class="m-cell-dot"></span>` : '';
+  const dayStrong = document.createElement('strong');
+  dayStrong.textContent = String(cell.day);
+  cellEl.appendChild(dayStrong);
 
-  // 只有节日当天才显示节日全名，其余放假调休天不显示
+  const dayEvts = getEventsForDay(events, cell.dateKey);
   const cellFestivals: string[] = cell.lunar.festivals || [];
   const hasFestival = cellFestivals.length > 0;
   const hasTerm = Boolean(cell.lunar.solarTerm);
 
-  let lunarText: string = cell.displayLunarText || '';
-  let lunarClass = 'm-lunar';
+  const lunarSpan = document.createElement('span');
   if (hasFestival && cellFestivals[0]) {
+    lunarSpan.className = 'm-lunar festival';
     const fName = cellFestivals[0];
-    // 节日全名显示，若长于3个字（如“全民国防教育日”），截取前3字并加上专属下省略号“...”
-    lunarText = fName.length > 3 ? `${fName.slice(0, 3)}<span class="m-dots">...</span>` : fName;
-    lunarClass = 'm-lunar festival';
-  } else if (hasTerm) {
-    lunarClass = 'm-lunar term';
+    if (fName.length > 3) {
+      const prefix = document.createElement('span');
+      prefix.textContent = fName.slice(0, 3);
+      lunarSpan.appendChild(prefix);
+      const dots = document.createElement('span');
+      dots.className = 'm-dots';
+      dots.textContent = '...';
+      lunarSpan.appendChild(dots);
+    } else {
+      lunarSpan.textContent = fName;
+    }
+  } else {
+    lunarSpan.className = hasTerm ? 'm-lunar term' : 'm-lunar';
+    lunarSpan.textContent = cell.displayLunarText || '';
   }
+  cellEl.appendChild(lunarSpan);
 
-  cellEl.innerHTML = `
-    ${badgeHtml}
-    <strong>${cell.day}</strong>
-    <span class="${lunarClass}">${lunarText}</span>
-    ${dotHtml}
-  `;
+  if (dayEvts.length > 0) {
+    const dot = document.createElement('span');
+    dot.className = 'm-cell-dot';
+    cellEl.appendChild(dot);
+  }
 
   if (isCurrent) {
     cellEl.addEventListener('click', () => {
@@ -278,9 +302,298 @@ function createSvgElement<T extends SVGElement = SVGElement>(tag: string): T {
   return (typeof document !== 'undefined' ? document.createElement(tag) : {}) as unknown as T;
 }
 
+let mobilePreviewOpenTimer: ReturnType<typeof setTimeout> | null = null;
+let mobilePreviewCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function toTemporalEntity(e: CalendarEvent): TemporalEntity {
+  const catColor = getCategoryColor(e.category_id || 'work');
+  const entity: TemporalEntity = {
+    id: e.id,
+    title: e.title,
+    start_at: e.start_timestamp,
+    end_at: e.end_timestamp,
+    is_all_day: e.is_all_day,
+    status: e.status === 'COMPLETED' ? 'completed' : e.status === 'CANCELLED' ? 'cancelled' : 'pending',
+    priority: 0,
+    color: catColor.border,
+    tags: [e.category_id || 'work'],
+    metadata: {
+      rrule: e.rrule,
+      reminders: e.reminders,
+      notes: e.notes
+    }
+  };
+  if (e.notes) entity.excerpt = e.notes;
+  return entity;
+}
+
+export function getActiveSkinManifest(ctx: CalendarAppContext): SkinManifest {
+  if (ctx.activeSkinManifest) return ctx.activeSkinManifest;
+  const domSkinId =
+    typeof document !== 'undefined' ? document?.documentElement?.getAttribute?.('data-skin') : null;
+  const skinId =
+    ctx.activeSkinId ||
+    domSkinId ||
+    (typeof localStorage !== 'undefined' ? localStorage.getItem('blocko_mobile_skin_id') : null) ||
+    'default-light';
+  return getSkinById(skinId)?.manifest || defaultLightSkin.manifest;
+}
+
+export function getActiveViewTopology(ctx: CalendarAppContext, view = ctx.currentView): TopologyMode {
+  return resolveViewTopology(getActiveSkinManifest(ctx), view || 'month');
+}
+
 export function isRadialRingSkin(ctx: CalendarAppContext): boolean {
-  return ctx.activeSkinId === 'astrolabe-compass' ||
-    (typeof document !== 'undefined' && Boolean(document?.documentElement?.getAttribute?.('data-skin') === 'astrolabe-compass'));
+  return getActiveViewTopology(ctx, ctx.currentView || 'month') === 'radial_ring';
+}
+
+export function retractMobilePreview(
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers,
+  options?: { immediate?: boolean }
+) {
+  if (mobilePreviewOpenTimer) {
+    clearTimeout(mobilePreviewOpenTimer);
+    mobilePreviewOpenTimer = null;
+  }
+  const host = typeof document !== 'undefined' ? document.getElementById('blocko-global-preview-host') : null;
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-slot-preview-active="true"]').forEach((el) => {
+      el.setAttribute('data-slot-preview-active', 'false');
+    });
+    document.querySelectorAll('[data-month-preview-active="true"]').forEach((el) => {
+      el.setAttribute('data-month-preview-active', 'false');
+    });
+  }
+  if (options?.immediate || !host || !ctx.activePreview) {
+    if (mobilePreviewCloseTimer) {
+      clearTimeout(mobilePreviewCloseTimer);
+      mobilePreviewCloseTimer = null;
+    }
+    ctx.activePreview = null;
+    if (host) {
+      host.setAttribute('data-preview-active', 'false');
+      host.setAttribute('data-preview-state', 'closed');
+      host.removeAttribute('data-preview-level');
+      host.removeAttribute('data-anchor-mode');
+      host.replaceChildren();
+    }
+    return;
+  }
+
+  host.setAttribute('data-preview-state', 'closing');
+  if (mobilePreviewCloseTimer) clearTimeout(mobilePreviewCloseTimer);
+  mobilePreviewCloseTimer = setTimeout(() => {
+    ctx.activePreview = null;
+    host.setAttribute('data-preview-active', 'false');
+    host.setAttribute('data-preview-state', 'closed');
+    host.removeAttribute('data-preview-level');
+    host.removeAttribute('data-anchor-mode');
+    host.replaceChildren();
+    mobilePreviewCloseTimer = null;
+    handlers.onRefreshView();
+  }, 210);
+}
+
+function getMobilePreviewSpec(manifest: SkinManifest, view: CalendarAppContext['currentView'], level: 'day' | 'month' | 'event') {
+  const viewCfg = manifest.views?.[view] as Record<string, any> | undefined;
+  if (!viewCfg) return undefined;
+  const previewRoot = viewCfg.preview as Record<string, any> | undefined;
+  if (level === 'day') {
+    return previewRoot?.day_preview ?? viewCfg.day_preview ?? previewRoot?.interactive_preview ?? previewRoot;
+  }
+  if (level === 'month') {
+    return previewRoot?.month_preview ?? viewCfg.month_preview ?? previewRoot?.interactive_preview ?? previewRoot;
+  }
+  return previewRoot?.event_preview ?? viewCfg.event_preview ?? previewRoot?.interactive_preview ?? previewRoot;
+}
+
+export function openMobilePreview(
+  ctx: CalendarAppContext,
+  preview: NonNullable<ActivePreviewState>,
+  handlers: MobileViewHandlers
+) {
+  const host = typeof document !== 'undefined' ? document.getElementById('blocko-global-preview-host') : null;
+  if (!host) return;
+  const manifest = getActiveSkinManifest(ctx);
+  const cfg = getMobilePreviewSpec(manifest, ctx.currentView, preview.type);
+  if (cfg?.enabled === false) return;
+
+  if (mobilePreviewOpenTimer) clearTimeout(mobilePreviewOpenTimer);
+  if (mobilePreviewCloseTimer) clearTimeout(mobilePreviewCloseTimer);
+
+  ctx.activePreview = preview;
+  const anchorMode = cfg?.anchor_mode || 'drawer_bottom';
+  const offsetX =
+    Array.isArray(cfg?.offset) && typeof cfg.offset[0] === 'number'
+      ? cfg.offset[0]
+      : typeof cfg?.offset?.x === 'number'
+        ? cfg.offset.x
+        : 0;
+  const offsetY =
+    Array.isArray(cfg?.offset) && typeof cfg.offset[1] === 'number'
+      ? cfg.offset[1]
+      : typeof cfg?.offset?.y === 'number'
+        ? cfg.offset.y
+        : 0;
+
+  host.setAttribute('data-preview-active', 'true');
+  host.setAttribute('data-preview-state', 'opening');
+  host.setAttribute('data-preview-level', preview.type);
+  host.setAttribute('data-anchor-mode', anchorMode);
+  host.style.setProperty('--anchor-offset-x', `${offsetX}px`);
+  host.style.setProperty('--anchor-offset-y', `${offsetY}px`);
+
+  if (preview.type === 'day') {
+    document.querySelectorAll(`[data-slot-id="${preview.dateKey}"]`).forEach((el) => {
+      el.setAttribute('data-slot-preview-active', 'true');
+    });
+  } else if (preview.type === 'month') {
+    document.querySelectorAll(`[data-month="${preview.month}"]`).forEach((el) => {
+      el.setAttribute('data-month-preview-active', 'true');
+    });
+  }
+
+  mobilePreviewOpenTimer = setTimeout(() => {
+    if (ctx.activePreview && host.getAttribute('data-preview-state') === 'opening') {
+      host.setAttribute('data-preview-state', 'active');
+    }
+    mobilePreviewOpenTimer = null;
+  }, 16);
+
+  renderMobilePreviewHost(ctx, handlers);
+}
+
+export function renderMobilePreviewHost(ctx: CalendarAppContext, handlers: MobileViewHandlers) {
+  const host = typeof document !== 'undefined' ? document.getElementById('blocko-global-preview-host') : null;
+  if (!host) return;
+  if (!ctx.activePreview) {
+    if (host.getAttribute('data-preview-state') !== 'closing') {
+      host.setAttribute('data-preview-active', 'false');
+      host.setAttribute('data-preview-state', 'closed');
+      host.removeAttribute('data-preview-level');
+      host.replaceChildren();
+    }
+    return;
+  }
+
+  if (ctx.activePreview.type === 'event') {
+    const evt = ctx.events.find((x) => x.id === (ctx.activePreview as { type: 'event'; eventId: string }).eventId);
+    if (!evt) {
+      retractMobilePreview(ctx, handlers, { immediate: true });
+      return;
+    }
+    const sDate = new Date(evt.start_timestamp);
+    const eDate = new Date(evt.end_timestamp);
+    const timeStr = evt.is_all_day
+      ? `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} 全天`
+      : `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
+
+    const slice: EventSlice = {
+      slice_id: `${evt.id}_slice`,
+      entity: toTemporalEntity(evt),
+      phase: 'single',
+      is_main: true,
+      tense: 'now',
+      progress: '1/1',
+      geometry: {
+        start_ratio: 0,
+        duration_ratio: 1,
+        lane_index: 0,
+        lane_total: 1,
+        time_text: timeStr
+      }
+    };
+
+    const dom = renderEventPreviewDOM(slice, {
+      onClose: () => retractMobilePreview(ctx, handlers),
+      onOpenEdit: () => {
+        retractMobilePreview(ctx, handlers, { immediate: true });
+        handlers.onOpenEditModal(evt);
+      },
+      onToggleStatus: () => {
+        evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+        saveStoredEvents(ctx.events);
+        handlers.onRefreshView();
+      },
+      onDelete: () => {
+        ctx.events = ctx.events.filter((x) => x.id !== evt.id);
+        saveStoredEvents(ctx.events);
+        retractMobilePreview(ctx, handlers);
+      }
+    });
+    host.replaceChildren(dom);
+  } else if (ctx.activePreview.type === 'month') {
+    const { year, month } = ctx.activePreview;
+    const monthId = `${year}-${String(month).padStart(2, '0')}`;
+    const startOfMonth = new Date(year, month - 1, 1).getTime();
+    const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999).getTime();
+    const monthEvents = ctx.events.filter(
+      (e) =>
+        (e.start_timestamp >= startOfMonth && e.start_timestamp <= endOfMonth) ||
+        (e.end_timestamp >= startOfMonth && e.end_timestamp <= endOfMonth)
+    );
+    const completedCount = monthEvents.filter((e) => e.status === 'COMPLETED').length;
+    const slices: EventSlice[] = monthEvents.map((e) => ({
+      slice_id: `${e.id}_slice`,
+      entity: toTemporalEntity(e),
+      phase: 'single',
+      is_main: true,
+      tense: 'now',
+      progress: '1/1',
+      geometry: { start_ratio: 0, duration_ratio: 1, lane_index: 0, lane_total: 1, time_text: '' }
+    }));
+    const monthCtx: MonthPreviewContext = {
+      monthId,
+      year,
+      month,
+      totalEvents: monthEvents.length,
+      completedEvents: completedCount,
+      events: slices
+    };
+    const dom = renderMonthPreviewDOM(monthCtx, {
+      onClose: () => retractMobilePreview(ctx, handlers),
+      onOpenEdit: (slice) => {
+        const raw = ctx.events.find((x) => x.id === slice.entity.id);
+        if (raw) {
+          retractMobilePreview(ctx, handlers, { immediate: true });
+          handlers.onOpenEditModal(raw);
+        }
+      }
+    });
+    host.replaceChildren(dom);
+  } else if (ctx.activePreview.type === 'day') {
+    const [y, m, d] = ctx.activePreview.dateKey.split('-').map(Number);
+    if (!y || !m || !d) return;
+    const lunar = getLunarDateInfo(y, m, d);
+    const holiday = getHolidayStatus(y, m, d);
+    const dayEvts = getEventsForDay(ctx.events, ctx.activePreview.dateKey);
+    const slotStart = new Date(y, m - 1, d, 0, 0, 0).getTime();
+    const slotEnd = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+    const slotCtx = buildSlotSlices(ctx.activePreview.dateKey, slotStart, slotEnd, dayEvts.map(toTemporalEntity));
+    const dayCtx: DayPreviewContext = {
+      slotId: ctx.activePreview.dateKey,
+      dateKey: ctx.activePreview.dateKey,
+      lunarText: `${lunar.lunarMonthChinese}${lunar.lunarDayChinese}`,
+      ganZhiYear: `${lunar.yearGanZhi}年`,
+      shengXiao: lunar.yearShengXiao,
+      solarTerm: lunar.solarTerm || undefined,
+      holidayText: holiday ? `${holiday.name} (${holiday.isWork ? '需调休补班' : '法定公休放假'})` : undefined,
+      isWorkAdjust: holiday?.isWork,
+      events: slotCtx.events
+    };
+    const dom = renderDayPreviewDOM(dayCtx, {
+      onClose: () => retractMobilePreview(ctx, handlers),
+      onOpenEdit: (slice) => {
+        const raw = ctx.events.find((x) => x.id === slice.entity.id);
+        if (raw) {
+          retractMobilePreview(ctx, handlers, { immediate: true });
+          handlers.onOpenEditModal(raw);
+        }
+      }
+    });
+    host.replaceChildren(dom);
+  }
 }
 
 export function renderAstrolabeAgendaCard(
@@ -292,25 +605,37 @@ export function renderAstrolabeAgendaCard(
   handlers: MobileViewHandlers
 ) {
   try {
-    cardEl.innerHTML = '';
+    cardEl.replaceChildren();
     const [y, m, d] = dateKey.split('-').map(Number);
     const lunar = getLunarDateInfo(y!, m!, d!);
     const holiday = getHolidayStatus(y!, m!, d!);
 
     const header = document.createElement('div');
     header.className = 'astrolabe-agenda-header';
-    const holidayBadge = holiday
-      ? `<span style="font-size: 9.5px; padding: 1px 4px; border-radius: 4px; background: ${holiday.isWork ? 'rgba(244, 63, 94, 0.2)' : 'rgba(52, 211, 153, 0.2)'}; color: ${holiday.isWork ? '#fda4af' : '#6ee7b7'}; margin-left: 4px;">${holiday.isWork ? '班' : '休'}</span>`
-      : '';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'astrolabe-agenda-title';
 
-    header.innerHTML = `
-      <div class="astrolabe-agenda-title">
-        <span style="font-size: 13px; color: #38bdf8;">✦</span>
-        <span>${m}月${d}日${titleSuffix ? ' · ' + titleSuffix : ''}</span>
-        ${holidayBadge}
-      </div>
-      <div class="astrolabe-agenda-sub">${lunar.lunarMonthChinese}${lunar.lunarDayChinese} · ${lunar.solarTerm || lunar.yearGanZhi + '年'}</div>
-    `;
+    const star = document.createElement('span');
+    star.style.cssText = 'font-size: 13px; color: var(--accent-soft, #38bdf8);';
+    star.textContent = '✦';
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = `${m}月${d}日${titleSuffix ? ` · ${titleSuffix}` : ''}`;
+    titleWrap.appendChild(star);
+    titleWrap.appendChild(dateSpan);
+
+    if (holiday) {
+      const holBadge = document.createElement('span');
+      holBadge.style.cssText = `font-size: 9.5px; padding: 1px 4px; border-radius: 4px; margin-left: 4px; background: ${holiday.isWork ? 'rgba(244, 63, 94, 0.2)' : 'rgba(52, 211, 153, 0.2)'}; color: ${holiday.isWork ? '#fda4af' : '#6ee7b7'};`;
+      holBadge.textContent = holiday.isWork ? '班' : '休';
+      titleWrap.appendChild(holBadge);
+    }
+
+    const subEl = document.createElement('div');
+    subEl.className = 'astrolabe-agenda-sub';
+    subEl.textContent = `${lunar.lunarMonthChinese}${lunar.lunarDayChinese} · ${lunar.solarTerm || `${lunar.yearGanZhi}年`}`;
+
+    header.appendChild(titleWrap);
+    header.appendChild(subEl);
     cardEl.appendChild(header);
 
     const evts = getEventsForDay(ctx.events, dateKey);
@@ -333,16 +658,30 @@ export function renderAstrolabeAgendaCard(
         const sTime = evt.is_all_day ? '全天' : `${String(sD.getHours()).padStart(2, '0')}:${String(sD.getMinutes()).padStart(2, '0')}`;
         const eTime = evt.is_all_day ? '' : ` - ${String(eD.getHours()).padStart(2, '0')}:${String(eD.getMinutes()).padStart(2, '0')}`;
 
-        itemEl.innerHTML = `
-          <div style="flex: 1; min-width: 0;">
-            <div class="astrolabe-agenda-item-title">${evt.title}</div>
-            <div class="astrolabe-agenda-item-time">${sTime}${eTime}</div>
-          </div>
-          <span style="font-size: 11px; color: ${catColor.border}; margin-left: 8px;">✦</span>
-        `;
+        const metaWrap = document.createElement('div');
+        metaWrap.style.cssText = 'flex: 1; min-width: 0;';
+        const evtTitle = document.createElement('div');
+        evtTitle.className = 'astrolabe-agenda-item-title';
+        evtTitle.textContent = evt.title;
+        const evtTime = document.createElement('div');
+        evtTime.className = 'astrolabe-agenda-item-time';
+        evtTime.textContent = `${sTime}${eTime}`;
+        metaWrap.appendChild(evtTitle);
+        metaWrap.appendChild(evtTime);
+
+        const iconSpan = document.createElement('span');
+        iconSpan.style.cssText = `font-size: 11px; color: ${catColor.border}; margin-left: 8px;`;
+        iconSpan.textContent = '✦';
+
+        itemEl.appendChild(metaWrap);
+        itemEl.appendChild(iconSpan);
         itemEl.addEventListener('click', (e) => {
           e.stopPropagation();
-          handlers.onOpenEditModal(evt);
+          if (document.getElementById('blocko-global-preview-host')) {
+            openMobilePreview(ctx, { type: 'event', eventId: evt.id }, handlers);
+          } else {
+            handlers.onOpenEditModal(evt);
+          }
         });
         listEl.appendChild(itemEl);
       });
@@ -351,13 +690,18 @@ export function renderAstrolabeAgendaCard(
 
     const addBtn = document.createElement('button');
     addBtn.className = 'astrolabe-agenda-add-btn';
-    addBtn.innerHTML = '<span>+</span> 添加当日星轨日程';
+    const plusSpan = document.createElement('span');
+    plusSpan.textContent = '+';
+    addBtn.appendChild(plusSpan);
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = ' 添加当日星轨日程';
+    addBtn.appendChild(labelSpan);
     addBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       handlers.onOpenCreateModal(dateKey, 540);
     });
     cardEl.appendChild(addBtn);
-  } catch (err) {
+  } catch {
     // Graceful error recovery
   }
 }
@@ -467,7 +811,7 @@ export function renderRadialMonthView(
   hub.style.top = `${cy}px`;
   hub.style.transform = 'translate(-50%, -50%)';
 
-  const curSelectedDay = (selY === ctx.currentYear && selM === ctx.currentMonth) ? selD : 1;
+  const curSelectedDay = (selY === ctx.currentYear && selM === ctx.currentMonth && selD) ? selD : 1;
   const initialLunar = getLunarDateInfo(ctx.currentYear, ctx.currentMonth, curSelectedDay);
   hub.innerHTML = `
     <div class="astrolabe-center-title">${ctx.currentMonth}月 · 宿</div>
@@ -516,6 +860,57 @@ export function renderRadialMonthView(
   currGrid.appendChild(container);
 }
 
+function renderFreeBoardMobileMonthView(
+  ctx: CalendarAppContext,
+  handlers: MobileViewHandlers
+) {
+  const currGrid = document.getElementById('m-calendar-grid');
+  if (!currGrid) return;
+  currGrid.replaceChildren();
+  const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
+  if (matrixWrapper) {
+    matrixWrapper.classList.remove('is-radial-compass');
+    matrixWrapper.classList.add('is-free-board');
+    matrixWrapper.style.height = '350px';
+    const weekdaysEl = matrixWrapper.querySelector('.m-weekdays') as HTMLElement | null;
+    if (weekdaysEl) weekdaysEl.style.display = 'none';
+  }
+  currGrid.style.display = 'flex';
+  currGrid.style.flexWrap = 'wrap';
+  currGrid.style.gap = '8px';
+  currGrid.style.padding = '8px 10px';
+  currGrid.style.alignContent = 'flex-start';
+
+  const cells = getMonthMatrix(ctx.currentYear, ctx.currentMonth).filter((c) => c.isCurrentMonth);
+  cells.forEach((cell, idx) => {
+    const dayEvts = getEventsForDay(ctx.events, cell.dateKey);
+    const card = document.createElement('div');
+    card.className = `m-cell m-free-board-card blocko-slot ${cell.isToday ? 'today' : ''} ${cell.dateKey === ctx.selectedDateKey ? 'selected' : ''}`;
+    card.setAttribute('data-slot-id', cell.dateKey);
+    card.style.transform = `rotate(${((idx % 5) - 2) * 1.1}deg)`;
+    const dayEl = document.createElement('strong');
+    dayEl.textContent = String(cell.day);
+    const lunarEl = document.createElement('span');
+    lunarEl.className = 'm-lunar';
+    lunarEl.textContent = cell.displayLunarText || '';
+    card.appendChild(dayEl);
+    card.appendChild(lunarEl);
+    if (dayEvts.length > 0) {
+      const dot = document.createElement('span');
+      dot.className = 'm-cell-dot';
+      card.appendChild(dot);
+    }
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+      if (document.getElementById('blocko-global-preview-host')) {
+        openMobilePreview(ctx, { type: 'day', dateKey: cell.dateKey }, handlers);
+      }
+    });
+    currGrid.appendChild(card);
+  });
+}
+
 export function renderMonthView(
   ctx: CalendarAppContext,
   handlers: MobileViewHandlers,
@@ -526,14 +921,19 @@ export function renderMonthView(
 
   const matrixWrapper = document.getElementById('m-month-matrix-wrapper');
   const weekdaysEl = matrixWrapper?.querySelector('.m-weekdays') as HTMLElement | null;
+  const topology = getActiveViewTopology(ctx, 'month');
 
-  if (isRadialRingSkin(ctx)) {
+  if (topology === 'radial_ring') {
     renderRadialMonthView(ctx, handlers);
+    return;
+  }
+  if (topology === 'free_board') {
+    renderFreeBoardMobileMonthView(ctx, handlers);
     return;
   }
 
   if (matrixWrapper) {
-    matrixWrapper.classList.remove('is-radial-compass');
+    matrixWrapper.classList.remove('is-radial-compass', 'is-free-board');
     if (typeof matrixWrapper.style?.removeProperty === 'function') {
       matrixWrapper.style.removeProperty('--month-rows');
       matrixWrapper.style.removeProperty('--selected-row-idx');
@@ -544,6 +944,7 @@ export function renderMonthView(
     weekdaysEl.style.display = '';
   }
   currGrid.style.display = '';
+  currGrid.style.flexWrap = '';
   currGrid.style.width = '';
   currGrid.style.height = '';
   currGrid.style.flex = '';
@@ -552,6 +953,7 @@ export function renderMonthView(
   currGrid.style.gap = '';
   currGrid.style.padding = '';
   currGrid.style.alignItems = '';
+  currGrid.style.alignContent = '';
   currGrid.style.justifyContent = '';
   currGrid.style.background = '';
 
@@ -1407,7 +1809,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       evtBlock.style.filter = curFilter;
       evtBlock.style.boxShadow = curShadow;
       evtBlock.style.borderLeftColor = catColor.border;
-      evtBlock.style.backgroundColor = '#ffffff';
+      evtBlock.style.backgroundColor = 'var(--m-card, var(--card-bg, #ffffff))';
       evtBlock.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
       evtBlock.title = `${item.title} (${timeStr})`;
 
@@ -1424,11 +1826,32 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       evtBlock.dataset.isCrowded = String(isClusterCrowded);
       evtBlock.dataset.columnIndex = String(k);
       evtBlock.dataset.clusterId = item.clusterId || 'cluster_0';
+      evtBlock.setAttribute('data-entity-id', item.id);
 
-      evtBlock.innerHTML = `
-        <div class="m-evt-title" style="-webkit-line-clamp: ${maxTitleLines}; line-clamp: ${maxTitleLines};">${item.title}</div>
-        ${canRenderTime ? `<div class="m-evt-time">${timeHtml}</div>` : ''}
-      `;
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'm-evt-title';
+      titleDiv.style.webkitLineClamp = String(maxTitleLines);
+      titleDiv.style.setProperty('line-clamp', String(maxTitleLines));
+      titleDiv.textContent = item.title;
+      evtBlock.appendChild(titleDiv);
+
+      if (canRenderTime) {
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'm-evt-time';
+        const tokenMatches = timeHtml.match(/<div class="m-time-token">([^<]*)<\/div>/g);
+        if (tokenMatches) {
+          tokenMatches.forEach((rawTok) => {
+            const tokText = rawTok.replace(/<\/?div[^>]*>/g, '');
+            const tokEl = document.createElement('div');
+            tokEl.className = 'm-time-token';
+            tokEl.textContent = tokText;
+            timeDiv.appendChild(tokEl);
+          });
+        } else {
+          timeDiv.textContent = timeStr;
+        }
+        evtBlock.appendChild(timeDiv);
+      }
 
       if (isClusterCrowded) {
         crowdedBlocks.push(evtBlock);
@@ -1440,7 +1863,11 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
           expandDayCluster();
         } else {
           handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
-          if (evtRaw) handlers.onOpenEditModal(evtRaw);
+          if (document.getElementById('blocko-global-preview-host')) {
+            openMobilePreview(ctx, { type: 'event', eventId: item.id }, handlers);
+          } else if (evtRaw) {
+            handlers.onOpenEditModal(evtRaw);
+          }
         }
       });
 
@@ -1735,7 +2162,7 @@ export function renderRadialDayView(
 
   const agendaCard = document.createElement('div');
   agendaCard.className = 'astrolabe-agenda-card';
-  renderAstrolabeAgendaCard(agendaCard, ctx.selectedDateKey, targetDate, dayNames[targetDate.getDay()], ctx, handlers);
+  renderAstrolabeAgendaCard(agendaCard, ctx.selectedDateKey, targetDate, dayNames[targetDate.getDay()] ?? '', ctx, handlers);
   colArea.appendChild(agendaCard);
 }
 
@@ -1763,8 +2190,9 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
   }
 
   const now = new Date();
-  hoursCol.innerHTML = '';
-  colArea.innerHTML = '';
+  hoursCol.replaceChildren();
+  colArea.replaceChildren();
+  headerBar.replaceChildren();
 
   const [y, m, d] = ctx.selectedDateKey.split('-').map(Number);
   const targetDate = new Date(y!, m! - 1, d!);
@@ -1772,20 +2200,27 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
   const lunarInfo = getLunarDateInfo(y!, m!, d!);
   const holiday = getHolidayStatus(y!, m!, d!);
 
-  let holidayBadge = '';
+  const hdrRow = document.createElement('div');
+  hdrRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; width: 100%;';
+  const hdrLeft = document.createElement('div');
+  hdrLeft.style.cssText = 'display: flex; align-items: center;';
+  const hdrDate = document.createElement('span');
+  hdrDate.style.cssText = 'font-weight: 700; font-size: 12.5px;';
+  hdrDate.textContent = `${ctx.selectedDateKey} · ${dayNames[targetDate.getDay()] ?? ''}`;
+  hdrLeft.appendChild(hdrDate);
   if (holiday) {
-    holidayBadge = `<span class="m-badge ${holiday.isWork ? 'work' : 'rest'}" style="position: static; margin-left: 6px; transform: none; display: inline-block;">${holiday.name} (${holiday.isWork ? '班' : '休'})</span>`;
+    const holEl = document.createElement('span');
+    holEl.className = `m-badge ${holiday.isWork ? 'work' : 'rest'}`;
+    holEl.style.cssText = 'position: static; margin-left: 6px; transform: none; display: inline-block;';
+    holEl.textContent = `${holiday.name} (${holiday.isWork ? '班' : '休'})`;
+    hdrLeft.appendChild(holEl);
   }
-
-  headerBar.innerHTML = `
-    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-      <div style="display: flex; align-items: center;">
-        <span style="font-weight: 700; font-size: 12.5px;">${ctx.selectedDateKey} · ${dayNames[targetDate.getDay()]}</span>
-        ${holidayBadge}
-      </div>
-      <span style="font-size: 9.5px; color: var(--m-sub); font-weight: normal;">农历${lunarInfo.lunarMonthChinese}${lunarInfo.lunarDayChinese}${lunarInfo.solarTerm ? ` · ${lunarInfo.solarTerm}` : ''}</span>
-    </div>
-  `;
+  const hdrLunar = document.createElement('span');
+  hdrLunar.style.cssText = 'font-size: 9.5px; color: var(--m-sub); font-weight: normal;';
+  hdrLunar.textContent = `农历${lunarInfo.lunarMonthChinese}${lunarInfo.lunarDayChinese}${lunarInfo.solarTerm ? ` · ${lunarInfo.solarTerm}` : ''}`;
+  hdrRow.appendChild(hdrLeft);
+  hdrRow.appendChild(hdrLunar);
+  headerBar.appendChild(hdrRow);
 
   for (let h = 0; h < 24; h++) {
     const hLabel = document.createElement('div');
@@ -1856,7 +2291,8 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     );
 
     const evtBlock = document.createElement('div');
-    evtBlock.className = `m-event-b ${!showTime ? 'no-time' : ''}`;
+    evtBlock.className = `m-event-b blocko-slice ${!showTime ? 'no-time' : ''}`;
+    evtBlock.setAttribute('data-entity-id', item.id);
     evtBlock.style.top = `${top}px`;
     evtBlock.style.height = `${height}px`;
     evtBlock.style.left = `${leftPercent}%`;
@@ -1865,14 +2301,38 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     evtBlock.style.background = catColor.bg;
     evtBlock.title = `${item.title} (${timeStr})`;
 
-    evtBlock.innerHTML = `
-      <div class="m-evt-title" style="-webkit-line-clamp: ${maxTitleLines}; line-clamp: ${maxTitleLines};">${item.title}</div>
-      ${showTime ? `<div class="m-evt-time">${timeHtml}</div>` : ''}
-    `;
+    const titleDiv = document.createElement('div');
+    titleDiv.className = 'm-evt-title';
+    titleDiv.style.webkitLineClamp = String(maxTitleLines);
+    titleDiv.style.setProperty('line-clamp', String(maxTitleLines));
+    titleDiv.textContent = item.title;
+    evtBlock.appendChild(titleDiv);
+
+    if (showTime) {
+      const timeDiv = document.createElement('div');
+      timeDiv.className = 'm-evt-time';
+      const tokenMatches = timeHtml.match(/<div class="m-time-token">([^<]*)<\/div>/g);
+      if (tokenMatches) {
+        tokenMatches.forEach((rawTok) => {
+          const tokText = rawTok.replace(/<\/?div[^>]*>/g, '');
+          const tokEl = document.createElement('div');
+          tokEl.className = 'm-time-token';
+          tokEl.textContent = tokText;
+          timeDiv.appendChild(tokEl);
+        });
+      } else {
+        timeDiv.textContent = timeStr;
+      }
+      evtBlock.appendChild(timeDiv);
+    }
 
     evtBlock.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (evtRaw) handlers.onOpenEditModal(evtRaw);
+      if (document.getElementById('blocko-global-preview-host')) {
+        openMobilePreview(ctx, { type: 'event', eventId: item.id }, handlers);
+      } else if (evtRaw) {
+        handlers.onOpenEditModal(evtRaw);
+      }
     });
 
     colArea.appendChild(evtBlock);
@@ -2031,23 +2491,45 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
   for (let m = 1; m <= 12; m++) {
     const isCurrentMonth = isCurrentYear && m === currentMonthNum;
     const card = document.createElement('div');
-    card.className = `m-year-card ${isCurrentMonth ? 'current-month' : ''}`;
+    card.className = `m-year-card blocko-month-cluster ${isCurrentMonth ? 'current-month' : ''}`;
+    card.setAttribute('data-month', String(m));
 
-    card.innerHTML = `
-      <div class="m-year-h">${m}月</div>
-      <div class="m-year-weekdays">
-        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
-      </div>
-      <div class="m-year-mini" id="m-mini-${m}"></div>
-    `;
+    const headerDiv = document.createElement('div');
+    headerDiv.className = 'm-year-h';
+    headerDiv.textContent = `${m}月`;
+    const wdDiv = document.createElement('div');
+    wdDiv.className = 'm-year-weekdays';
+    ['一', '二', '三', '四', '五', '六', '日'].forEach((dStr, idx) => {
+      const sp = document.createElement('span');
+      if (idx >= 5) sp.className = 'we';
+      sp.textContent = dStr;
+      wdDiv.appendChild(sp);
+    });
+    const miniGrid = document.createElement('div');
+    miniGrid.className = 'm-year-mini';
+    miniGrid.id = `m-mini-${m}`;
+
+    card.appendChild(headerDiv);
+    card.appendChild(wdDiv);
+    card.appendChild(miniGrid);
+
+    const manifest = getActiveSkinManifest(ctx);
+    const jumpCfg = (manifest.views?.year as Record<string, any> | undefined)?.navigation_jump;
 
     card.addEventListener('click', () => {
+      const host = document.getElementById('blocko-global-preview-host');
+      if (host && jumpCfg?.trigger !== 'click' && jumpCfg?.trigger !== 'single_click' && !(ctx.activePreview?.type === 'month' && ctx.activePreview.month === m)) {
+        openMobilePreview(ctx, { type: 'month', year: ctx.currentYear, month: m }, handlers);
+        return;
+      }
+      if (ctx.activePreview) {
+        retractMobilePreview(ctx, handlers, { immediate: true });
+      }
       ctx.currentMonth = m;
-      ctx.currentView = 'month';
+      ctx.currentView = (jumpCfg?.enabled !== false && jumpCfg?.target_view) || 'month';
       handlers.onRefreshView();
     });
 
-    const miniGrid = card.querySelector(`#m-mini-${m}`);
     if (miniGrid) {
       // Use getMonthMatrix so months with 5 weeks only render 5 rows without empty trailing rows
       const cells = getMonthMatrix(ctx.currentYear, m);
@@ -2148,27 +2630,25 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
       }
 
       if (festivalDetails) {
-        const rows: string[] = [];
+        festivalDetails.replaceChildren();
+        const addFestRow = (name: string, badge: string) => {
+          const row = document.createElement('div');
+          row.className = 'm-festival-row';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'm-festival-name';
+          nameSpan.textContent = name;
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = 'm-festival-badge';
+          badgeSpan.textContent = badge;
+          row.appendChild(nameSpan);
+          row.appendChild(badgeSpan);
+          festivalDetails.appendChild(row);
+        };
 
-        festivals.forEach((fName) => {
-          rows.push(`
-            <div class="m-festival-row">
-              <span class="m-festival-name">${fName}</span>
-              <span class="m-festival-badge">节日</span>
-            </div>
-          `);
-        });
-
+        festivals.forEach((fName) => addFestRow(fName, '节日'));
         if (solarTerm) {
-          rows.push(`
-            <div class="m-festival-row">
-              <span class="m-festival-name">${solarTerm}</span>
-              <span class="m-festival-badge">节气</span>
-            </div>
-          `);
+          addFestRow(solarTerm, '节气');
         }
-
-        festivalDetails.innerHTML = rows.join('');
       }
     } else {
       festivalCard.style.display = 'none';
@@ -2184,13 +2664,17 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
 
   if (eventsList) {
     const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
+    eventsList.replaceChildren();
     if (dayEvts.length === 0) {
-      eventsList.innerHTML = `<div style="color: var(--m-sub); font-size: 11px; padding: 10px 0; text-align: center;">当日暂无日程安排</div>`;
+      const emptyMsg = document.createElement('div');
+      emptyMsg.style.cssText = 'color: var(--m-sub); font-size: 11px; padding: 10px 0; text-align: center;';
+      emptyMsg.textContent = '当日暂无日程安排';
+      eventsList.appendChild(emptyMsg);
     } else {
-      eventsList.innerHTML = '';
       dayEvts.forEach((evt) => {
         const item = document.createElement('div');
-        item.className = 'm-agenda-item';
+        item.className = 'm-agenda-item blocko-slice';
+        item.setAttribute('data-entity-id', evt.id);
         const sDate = new Date(evt.start_timestamp);
         const timeStr = evt.is_all_day ? '全天' : `${sDate.getHours()}:${String(sDate.getMinutes()).padStart(2, '0')}`;
 
@@ -2203,14 +2687,29 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
           study: '学习'
         };
 
-        item.innerHTML = `
-          <div>
-            <div class="m-agenda-title">${evt.title}</div>
-            <div class="m-agenda-time">${timeStr}</div>
-          </div>
-          <span class="m-tag tag-${evt.category_id}">${catNameMap[evt.category_id] || '日常'}</span>
-        `;
-        item.addEventListener('click', () => handlers.onOpenEditModal(evt));
+        const infoDiv = document.createElement('div');
+        const titleEl = document.createElement('div');
+        titleEl.className = 'm-agenda-title';
+        titleEl.textContent = evt.title;
+        const timeEl = document.createElement('div');
+        timeEl.className = 'm-agenda-time';
+        timeEl.textContent = timeStr;
+        infoDiv.appendChild(titleEl);
+        infoDiv.appendChild(timeEl);
+
+        const tagEl = document.createElement('span');
+        tagEl.className = `m-tag tag-${evt.category_id || 'work'}`;
+        tagEl.textContent = catNameMap[evt.category_id] || '日常';
+
+        item.appendChild(infoDiv);
+        item.appendChild(tagEl);
+        item.addEventListener('click', () => {
+          if (document.getElementById('blocko-global-preview-host')) {
+            openMobilePreview(ctx, { type: 'event', eventId: evt.id }, handlers);
+          } else {
+            handlers.onOpenEditModal(evt);
+          }
+        });
         eventsList.appendChild(item);
       });
     }

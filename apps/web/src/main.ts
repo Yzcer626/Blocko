@@ -1,3 +1,4 @@
+import '@blocko/ui/theme.css';
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { notificationScheduler, windowService } from './modules/services';
@@ -11,10 +12,11 @@ import {
   renderDayView,
   renderYearView,
   renderSidebarDetails,
-  updateActiveSelectionDOM
+  updateActiveSelectionDOM,
+  linearGridRetractPreview
 } from './modules/calendar-views';
 import { initEventModal } from './modules/event-modal';
-import { initSkinStoreAndSettings } from './modules/skin-settings';
+import { initSkinStoreAndSettings, syncTopologyAttributes } from './modules/skin-settings';
 import { initAuthUI } from './modules/auth-modal';
 import { syncManager } from './modules/sync-manager';
 
@@ -53,23 +55,13 @@ function initAppUI() {
     expandedWeekDayKey: null,
     events: loadStoredEvents(),
     editingEventId: null,
-    activePreview: null
+    activePreview: null,
+    activeSkinId: 'default-light'
   };
 
   app.innerHTML = APP_TEMPLATE_HTML;
 
-  function renderActiveView() {
-    updatePeriodLabel(state);
-
-    document.querySelectorAll('.view-container').forEach((el) => el.classList.remove('active'));
-    document.querySelectorAll('.view-tab-btn').forEach((btn) => btn.classList.remove('active'));
-
-    const activeTab = document.getElementById(`tab-${state.currentView}`);
-    activeTab?.classList.add('active');
-
-    const activeContainer = document.getElementById(`view-container-${state.currentView}`);
-    activeContainer?.classList.add('active');
-
+  function buildViewHandlers() {
     const handlers = {
       onSelectDate: (dateKey: string, y: number, m: number, d: number) => {
         state.selectedDateKey = dateKey;
@@ -94,6 +86,23 @@ function initAppUI() {
         renderActiveView();
       }
     };
+    return handlers;
+  }
+
+  function renderActiveView() {
+    updatePeriodLabel(state);
+    syncTopologyAttributes(state);
+
+    document.querySelectorAll('.view-container').forEach((el) => el.classList.remove('active'));
+    document.querySelectorAll('.view-tab-btn').forEach((btn) => btn.classList.remove('active'));
+
+    const activeTab = document.getElementById(`tab-${state.currentView}`);
+    activeTab?.classList.add('active');
+
+    const activeContainer = document.getElementById(`view-container-${state.currentView}`);
+    activeContainer?.classList.add('active');
+
+    const handlers = buildViewHandlers();
 
     if (state.currentView === 'month') {
       renderMonthView(state, handlers);
@@ -138,6 +147,9 @@ function initAppUI() {
     btn.addEventListener('click', () => {
       const view = btn.getAttribute('data-view') as CalendarViewType;
       if (view) {
+        if (state.activePreview) {
+          linearGridRetractPreview(state, buildViewHandlers(), { immediate: true });
+        }
         state.currentView = view;
         if (view === 'day' || view === 'week') {
           const [y, m, d] = state.selectedDateKey.split('-').map(Number);
@@ -239,6 +251,9 @@ function initAppUI() {
       if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
       if (authUI?.isOpen()) authUI.closeModal();
       if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
+      if (state.activePreview) {
+        linearGridRetractPreview(state, buildViewHandlers());
+      }
     }
   });
 
