@@ -1,0 +1,123 @@
+    /* Month View */
+    .weekdays-bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-sub);
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--card-border);
+      flex-shrink: 0;
+    }
+    .weekdays-bar .weekend { color: var(--weekend-color); }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(var(--month-rows, 6), 1fr);
+      grid-auto-rows: 1fr;
+      flex: 1;
+      height: 100%;
+      min-height: 0;
+      gap: 6px;
+    }
+    .calendar-cell {
+      background: var(--cell-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 4px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: all 0.15s ease;
+      overflow: hidden;
+      height: 100%;
+      min-height: 0;
+      box-sizing: border-box;
+    }
+    .calendar-cell:hover {
+      background: var(--cell-hover);
+      border-color: var(--primary, #cbd5e1);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
+    }
+    .calendar-cell.other-month { opacity: 0.38; }
+    .calendar-cell.today {
+      background: var(--today-bg);
+      border: 1.5px solid var(--today-border);
+    }
+    .calendar-cell.selected {
+      border: 1.5px solid var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    .cell-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      line-height: 1;
+      margin-bottom: 1px;
+    }
+    .cell-day {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .cell-badge {
+      font-size: 9px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .cell-badge.rest { background: var(--badge-rest-bg); color: var(--badge-rest-text); }
+    .cell-badge.work { background: var(--badge-work-bg); color: var(--badge-work-text); }
+    .cell-events-indicator {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin: 2px 0 auto 0;
+      overflow: hidden;
+    }
+    .month-event-pill {
+      font-size: 9.5px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      background: var(--slice-bg);
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-left: 2px solid var(--primary);
+      line-height: 1.25;
+    }
+    .month-event-more {
+      font-size: 9px;
+      color: var(--primary);
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 1px 3px;
+      background: var(--slice-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 3px;
+      width: fit-content;
+      cursor: pointer;
+    }
+    .calendar-cell .part-action-toggle {
+      display: none !important;
+    }
+    .cell-lunar {
+      font-size: 9.5px;
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: auto;
+      line-height: 1.15;
+      padding-top: 1px;
+    }
+    .cell-lunar.solar-term {
+      color: var(--solar-term-color);
+      font-weight: 600;
+    }
+
