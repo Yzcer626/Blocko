@@ -15,7 +15,7 @@ import {
 } from '@blocko/core';
 import { getAllSkins, defaultLightSkin } from '../adapters/builtin-skins';
 import { CalendarAppContext } from './calendar-state';
-import { STORAGE_KEY } from './event-store';
+import { wipeAllLocalData } from './event-store';
 
 export const SKIN_STORAGE_KEY = 'blocko_active_skin_id';
 export const DOWNLOADED_SKINS_KEY = 'blocko_downloaded_skin_ids';
@@ -504,14 +504,19 @@ export function initSkinStoreAndSettings(
     URL.revokeObjectURL(url);
   });
 
-  document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
+  document.getElementById('btn-wipe-data')?.addEventListener('click', async () => {
     const confirmed = confirm('确定要物理擦除所有本地日程与配置数据吗？此操作无法撤销！');
     if (!confirmed) return;
-    localStorage.removeItem(STORAGE_KEY);
-    ctx.events = [];
-    if (settingsModal) settingsModal.style.display = 'none';
-    onSkinOrDataChanged();
-    alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+    try {
+      await wipeAllLocalData();
+      ctx.events = [];
+      if (settingsModal) settingsModal.style.display = 'none';
+      onSkinOrDataChanged();
+      alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+    } catch (err) {
+      console.error('[DataPrivacy] Failed to shred local data:', err);
+      alert('本地数据擦除过程中发生异常，请重试。');
+    }
   });
 
   return {

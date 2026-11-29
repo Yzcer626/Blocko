@@ -1,8 +1,25 @@
-import { CalendarEvent, CalendarEventSchema, generateUUID } from '@blocko/core';
+import {
+  CalendarEvent,
+  CalendarEventSchema,
+  DataPrivacyManager,
+  generateUUID,
+  type PrivacyStorageDriver
+} from '@blocko/core';
 import { localDB } from '../adapters/indexeddb-storage.adapter';
 import { syncManager } from './sync-manager';
 
 export const STORAGE_KEY = 'blocko_desktop_events_v1';
+
+export const DESKTOP_LOCAL_STORAGE_KEYS = [
+  STORAGE_KEY,
+  'blocko_desktop_active_skin_id',
+  'blocko_desktop_downloaded_skin_ids',
+  'blocko_desktop_custom_skins',
+  'blocko_freeboard_positions',
+  'blocko_auth_token_v1',
+  'blocko_auth_user_v1',
+  'blocko_last_sync_v1'
+] as const;
 
 export function getDefaultSeedEvents(): CalendarEvent[] {
   const now = new Date();
@@ -49,7 +66,8 @@ export function loadStoredEvents(): CalendarEvent[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return getDefaultSeedEvents();
     const list = JSON.parse(raw);
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list)) {
+      if (list.length === 0) return [];
       const validEvents: CalendarEvent[] = [];
       for (const item of list) {
         if (!item.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)) {
@@ -78,12 +96,29 @@ export function saveStoredEvents(events: CalendarEvent[]) {
   }
 
   // 2. Asynchronous persistent save to IndexedDB local-first database
-  localDB.saveEvents(events).catch((err) => {
+  localDB.replaceEvents(events).catch((err) => {
     console.warn('[EventStore] IndexedDB save warning:', err);
   });
 
   // 3. Trigger cloud sync if authenticated
   syncManager.triggerSync();
+}
+
+/**
+ * GDPR Article 17 complete local physical wipe for Windows Desktop:
+ * Shreds IndexedDB (`BlockoDesktopDB`), clears web storage, and shreds any additional storage drivers.
+ */
+export async function wipeAllLocalData(options?: {
+  additionalDrivers?: PrivacyStorageDriver[];
+}): Promise<void> {
+  const privacyManager = new DataPrivacyManager(localDB);
+  await privacyManager.shredAllLocalData({
+    ...(options?.additionalDrivers ? { additionalDrivers: options.additionalDrivers } : {}),
+    clearLocalStorage: true,
+    fallbackLocalStorageKeys: [...DESKTOP_LOCAL_STORAGE_KEYS],
+    clearSessionStorage: true,
+    indexedDbNames: [localDB.getDbName()]
+  });
 }
 
 /**

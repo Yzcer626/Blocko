@@ -3,7 +3,7 @@ import { CalendarExporter, SkinSecurityScanner } from '@blocko/core';
 import { defaultLightSkin } from '../../adapters/builtin-skins';
 import { apiRequest } from '../../config/api';
 import { CalendarAppContext } from '../calendar-state';
-import { STORAGE_KEY } from '../event-store';
+import { wipeAllLocalData } from '../event-store';
 import {
   BlockoAlarm,
   getDeviceBrandInfo,
@@ -320,13 +320,19 @@ export function bindSettingsModalAndDiagnostics(
     });
   }
 
-  document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
+  document.getElementById('btn-wipe-data')?.addEventListener('click', async () => {
     const confirmed = confirm('确定要物理擦除移动端本地所有日程与配置数据吗？此操作无法撤销！');
     if (!confirmed) return;
-    localStorage.removeItem(STORAGE_KEY);
-    ctx.events = [];
-    if (settingsModal) settingsModal.style.display = 'none';
-    onSkinOrDataChanged?.();
-    alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+    try {
+      await wipeAllLocalData();
+      ctx.events = [];
+      syncAllEventsToScheduler([]);
+      if (settingsModal) settingsModal.style.display = 'none';
+      onSkinOrDataChanged?.();
+      alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
+    } catch (err) {
+      console.error('[DataPrivacy] Failed to shred mobile local data:', err);
+      alert('本地数据擦除过程中发生异常，请重试。');
+    }
   });
 }
