@@ -1,0 +1,135 @@
+/* All-day & multi-day full-span banner strip for Week and Day timeline views */
+.timeline-allday-strip {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg, #ffffff);
+  margin-bottom: 6px;
+  overflow-x: hidden;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.timeline-allday-gutter {
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  flex: 0 0 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 8px 4px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-right: 1px solid var(--timeline-border);
+  user-select: none;
+}
+
+.week-allday-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--timeline-border);
+  min-height: 28px;
+  flex-shrink: 0;
+  transition:
+    flex-basis 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    flex 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    min-width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: 0s !important;
+}
+
+.week-allday-cell:last-child {
+  border-right: none;
+}
+
+.day-allday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+.timeline-allday-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border-left: 3px solid var(--primary, #2563eb);
+  background-color: var(--card-bg, #ffffff);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  overflow: hidden;
+}
+
+.week-allday-cell .timeline-allday-chip {
+  width: 100%;
+}
+
+.timeline-allday-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12);
+}
+
+.timeline-allday-chip[data-preview-active="true"] {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 1px;
+}
+
+.timeline-allday-chip[data-status="completed"] .timeline-allday-title {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.timeline-allday-badge {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text-sub);
+  line-height: 1.4;
+}
+
+.timeline-allday-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Visual continuation cues for clipped multi-day timed slices */
+.timeline-event-block.is-multiday-slice[data-multiday-phase="start"] {
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  border-bottom: 2px dashed rgba(15, 23, 42, 0.2);
+}
+
+.timeline-event-block.is-multiday-slice[data-multiday-phase="end"] {
+  border-top-left-radius: 2px;
+  border-top-right-radius: 2px;
+  border-top: 2px dashed rgba(15, 23, 42, 0.2);
+}

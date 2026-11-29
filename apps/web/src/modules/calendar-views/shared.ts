@@ -1,6 +1,6 @@
 import { TimelineEventItem } from '@blocko/ui';
 import type { EventSlice, SkinManifest } from '@blocko/core';
-import { CalendarEvent, TemporalEntity } from '@blocko/core';
+import { CalendarEvent, TemporalEntity, expandOccurrences } from '@blocko/core';
 import {
   CalendarAppContext,
   CalendarViewType,
@@ -80,20 +80,272 @@ export function createSingleEventSlice(
   };
 }
 
-export function buildTimelineItems(dayEvts: CalendarEvent[]): TimelineEventItem[] {
-  return dayEvts.map((e) => {
-    const s = new Date(e.start_timestamp);
-    const end = new Date(e.end_timestamp);
-    const startMin = e.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
-    let endMin = e.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
-    if (endMin <= startMin) endMin = startMin + 30;
-    return {
-      id: e.id,
-      title: e.title,
-      startMinute: startMin,
-      endMinute: Math.min(1440, endMin)
-    };
-  });
+export type TimelineSlicePhase = 'single' | 'start' | 'middle' | 'end';
+
+export interface TimelineTimedItem extends TimelineEventItem {
+  event: CalendarEvent;
+  phase: TimelineSlicePhase;
+  isMultiDay: boolean;
+  isZeroDuration: boolean;
+}
+
+export interface TimelineAllDayItem {
+  id: string;
+  title: string;
+  event: CalendarEvent;
+  phase: TimelineSlicePhase;
+  isMultiDay: boolean;
+  /** True when rendered in the all-day banner because a timed multi-day/24h event covers the entire day */
+  isSpanBanner: boolean;
+}
+
+export interface PartitionedDayTimeline {
+  allDay: TimelineAllDayItem[];
+  timed: TimelineTimedItem[];
+}
+
+export function parseDayWindow(dayDate: Date | string): { dayStart: number; nextDayStart: number } {
+  let y: number;
+  let m: number;
+  let d: number;
+  if (typeof dayDate === 'string') {
+    const parts = dayDate.split('-').map(Number);
+    y = parts[0] || 1970;
+    m = parts[1] || 1;
+    d = parts[2] || 1;
+  } else {
+    y = dayDate.getFullYear();
+    m = dayDate.getMonth() + 1;
+    d = dayDate.getDate();
+  }
+  const dayStart = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  const nextDayStart = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  return { dayStart, nextDayStart };
+}
+
+function resolveEventIntervalsForDay(
+  evt: CalendarEvent,
+  dayStart: number,
+  nextDayStart: number
+): Array<{ start: number; end: number }> {
+  if (!evt.rrule || evt.rrule.trim() === '') {
+    return [{ start: evt.start_timestamp, end: evt.end_timestamp }];
+  }
+
+  const duration = Math.max(0, evt.end_timestamp - evt.start_timestamp);
+  const lookback = Math.min(duration, 31 * 86400000);
+  const windowStart = dayStart - lookback;
+  const windowEnd = nextDayStart - 1;
+
+  try {
+    const occurrences = expandOccurrences(evt, windowStart, windowEnd);
+    const seen = new Set<string>();
+    const result: Array<{ start: number; end: number }> = [];
+    for (const occ of occurrences) {
+      const key = `${occ.start_timestamp}:${occ.end_timestamp}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push({ start: occ.start_timestamp, end: occ.end_timestamp });
+      }
+    }
+    return result;
+  } catch {
+    return [{ start: evt.start_timestamp, end: evt.end_timestamp }];
+  }
+}
+
+/**
+ * Partition events for a target calendar day into:
+ * - `allDay`: explicit all-day events (`is_all_day === true`) plus full-day (24h / middle multi-day) spans
+ * - `timed`: day-window-clipped timed slices for the 24h vertical timeline
+ *
+ * Rules:
+ * - Exact midnight endings from a prior day (`evEnd === dayStart` when `evStart < evEnd`) produce no phantom block.
+ * - Multi-day timed events clip cleanly to `[startMin..1440]` on the first day, all-day banner on full middle days,
+ *   and `[0..endMin]` on the final day.
+ * - The 30-minute minimum visual fallback applies ONLY to true single-day zero-duration point events (`evEnd <= evStart`).
+ */
+export function partitionDayTimelineEvents(
+  dayDate: Date | string,
+  dayEvts: CalendarEvent[]
+): PartitionedDayTimeline {
+  const { dayStart, nextDayStart } = parseDayWindow(dayDate);
+  const allDay: TimelineAllDayItem[] = [];
+  const timed: TimelineTimedItem[] = [];
+
+  for (const evt of dayEvts) {
+    if (evt.is_deleted === 1) continue;
+
+    const intervals = resolveEventIntervalsForDay(evt, dayStart, nextDayStart);
+    for (const { start: evStart, end: evEnd } of intervals) {
+      const isZeroOrNegative = evEnd <= evStart;
+
+      // Intersection check with [dayStart, nextDayStart)
+      if (isZeroOrNegative) {
+        if (evStart < dayStart || evStart >= nextDayStart) continue;
+      } else {
+        // Excludes exact midnight ends (evEnd === dayStart) and next-day starts (evStart === nextDayStart)
+        if (evStart >= nextDayStart || evEnd <= dayStart) continue;
+      }
+
+      const startsBeforeDay = evStart < dayStart;
+      const endsAfterDay = evEnd > nextDayStart;
+      const coversFullDay = !isZeroOrNegative && evStart <= dayStart && evEnd >= nextDayStart - 1000;
+      const isMultiDay = startsBeforeDay || endsAfterDay;
+      const phase: TimelineSlicePhase =
+        startsBeforeDay && endsAfterDay
+          ? 'middle'
+          : startsBeforeDay
+            ? 'end'
+            : endsAfterDay
+              ? 'start'
+              : 'single';
+
+      if (evt.is_all_day || coversFullDay) {
+        allDay.push({
+          id: evt.id,
+          title: evt.title,
+          event: evt,
+          phase,
+          isMultiDay,
+          isSpanBanner: !evt.is_all_day
+        });
+        continue;
+      }
+
+      const clippedStart = Math.max(evStart, dayStart);
+      const clippedEnd = Math.min(evEnd, nextDayStart);
+
+      let startMin: number;
+      if (clippedStart <= dayStart) {
+        startMin = 0;
+      } else {
+        const sDate = new Date(clippedStart);
+        startMin = sDate.getHours() * 60 + sDate.getMinutes();
+      }
+
+      let endMin: number;
+      if (isZeroOrNegative) {
+        endMin = Math.min(1440, startMin + 30);
+      } else if (clippedEnd >= nextDayStart) {
+        endMin = 1440;
+      } else {
+        const eDate = new Date(clippedEnd);
+        endMin = eDate.getHours() * 60 + eDate.getMinutes();
+        if ((eDate.getSeconds() > 0 || eDate.getMilliseconds() > 0) && endMin < 1440) {
+          endMin = Math.min(1440, endMin + 1);
+        }
+        if (endMin <= startMin) {
+          endMin = Math.min(1440, startMin + 1);
+        }
+      }
+
+      timed.push({
+        id: evt.id,
+        title: evt.title,
+        startMinute: startMin,
+        endMinute: endMin,
+        event: evt,
+        phase,
+        isMultiDay,
+        isZeroDuration: isZeroOrNegative
+      });
+    }
+  }
+
+  return { allDay, timed };
+}
+
+export function buildTimelineItems(dayDate: Date | string, dayEvts: CalendarEvent[]): TimelineTimedItem[];
+export function buildTimelineItems(dayEvts: CalendarEvent[]): TimelineTimedItem[];
+export function buildTimelineItems(
+  dayDateOrEvents: Date | string | CalendarEvent[],
+  maybeEvents?: CalendarEvent[]
+): TimelineTimedItem[] {
+  if (Array.isArray(dayDateOrEvents)) {
+    const items: TimelineTimedItem[] = [];
+    for (const evt of dayDateOrEvents) {
+      const refDate = new Date(evt.start_timestamp);
+      items.push(...partitionDayTimelineEvents(refDate, [evt]).timed);
+    }
+    return items;
+  }
+  return partitionDayTimelineEvents(dayDateOrEvents, maybeEvents ?? []).timed;
+}
+
+export function ensureAllDayStripElement(
+  stripId: string,
+  extraClass: string,
+  headerBar: HTMLElement,
+  scrollContainer: HTMLElement | null
+): HTMLElement | null {
+  let strip = document.getElementById(stripId);
+  if (!strip) {
+    const parent = headerBar.parentNode;
+    if (!parent) return null;
+    strip = document.createElement('div');
+    strip.id = stripId;
+    strip.className = `timeline-allday-strip ${extraClass}`;
+    const headerWithAfter = headerBar as HTMLElement & { after?: (...nodes: Node[]) => void };
+    if (typeof headerWithAfter.after === 'function') {
+      headerWithAfter.after(strip);
+    } else if (scrollContainer && typeof parent.insertBefore === 'function') {
+      parent.insertBefore(strip, scrollContainer);
+    } else {
+      parent.appendChild(strip);
+    }
+  }
+  return strip;
+}
+
+export function hideAllDayStripElement(stripId: string) {
+  const strip = document.getElementById(stripId);
+  if (!strip) return;
+  strip.replaceChildren();
+  strip.style.display = 'none';
+  strip.setAttribute('data-has-events', 'false');
+}
+
+export function createAllDayChipElement(item: TimelineAllDayItem, dateKey: string): HTMLElement {
+  const catColor = getCategoryColor(item.event.category_id || 'work');
+  const chip = document.createElement('div');
+  chip.className = 'timeline-allday-chip blocko-allday-slice';
+  chip.setAttribute('data-entity-id', item.event.id);
+  chip.setAttribute('data-slice-id', `${item.event.id}_allday_${dateKey}`);
+  chip.setAttribute('data-phase', item.phase);
+  chip.setAttribute('data-allday-kind', item.isSpanBanner ? 'multiday-span' : 'allday');
+  chip.setAttribute(
+    'data-status',
+    item.event.status === 'COMPLETED' ? 'completed' : item.event.status === 'CANCELLED' ? 'cancelled' : 'pending'
+  );
+  chip.setAttribute('data-preview-active', 'false');
+  chip.style.borderLeftColor = catColor.border;
+  chip.style.backgroundColor = 'var(--card-bg, var(--bg-surface, #ffffff))';
+  chip.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
+  chip.style.backgroundRepeat = 'no-repeat';
+
+  const badgeText = item.isSpanBanner
+    ? '跨天'
+    : item.isMultiDay
+      ? item.phase === 'start'
+        ? '全天·起'
+        : item.phase === 'end'
+          ? '全天·止'
+          : '全天·续'
+      : '全天';
+
+  const badge = document.createElement('span');
+  badge.className = 'timeline-allday-badge';
+  badge.textContent = badgeText;
+
+  const titleEl = document.createElement('span');
+  titleEl.className = 'timeline-allday-title';
+  titleEl.textContent = item.title;
+
+  chip.appendChild(badge);
+  chip.appendChild(titleEl);
+  chip.title = `${item.title} (${badgeText})`;
+  return chip;
 }
 
 interface PreviewSpecConfig {
