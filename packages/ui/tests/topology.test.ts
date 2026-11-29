@@ -454,6 +454,14 @@ describe('PolarGeometryEngine & CanvasTopologyHost (Topologies, Teleport, Previe
 
     expect(host.setZoom(5)).toBe(2.0);
     expect(host.setZoom(0.1)).toBe(0.5);
+    expect(host.getZoom()).toBe(0.5);
+    expect(host.zoomBy(0.25)).toBe(0.75);
+    expect(host.getPan()).toEqual({ x: 100, y: 0 });
+
+    const reset = host.resetViewport();
+    expect(reset).toEqual({ zoom: 1, x: 0, y: 0 });
+    expect(host.getZoom()).toBe(1);
+    expect(host.getPan()).toEqual({ x: 0, y: 0 });
 
     host.destroy();
   });

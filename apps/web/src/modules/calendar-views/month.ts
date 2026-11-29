@@ -3,7 +3,11 @@ import type { EventSlice, TopologyMode } from '@blocko/core';
 import { buildSlotSlices, TemporalEntity } from '@blocko/core';
 import { CalendarAppContext, getEventsForDay } from '../calendar-state';
 import { saveStoredEvents } from '../event-store';
-import { renderFreeBoardMonthGrid } from './freeboard';
+import {
+  renderFreeBoardMonthGrid,
+  syncWeekdaysBarVisibility,
+  teardownTopologyCanvasHost
+} from './freeboard';
 import {
   cancelPendingPreviewRetract,
   getLastDoubleClickedTimestamp,
@@ -23,12 +27,14 @@ import {
 export function renderMonthView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
   const grid = document.getElementById('calendar-month-grid');
   if (!grid) return;
+  teardownTopologyCanvasHost(grid);
   grid.replaceChildren();
   grid.classList.remove('topology-radial-host', 'topology-free-board-host');
 
   const activeManifest = getActiveSkinManifest(ctx);
   const topology: TopologyMode = resolveViewTopology(activeManifest, 'month');
   grid.setAttribute('data-topology-type', topology);
+  syncWeekdaysBarVisibility(topology);
 
   if (topology === 'radial_ring') {
     renderRadialMonthGrid(grid, ctx, handlers, activeManifest);

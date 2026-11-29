@@ -149,6 +149,14 @@ export class CanvasTopologyHost {
     return this.historyManager;
   }
 
+  getZoom(): number {
+    return this.zoom;
+  }
+
+  getPan(): { x: number; y: number } {
+    return { x: this.panX, y: this.panY };
+  }
+
   getPreviewSnapshot(): PreviewStateSnapshot {
     return this.previewMachine.getSnapshot();
   }
@@ -298,6 +306,19 @@ export class CanvasTopologyHost {
     this.zoom = next;
     this.applyViewportTransform();
     return this.zoom;
+  }
+
+  zoomBy(delta: number): number {
+    const next = Math.round((this.zoom + delta) * 1000) / 1000;
+    return this.setZoom(next);
+  }
+
+  resetViewport(): { zoom: number; x: number; y: number } {
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.applyViewportTransform();
+    return { zoom: this.zoom, x: this.panX, y: this.panY };
   }
 
   openPreview(target: PreviewTarget, anchorEl?: HTMLElement | null, customNode?: HTMLElement | null): void {

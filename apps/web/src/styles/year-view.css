@@ -75,3 +75,27 @@
     }
     .year-mini-day.other-month { opacity: 0.2; }
 
+    /* Radial Year View overrides: keep radial month nodes compact without linear .year-month-card stretching */
+    .year-months-grid.topology-radial-host,
+    .year-months-grid[data-topology-type="radial_ring"] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      grid-template-columns: none;
+      grid-template-rows: none;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .astrolabe-year-node {
+      width: auto;
+      height: auto;
+      min-width: 46px;
+      min-height: 46px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-direction: row;
+      box-sizing: border-box;
+    }
+

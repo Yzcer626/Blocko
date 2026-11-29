@@ -46,8 +46,8 @@ export const APP_TEMPLATE_HTML = `
     <main class="blocko-main" id="blocko-main" data-preview-active="false" data-preview-state="closed">
       <section class="blocko-card calendar-workspace blocko-canvas-viewport" id="blocko-canvas-viewport" data-skin-id="default-light" data-view-id="month" data-topology-type="linear_grid">
         <!-- Month View Container -->
-        <div id="view-container-month" class="view-container active">
-          <div class="weekdays-bar">
+        <div id="view-container-month" class="view-container active" data-topology-type="linear_grid">
+          <div id="month-weekdays-bar" class="weekdays-bar" data-topology-hidden="false">
             <span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span class="weekend">周六</span><span class="weekend">周日</span>
           </div>
           <div id="calendar-month-grid" class="calendar-grid"></div>

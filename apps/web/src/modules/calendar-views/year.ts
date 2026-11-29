@@ -7,6 +7,7 @@ import {
   linearGridJumpView,
   linearGridTogglePreview
 } from './preview';
+import { teardownTopologyCanvasHost } from './freeboard';
 import { renderRadialYearView } from './radial';
 import {
   ViewRendererHandlers,
@@ -19,6 +20,7 @@ import {
 export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHandlers) {
   const container = document.getElementById('year-months-grid');
   if (!container) return;
+  teardownTopologyCanvasHost(container);
   container.replaceChildren();
   container.classList.remove('topology-radial-host', 'topology-free-board-host');
 

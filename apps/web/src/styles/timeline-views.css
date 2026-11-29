@@ -232,3 +232,33 @@
       transition: opacity 0.2s ease;
     }
 
+    /* Non-linear topology overrides (radial_ring & free_board) so views are never clipped by 24h 1468px height */
+    [data-topology-type="radial_ring"] .timeline-hours-col,
+    [data-topology-type="free_board"] .timeline-hours-col {
+      display: none;
+    }
+    .week-columns-grid.topology-radial-host,
+    .week-columns-grid[data-topology-type="radial_ring"],
+    .day-column-area.topology-radial-host,
+    .day-column-area[data-topology-type="radial_ring"] {
+      height: 100%;
+      min-height: 100%;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    .week-columns-grid.topology-free-board-host,
+    .week-columns-grid[data-topology-type="free_board"],
+    .day-column-area.topology-free-board-host,
+    .day-column-area[data-topology-type="free_board"] {
+      height: 100%;
+      min-height: 100%;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    .timeline-scroll-container:has(> .topology-radial-host),
+    .timeline-scroll-container:has(> .topology-free-board-host) {
+      overflow: hidden;
+    }
+

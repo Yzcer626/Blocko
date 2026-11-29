@@ -2,13 +2,13 @@ import { PolarGeometryEngine } from '@blocko/ui';
 import type { SkinManifest } from '@blocko/core';
 import { getLunarDateInfo } from '@blocko/core';
 import { CalendarAppContext, getCategoryColor, getEventsForDay, getWeekRange } from '../calendar-state';
+import { mountTopologyCanvasHost, syncWeekdaysBarVisibility } from './freeboard';
 import { linearGridJumpView, linearGridTogglePreview } from './preview';
 import {
   ViewRendererHandlers,
   createSvgElement,
   getNavigationJumpTarget,
   getToggleOnReclick,
-  updateActiveMonthSelectionDOM,
   updateActiveSelectionDOM
 } from './shared';
 
@@ -18,6 +18,24 @@ interface RadialDialParts {
   hubSub: HTMLDivElement | null;
   cx: number;
   cy: number;
+}
+
+function computeRadialDialSize(
+  host: HTMLElement,
+  minSize: number,
+  maxSize: number,
+  fallbackWidth: number
+): number {
+  const availW = (host.clientWidth || fallbackWidth) - 48;
+  const availH = host.clientHeight > 0 ? host.clientHeight - 36 : maxSize;
+  const fitted = Math.min(availW, availH);
+  return Math.round(Math.min(Math.max(minSize, fitted), maxSize));
+}
+
+function stopPointerPan(el: HTMLElement) {
+  el.addEventListener('pointerdown', (ev) => {
+    ev.stopPropagation();
+  });
 }
 
 function createRadialDial(
@@ -101,8 +119,16 @@ export function renderRadialMonthGrid(
 ) {
   grid.classList.add('topology-radial-host');
   grid.setAttribute('data-topology-type', 'radial_ring');
+  syncWeekdaysBarVisibility('radial_ring');
 
-  const size = Math.min(Math.max(420, (grid.clientWidth || 620) - 48), 560);
+  const session = mountTopologyCanvasHost(grid, {
+    viewId: 'month',
+    manifest,
+    topology: 'radial_ring',
+    enableHistoryControls: false
+  });
+
+  const size = computeRadialDialSize(grid, 420, 560, 620);
   const radius = size * 0.41;
   const innerRadius = size * 0.21;
 
@@ -148,6 +174,7 @@ export function renderRadialMonthGrid(
     node.setAttribute('data-slot-id', dateKey);
     node.style.left = `${pos.x}px`;
     node.style.top = `${pos.y}px`;
+    stopPointerPan(node);
 
     const dayLabel = document.createElement('span');
     dayLabel.className = 'astrolabe-node-day cell-day';
@@ -189,7 +216,7 @@ export function renderRadialMonthGrid(
     dial.appendChild(node);
   }
 
-  grid.appendChild(dial);
+  session.host.getWorld().appendChild(dial);
 }
 
 export function renderRadialWeekView(
@@ -204,6 +231,13 @@ export function renderRadialWeekView(
   columnsGrid.classList.add('topology-radial-host');
   columnsGrid.setAttribute('data-topology-type', 'radial_ring');
 
+  const session = mountTopologyCanvasHost(columnsGrid, {
+    viewId: 'week',
+    manifest,
+    topology: 'radial_ring',
+    enableHistoryControls: false
+  });
+
   const [startD, endD] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
   const weekDays: Date[] = [];
   for (let i = 0; i < 7; i++) {
@@ -215,7 +249,7 @@ export function renderRadialWeekView(
   hdrInfo.textContent = `星轨周环 · ${startD.getMonth() + 1}/${startD.getDate()} - ${endD.getMonth() + 1}/${endD.getDate()}`;
   headerBar.appendChild(hdrInfo);
 
-  const size = Math.min(Math.max(400, (columnsGrid.clientWidth || 560) - 48), 520);
+  const size = computeRadialDialSize(columnsGrid, 400, 520, 560);
   const radius = size * 0.39;
   const innerRadius = size * 0.21;
   const { dial, svg, cx, cy } = createRadialDial(size, radius, innerRadius, '七曜周环');
@@ -243,6 +277,7 @@ export function renderRadialWeekView(
     node.setAttribute('data-slot-id', dKey);
     node.style.left = `${pos.x}px`;
     node.style.top = `${pos.y}px`;
+    stopPointerPan(node);
 
     const label = document.createElement('span');
     label.className = 'astrolabe-node-day';
@@ -275,7 +310,7 @@ export function renderRadialWeekView(
     dial.appendChild(node);
   });
 
-  columnsGrid.appendChild(dial);
+  session.host.getWorld().appendChild(dial);
 }
 
 export function renderRadialDayView(
@@ -289,7 +324,14 @@ export function renderRadialDayView(
   colArea.classList.add('topology-radial-host');
   colArea.setAttribute('data-topology-type', 'radial_ring');
 
-  const size = Math.min(Math.max(400, (colArea.clientWidth || 560) - 48), 520);
+  const session = mountTopologyCanvasHost(colArea, {
+    viewId: 'day',
+    manifest,
+    topology: 'radial_ring',
+    enableHistoryControls: false
+  });
+
+  const size = computeRadialDialSize(colArea, 400, 520, 560);
   const radius = size * 0.4;
   const innerRadius = size * 0.2;
   const { dial, svg, cx, cy } = createRadialDial(size, radius, innerRadius, ctx.selectedDateKey);
@@ -321,6 +363,7 @@ export function renderRadialDayView(
     sliceDot.style.left = `${midPos.x}px`;
     sliceDot.style.top = `${midPos.y}px`;
     sliceDot.textContent = evt.title.slice(0, 6);
+    stopPointerPan(sliceDot);
     sliceDot.addEventListener('click', (ev) => {
       ev.stopPropagation();
       linearGridTogglePreview(ctx, { type: 'event', eventId: evt.id }, handlers, `event-${evt.id}`, ev, allowToggle, undefined, () => {
@@ -338,6 +381,7 @@ export function renderRadialDayView(
     tick.style.left = `${pos.x}px`;
     tick.style.top = `${pos.y}px`;
     tick.textContent = `${h}`;
+    stopPointerPan(tick);
     tick.addEventListener('click', (ev) => {
       ev.stopPropagation();
       handlers.onOpenCreateModal(ctx.selectedDateKey, h * 60);
@@ -345,7 +389,7 @@ export function renderRadialDayView(
     dial.appendChild(tick);
   }
 
-  colArea.appendChild(dial);
+  session.host.getWorld().appendChild(dial);
 }
 
 export function renderRadialYearView(
@@ -357,7 +401,14 @@ export function renderRadialYearView(
   container.classList.add('topology-radial-host');
   container.setAttribute('data-topology-type', 'radial_ring');
 
-  const size = Math.min(Math.max(420, (container.clientWidth || 580) - 48), 540);
+  const session = mountTopologyCanvasHost(container, {
+    viewId: 'year',
+    manifest,
+    topology: 'radial_ring',
+    enableHistoryControls: false
+  });
+
+  const size = computeRadialDialSize(container, 420, 540, 580);
   const radius = size * 0.4;
   const innerRadius = size * 0.21;
   const lunar = getLunarDateInfo(ctx.currentYear, 1, 1);
@@ -371,20 +422,30 @@ export function renderRadialYearView(
   );
 
   const allowToggle = getToggleOnReclick(manifest, 'year', 'month');
+  const monthNodes: HTMLElement[] = [];
 
   for (let m = 1; m <= 12; m++) {
     const angle = PolarGeometryEngine.monthToYearAngle(m);
     const pos = PolarGeometryEngine.polarToCartesian(cx, cy, radius, angle);
     const node = document.createElement('div');
-    node.className = `astrolabe-node year-month-card blocko-month-cluster ${ctx.activePreview?.type === 'month' && ctx.activePreview.month === m ? 'selected' : ''}`;
+    const isSelected = ctx.activePreview?.type === 'month' && ctx.activePreview.month === m;
+    node.className = `astrolabe-node astrolabe-year-node blocko-month-cluster ${isSelected ? 'selected' : ''}`.trim();
     node.setAttribute('data-month', String(m));
+    node.setAttribute('data-month-id', `${ctx.currentYear}-${String(m).padStart(2, '0')}`);
     node.style.left = `${pos.x}px`;
     node.style.top = `${pos.y}px`;
     node.textContent = `${m}月`;
+    stopPointerPan(node);
 
     node.addEventListener('click', (e) => {
       e.stopPropagation();
-      updateActiveMonthSelectionDOM(m);
+      monthNodes.forEach((item) => {
+        if (item.getAttribute('data-month') === String(m)) {
+          item.classList.add('selected');
+        } else {
+          item.classList.remove('selected');
+        }
+      });
       linearGridTogglePreview(
         ctx,
         { type: 'month', year: ctx.currentYear, month: m },
@@ -402,8 +463,9 @@ export function renderRadialYearView(
       );
     });
 
+    monthNodes.push(node);
     dial.appendChild(node);
   }
 
-  container.appendChild(dial);
+  session.host.getWorld().appendChild(dial);
 }
