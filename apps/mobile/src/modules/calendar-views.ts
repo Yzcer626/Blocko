@@ -1,5 +1,12 @@
 export {
   type MobileViewHandlers,
+  type TimelineSlicePhase,
+  type TimelineTimedItem,
+  type TimelineAllDayItem,
+  type PartitionedDayTimeline,
+  parseDayWindow,
+  partitionDayTimelineEvents,
+  eventsToTimelineItems,
   updatePeriodLabel,
   getActiveSkinManifest,
   getActiveViewTopology,

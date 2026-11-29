@@ -3,6 +3,7 @@ import {
   ColumnAllocatedItem
 } from '@blocko/ui';
 import { getLunarDateInfo, getHolidayStatus } from '@blocko/core';
+import '../../styles/timeline-allday.css';
 import {
   CalendarAppContext,
   getEventsForDay,
@@ -11,8 +12,12 @@ import {
 } from '../calendar-state';
 import {
   MobileViewHandlers,
+  TimelineTimedItem,
   isRadialRingSkin,
-  eventsToTimelineItems,
+  partitionDayTimelineEvents,
+  ensureAllDayStripElement,
+  hideAllDayStripElement,
+  createAllDayChipElement,
   createTimeTokenElement
 } from './shared';
 import { openMobilePreview } from './preview';
@@ -26,6 +31,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
   if (!headerBar || !hoursCol || !colArea) return;
 
   if (isRadialRingSkin(ctx)) {
+    hideAllDayStripElement('m-day-allday-strip');
     hoursCol.style.display = 'none';
     renderRadialDayView(ctx, handlers);
     return;
@@ -104,11 +110,58 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     colArea.appendChild(nowLine);
   }
 
+  const scrollContainer = document.getElementById('m-day-timeline-scroll');
+  const dayViewport = document.getElementById('m-day-timeline-viewport');
   const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
-  const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(eventsToTimelineItems(dayEvts));
+  const partitioned = partitionDayTimelineEvents(targetDate, dayEvts);
+  const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(partitioned.timed);
+
+  if (partitioned.allDay.length > 0) {
+    const allDayStrip = ensureAllDayStripElement(
+      'm-day-allday-strip',
+      'm-day-allday-strip',
+      headerBar,
+      dayViewport || scrollContainer
+    );
+    if (allDayStrip) {
+      allDayStrip.replaceChildren();
+      allDayStrip.style.display = 'flex';
+      allDayStrip.setAttribute('data-has-events', 'true');
+
+      const gutter = document.createElement('div');
+      gutter.className = 'm-timeline-allday-gutter';
+      gutter.textContent = '全天';
+      allDayStrip.appendChild(gutter);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'm-day-allday-list';
+      listEl.setAttribute('data-date-key', ctx.selectedDateKey);
+
+      partitioned.allDay.forEach((adItem) => {
+        const chip = createAllDayChipElement(adItem, ctx.selectedDateKey);
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (document.getElementById('blocko-global-preview-host')) {
+            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id }, handlers);
+          } else {
+            handlers.onOpenEditModal(adItem.event);
+          }
+        });
+        listEl.appendChild(chip);
+      });
+
+      allDayStrip.appendChild(listEl);
+    }
+  } else {
+    hideAllDayStripElement('m-day-allday-strip');
+  }
 
   allocated.forEach((item) => {
-    const evtRaw = dayEvts.find((x) => x.id === item.id);
+    const timedMeta = item as ColumnAllocatedItem & Partial<TimelineTimedItem>;
+    const evtRaw = timedMeta.event ?? dayEvts.find((x) => x.id === item.id);
+    const phase = timedMeta.phase ?? 'single';
+    const isMultiDay = Boolean(timedMeta.isMultiDay);
+
     const top = TIMELINE_PAD_TOP + (item.startMinute * 48) / 60;
     const height = Math.max(18, ((item.endMinute - item.startMinute) * 48) / 60);
     const widthPercent = 100 / item.totalColumns;
@@ -121,6 +174,13 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     const approxColWidth = Math.max(120, colArea.clientWidth || 300);
     const cardWidthPx = Math.max(20, (approxColWidth * widthPercent) / 100);
     const timeStr = `${sStr} - ${eStr}`;
+    const titleSuffix = isMultiDay
+      ? phase === 'start'
+        ? ' →'
+        : phase === 'end'
+          ? ' ↳'
+          : ''
+      : '';
 
     const { showTime, maxTitleLines, timeHtml } = prioritizeTitleCardLayout(
       item.title,
@@ -130,7 +190,10 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     );
 
     const evtBlock = document.createElement('div');
-    evtBlock.className = `m-event-b blocko-slice ${!showTime ? 'no-time' : ''}`;
+    evtBlock.className = `m-event-b blocko-slice${isMultiDay ? ' is-multiday-slice' : ''}${!showTime ? ' no-time' : ''}`;
+    if (isMultiDay) {
+      evtBlock.setAttribute('data-multiday-phase', phase);
+    }
     evtBlock.setAttribute('data-entity-id', item.id);
     evtBlock.style.top = `${top}px`;
     evtBlock.style.height = `${height}px`;
@@ -138,7 +201,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     evtBlock.style.width = `calc(${widthPercent}% - 4px)`;
     evtBlock.style.borderLeftColor = catColor.border;
     evtBlock.style.background = catColor.bg;
-    evtBlock.title = `${item.title} (${timeStr})`;
+    evtBlock.title = `${item.title} (${timeStr}${titleSuffix})`;
 
     const titleDiv = document.createElement('div');
     titleDiv.className = 'm-evt-title';
@@ -163,7 +226,6 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     colArea.appendChild(evtBlock);
   });
 
-  const scrollContainer = document.getElementById('m-day-timeline-scroll');
   if (scrollContainer) {
     scrollContainer.scrollTop = TIMELINE_PAD_TOP + (480 * 48) / 60;
   }

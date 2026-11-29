@@ -5,6 +5,7 @@ export interface WeekDayColumnRef {
   dKey: string;
   colEl: HTMLElement;
   hItem: HTMLElement;
+  allDayCell?: HTMLElement | null;
   weekdayName: string;
   dateObj: Date;
   crowdedBlocks: HTMLElement[];
@@ -195,7 +196,8 @@ export function expandWeekDayCluster(
   columnsGrid: HTMLElement,
   spacerRight: HTMLElement,
   allDayCols: WeekDayColumnRef[],
-  retractFn: () => void
+  retractFn: () => void,
+  allDaySpacerRight?: HTMLElement | null
 ): void {
   if (currentExpandedMobileRetractTimer) {
     clearTimeout(currentExpandedMobileRetractTimer);
@@ -214,6 +216,11 @@ export function expandWeekDayCluster(
   spacerRight.classList.add('expanded');
   spacerRight.style.width = '33px';
   spacerRight.style.flex = '0 0 33px';
+  if (allDaySpacerRight) {
+    allDaySpacerRight.classList.add('expanded');
+    allDaySpacerRight.style.width = '33px';
+    allDaySpacerRight.style.flex = '0 0 33px';
+  }
 
   allDayCols.forEach((day) => {
     if (day.dKey === dKey) {
@@ -225,6 +232,12 @@ export function expandWeekDayCluster(
       day.hItem.classList.add('day-expanded');
       applyWeekColFlexStyle(day.hItem, 'expanded');
       renderWeekHeaderItemContent(day.hItem, day.weekdayName, day.dateObj, true);
+
+      if (day.allDayCell) {
+        day.allDayCell.classList.remove('is-collapsed-sibling');
+        day.allDayCell.classList.add('day-expanded');
+        applyWeekColFlexStyle(day.allDayCell, 'expanded');
+      }
 
       day.crowdedBlocks.forEach((block) => {
         block.classList.remove('cluster-compressed', 'comp', 'is-stacked-behind', 'is-cluster-hovered', 'is-retracting');
@@ -244,6 +257,12 @@ export function expandWeekDayCluster(
       day.hItem.classList.remove('day-expanded');
       day.hItem.classList.add('is-collapsed-sibling');
       applyWeekColFlexStyle(day.hItem, 'collapsed');
+
+      if (day.allDayCell) {
+        day.allDayCell.classList.remove('day-expanded');
+        day.allDayCell.classList.add('is-collapsed-sibling');
+        applyWeekColFlexStyle(day.allDayCell, 'collapsed');
+      }
     }
   });
 
@@ -255,7 +274,8 @@ export function retractWeekDayCluster(
   dKey: string,
   columnsGrid: HTMLElement,
   spacerRight: HTMLElement,
-  allDayCols: WeekDayColumnRef[]
+  allDayCols: WeekDayColumnRef[],
+  allDaySpacerRight?: HTMLElement | null
 ): void {
   if (currentExpandedMobileRetractTimer) {
     clearTimeout(currentExpandedMobileRetractTimer);
@@ -271,6 +291,11 @@ export function retractWeekDayCluster(
   spacerRight.classList.remove('expanded');
   spacerRight.style.width = '0px';
   spacerRight.style.flex = '0 0 0px';
+  if (allDaySpacerRight) {
+    allDaySpacerRight.classList.remove('expanded');
+    allDaySpacerRight.style.width = '0px';
+    allDaySpacerRight.style.flex = '0 0 0px';
+  }
 
   columnsGrid.classList.add('is-retracting');
 
@@ -281,6 +306,11 @@ export function retractWeekDayCluster(
 
     day.hItem.classList.remove('day-expanded', 'is-collapsed-sibling');
     applyWeekColFlexStyle(day.hItem, 'normal');
+
+    if (day.allDayCell) {
+      day.allDayCell.classList.remove('day-expanded', 'is-collapsed-sibling');
+      applyWeekColFlexStyle(day.allDayCell, 'normal');
+    }
 
     if (day.dKey === dKey) {
       renderWeekHeaderItemContent(day.hItem, day.weekdayName, day.dateObj, false);

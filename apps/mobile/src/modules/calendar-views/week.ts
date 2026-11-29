@@ -2,6 +2,7 @@ import {
   layoutOverlappingTimeline,
   ColumnAllocatedItem
 } from '@blocko/ui';
+import '../../styles/timeline-allday.css';
 import {
   CalendarAppContext,
   getEventsForDay,
@@ -11,8 +12,12 @@ import {
 } from '../calendar-state';
 import {
   MobileViewHandlers,
+  TimelineTimedItem,
   isRadialRingSkin,
-  eventsToTimelineItems,
+  partitionDayTimelineEvents,
+  ensureAllDayStripElement,
+  hideAllDayStripElement,
+  createAllDayChipElement,
   createTimeTokenElement
 } from './shared';
 import { openMobilePreview } from './preview';
@@ -39,6 +44,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
   if (!headerBar || !hoursCol || !columnsGrid) return;
 
   if (isRadialRingSkin(ctx)) {
+    hideAllDayStripElement('m-week-allday-strip');
     hoursCol.style.display = 'none';
     renderRadialWeekView(ctx, handlers);
     return;
@@ -100,17 +106,53 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const weekDayNames = ['一', '二', '三', '四', '五', '六', '日'];
   const allDayCols: WeekDayColumnRef[] = [];
+  const scrollContainer = document.getElementById('m-week-timeline-scroll');
+  const weekViewport = document.getElementById('m-week-timeline-viewport');
 
-  weekDays.forEach((dateObj, idx) => {
+  const weekDayData = weekDays.map((dateObj, idx) => {
     const dKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    const dayEvts = getEventsForDay(ctx.events, dKey);
+    const partitioned = partitionDayTimelineEvents(dateObj, dayEvts);
+    const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(partitioned.timed);
+    return { dateObj, idx, dKey, dayEvts, partitioned, allocated };
+  });
+
+  const hasAnyAllDay = weekDayData.some((d) => d.partitioned.allDay.length > 0);
+  let allDayStrip: HTMLElement | null = null;
+  let allDaySpacerRight: HTMLElement | null = null;
+  if (hasAnyAllDay) {
+    allDayStrip = ensureAllDayStripElement(
+      'm-week-allday-strip',
+      'm-week-allday-strip',
+      headerBar,
+      weekViewport || scrollContainer
+    );
+    if (allDayStrip) {
+      allDayStrip.replaceChildren();
+      allDayStrip.style.display = 'flex';
+      allDayStrip.setAttribute('data-has-events', 'true');
+      const allDayGutter = document.createElement('div');
+      allDayGutter.className = 'm-timeline-allday-gutter';
+      allDayGutter.textContent = '全天';
+      allDayStrip.appendChild(allDayGutter);
+
+      allDaySpacerRight = document.createElement('div');
+      allDaySpacerRight.className = `m-week-allday-spacer-r ${ctx.expandedWeekDayKey ? 'expanded' : ''}`;
+      allDaySpacerRight.style.width = ctx.expandedWeekDayKey ? '33px' : '0px';
+      allDaySpacerRight.style.flex = ctx.expandedWeekDayKey ? '0 0 33px' : '0 0 0px';
+      allDaySpacerRight.style.pointerEvents = 'none';
+      allDaySpacerRight.style.boxSizing = 'border-box';
+    }
+  } else {
+    hideAllDayStripElement('m-week-allday-strip');
+  }
+
+  weekDayData.forEach(({ dateObj, idx, dKey, dayEvts, partitioned, allocated }) => {
     const weekdayName = weekDayNames[idx] ?? '';
     const isToday = dKey === todayStr;
     const isSelected = dKey === ctx.selectedDateKey;
     const isExpanded = ctx.expandedWeekDayKey === dKey;
     const hasExpandedDay = Boolean(ctx.expandedWeekDayKey);
-
-    const dayEvts = getEventsForDay(ctx.events, dKey);
-    const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(eventsToTimelineItems(dayEvts));
 
     const hItem = document.createElement('div');
     hItem.className = `m-week-h-item ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${isExpanded ? 'day-expanded' : ''} ${hasExpandedDay && !isExpanded ? 'is-collapsed-sibling' : ''}`;
@@ -125,15 +167,49 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     applyWeekColFlexStyle(hItem, colMode);
     applyWeekColFlexStyle(colEl, colMode);
 
+    let allDayCell: HTMLElement | null = null;
+    if (allDayStrip) {
+      allDayCell = document.createElement('div');
+      allDayCell.className = `m-week-allday-cell ${isExpanded ? 'day-expanded' : ''} ${hasExpandedDay && !isExpanded ? 'is-collapsed-sibling' : ''}`;
+      allDayCell.setAttribute('data-date-key', dKey);
+      applyWeekColFlexStyle(allDayCell, colMode);
+
+      partitioned.allDay.forEach((adItem) => {
+        const chip = createAllDayChipElement(adItem, dKey);
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+          if (document.getElementById('blocko-global-preview-host')) {
+            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id }, handlers);
+          } else {
+            handlers.onOpenEditModal(adItem.event);
+          }
+        });
+        allDayCell!.appendChild(chip);
+      });
+
+      allDayStrip.appendChild(allDayCell);
+    }
+
     const crowdedBlocks: HTMLElement[] = [];
-    allDayCols.push({ dKey, colEl, hItem, weekdayName, dateObj, crowdedBlocks });
+    allDayCols.push({ dKey, colEl, hItem, allDayCell, weekdayName, dateObj, crowdedBlocks });
 
     const retractDayCluster = () => {
-      retractWeekDayCluster(ctx, dKey, columnsGrid, spacerRight, allDayCols);
+      retractWeekDayCluster(ctx, dKey, columnsGrid, spacerRight, allDayCols, allDaySpacerRight);
     };
 
     const expandDayCluster = () => {
-      expandWeekDayCluster(ctx, dKey, hItem, crowdedBlocks, columnsGrid, spacerRight, allDayCols, retractDayCluster);
+      expandWeekDayCluster(
+        ctx,
+        dKey,
+        hItem,
+        crowdedBlocks,
+        columnsGrid,
+        spacerRight,
+        allDayCols,
+        retractDayCluster,
+        allDaySpacerRight
+      );
     };
 
     hItem.addEventListener('click', (e) => {
@@ -161,7 +237,11 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
     }
 
     allocated.forEach((item) => {
-      const evtRaw = dayEvts.find((x) => x.id === item.id);
+      const timedMeta = item as ColumnAllocatedItem & Partial<TimelineTimedItem>;
+      const evtRaw = timedMeta.event ?? dayEvts.find((x) => x.id === item.id);
+      const phase = timedMeta.phase ?? 'single';
+      const isMultiDay = Boolean(timedMeta.isMultiDay);
+
       const top = TIMELINE_PAD_TOP + (item.startMinute * 48) / 60;
       const height = Math.max(18, ((item.endMinute - item.startMinute) * 48) / 60);
       const style = computeCrowdedClusterStyle(item);
@@ -180,6 +260,13 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       const approxColWidth = isExpanded ? (columnsGrid.clientWidth || 300) : Math.max(38, (columnsGrid.clientWidth || 300) / 7);
       const cardWidthPx = Math.max(20, (approxColWidth * (style.isClusterCrowded && !isExpanded ? 50 : style.widthPercent)) / 100);
       const timeStr = `${sStr} - ${eStr}`;
+      const titleSuffix = isMultiDay
+        ? phase === 'start'
+          ? ' →'
+          : phase === 'end'
+            ? ' ↳'
+            : ''
+        : '';
 
       const { showTime, maxTitleLines, timeHtml } = prioritizeTitleCardLayout(
         item.title,
@@ -190,6 +277,9 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
 
       const evtBlock = document.createElement('div');
       let blockClasses = 'm-event-b';
+      if (isMultiDay) {
+        blockClasses += ' is-multiday-slice';
+      }
       if (style.isClusterCrowded) {
         blockClasses += isExpanded ? ' cluster-expanded' : ' cluster-compressed comp';
         if (curStacked) {
@@ -201,6 +291,9 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       }
 
       evtBlock.className = blockClasses;
+      if (isMultiDay) {
+        evtBlock.setAttribute('data-multiday-phase', phase);
+      }
       evtBlock.style.top = `${top}px`;
       evtBlock.style.height = `${height}px`;
       evtBlock.style.left = curLeft;
@@ -211,7 +304,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       evtBlock.style.borderLeftColor = catColor.border;
       evtBlock.style.backgroundColor = 'var(--m-card, var(--card-bg, #ffffff))';
       evtBlock.style.backgroundImage = `linear-gradient(${catColor.bg}, ${catColor.bg})`;
-      evtBlock.title = `${item.title} (${timeStr})`;
+      evtBlock.title = `${item.title} (${timeStr}${titleSuffix})`;
 
       evtBlock.dataset.compLeft = style.compLeft;
       evtBlock.dataset.compWidth = style.compWidth;
@@ -280,16 +373,24 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
   });
 
   headerBar.appendChild(spacerRight);
+  if (allDayStrip && allDaySpacerRight) {
+    allDayStrip.appendChild(allDaySpacerRight);
+  }
 
-  const scrollContainer = document.getElementById('m-week-timeline-scroll');
   if (scrollContainer) {
     scrollContainer.scrollTop = TIMELINE_PAD_TOP + (480 * 48) / 60;
     const updateScrollbarPad = () => {
       const scrollbarWidth = scrollContainer.offsetWidth - scrollContainer.clientWidth;
       headerBar.style.paddingRight = `${scrollbarWidth}px`;
+      if (allDayStrip) {
+        allDayStrip.style.paddingRight = `${scrollbarWidth}px`;
+      }
     };
     updateScrollbarPad();
     headerBar.scrollLeft = scrollContainer.scrollLeft;
+    if (allDayStrip) {
+      allDayStrip.scrollLeft = scrollContainer.scrollLeft;
+    }
 
     if (!scrollContainer.dataset.hasWeekScrollHandler) {
       scrollContainer.addEventListener('scroll', () => {
@@ -297,13 +398,19 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
         if (hb) {
           hb.scrollLeft = scrollContainer.scrollLeft;
         }
+        const strip = document.getElementById('m-week-allday-strip');
+        if (strip) {
+          strip.scrollLeft = scrollContainer.scrollLeft;
+        }
       });
       window.addEventListener('resize', () => {
         const sc = document.getElementById('m-week-timeline-scroll');
         const hb = document.getElementById('m-week-header');
-        if (sc && hb) {
+        const strip = document.getElementById('m-week-allday-strip');
+        if (sc) {
           const sw = sc.offsetWidth - sc.clientWidth;
-          hb.style.paddingRight = `${sw}px`;
+          if (hb) hb.style.paddingRight = `${sw}px`;
+          if (strip) strip.style.paddingRight = `${sw}px`;
         }
       }, { passive: true });
       scrollContainer.dataset.hasWeekScrollHandler = 'true';

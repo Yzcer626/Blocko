@@ -1,6 +1,7 @@
 @import './styles/base.css';
 @import './styles/month-view.css';
 @import './styles/timeline-views.css';
+@import './styles/timeline-allday.css';
 @import './styles/year-cards.css';
 @import './styles/event-editor.css';
 @import './styles/event-editor-controls.css';

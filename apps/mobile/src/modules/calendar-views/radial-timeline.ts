@@ -7,7 +7,7 @@ import {
   getCategoryColor,
   getWeekRange
 } from '../calendar-state';
-import { MobileViewHandlers, createSvgElement } from './shared';
+import { MobileViewHandlers, createSvgElement, partitionDayTimelineEvents } from './shared';
 import { createAstrolabeDialBase } from './radial';
 import { renderAstrolabeAgendaCard } from './astrolabe-agenda';
 
@@ -253,19 +253,42 @@ export function renderRadialDayView(
 
   // Event Orbital Arcs
   const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
-  dayEvts.forEach((evt, idx) => {
-    const s = new Date(evt.start_timestamp);
-    const end = new Date(evt.end_timestamp);
-    const startMin = evt.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
-    let endMin = evt.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
-    if (endMin <= startMin) endMin = startMin + 30;
+  const partitioned = partitionDayTimelineEvents(targetDate, dayEvts);
+  let arcIdx = 0;
 
-    const startAngle = PolarGeometryEngine.minuteToDayAngle(startMin);
-    const endAngle = PolarGeometryEngine.minuteToDayAngle(endMin);
+  partitioned.allDay.forEach((item) => {
+    const rOffset = eventArcRadius + (arcIdx % 3) * 12;
+    arcIdx++;
+    const arcD = PolarGeometryEngine.describeArc(cx, cy, rOffset, 0, 360);
+    const catColor = getCategoryColor(item.event.category_id || 'work');
 
-    const rOffset = eventArcRadius + (idx % 3) * 12;
+    const arcEl = createSvgElement('path');
+    arcEl.setAttribute('class', 'astrolabe-event-arc astrolabe-allday-arc');
+    arcEl.setAttribute('d', arcD);
+    arcEl.setAttribute('stroke', catColor.border);
+    arcEl.setAttribute('stroke-width', '5');
+    arcEl.style.pointerEvents = 'auto';
+
+    const arcTitle = createSvgElement('title');
+    arcTitle.textContent = `${item.title} (${item.isSpanBanner ? '跨天' : '全天'})`;
+    arcEl.appendChild(arcTitle);
+
+    arcEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onOpenEditModal(item.event);
+    });
+
+    svg.appendChild(arcEl);
+  });
+
+  partitioned.timed.forEach((item) => {
+    const startAngle = PolarGeometryEngine.minuteToDayAngle(item.startMinute);
+    const endAngle = item.endMinute >= 1440 ? 360 : PolarGeometryEngine.minuteToDayAngle(item.endMinute);
+
+    const rOffset = eventArcRadius + (arcIdx % 3) * 12;
+    arcIdx++;
     const arcD = PolarGeometryEngine.describeArc(cx, cy, rOffset, startAngle, endAngle);
-    const catColor = getCategoryColor(evt.category_id || 'work');
+    const catColor = getCategoryColor(item.event.category_id || 'work');
 
     const arcEl = createSvgElement('path');
     arcEl.setAttribute('class', 'astrolabe-event-arc');
@@ -275,12 +298,12 @@ export function renderRadialDayView(
     arcEl.style.pointerEvents = 'auto';
 
     const arcTitle = createSvgElement('title');
-    arcTitle.textContent = `${evt.title} (${formatMinutesToTime(startMin)} - ${formatMinutesToTime(endMin)})`;
+    arcTitle.textContent = `${item.title} (${formatMinutesToTime(item.startMinute)} - ${formatMinutesToTime(item.endMinute)})`;
     arcEl.appendChild(arcTitle);
 
     arcEl.addEventListener('click', (e) => {
       e.stopPropagation();
-      handlers.onOpenEditModal(evt);
+      handlers.onOpenEditModal(item.event);
     });
 
     svg.appendChild(arcEl);
@@ -294,7 +317,7 @@ export function renderRadialDayView(
 
   hub.innerHTML = `
     <div class="astrolabe-center-title">${m}月${d}日</div>
-    <div class="astrolabe-center-sub">${dayEvts.length} 项日程</div>
+    <div class="astrolabe-center-sub">${partitioned.allDay.length + partitioned.timed.length} 项日程</div>
   `;
 
   hub.addEventListener('click', () => {

@@ -1,0 +1,163 @@
+/* Mobile all-day & multi-day full-span banner strip for Week and Day timeline views */
+.m-timeline-allday-strip {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--m-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--m-card, var(--card-bg, #ffffff));
+  margin-bottom: 6px;
+  overflow-x: hidden;
+  max-height: 76px;
+  overflow-y: auto;
+}
+
+.m-timeline-allday-gutter {
+  width: 33px;
+  min-width: 33px;
+  max-width: 33px;
+  flex: 0 0 33px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 3px 4px 3px 2px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-muted, #94a3b8);
+  border-right: 1px solid var(--timeline-border, #e2e8f0);
+  user-select: none;
+}
+
+.m-week-allday-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--timeline-border, #e2e8f0);
+  min-height: 24px;
+  flex: 1 1 0%;
+  width: calc(100% / 7);
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    flex 0.08s cubic-bezier(0.2, 0, 0, 1),
+    width 0.08s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.08s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.m-week-allday-cell:last-of-type {
+  border-right: none;
+}
+
+.m-week-allday-cell.is-collapsed-sibling {
+  flex: 0 0 0% !important;
+  width: 0px !important;
+  min-width: 0px !important;
+  max-width: 0px !important;
+  padding: 0 !important;
+  border-right-color: transparent !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+}
+
+.m-week-allday-cell.day-expanded {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  border-right: none !important;
+}
+
+.m-week-allday-spacer-r {
+  width: 0px;
+  flex: 0 0 0px;
+  pointer-events: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.m-week-allday-spacer-r.expanded {
+  width: 33px;
+  flex: 0 0 33px;
+}
+
+.m-day-allday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  box-sizing: border-box;
+}
+
+.m-timeline-allday-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border-left: 2.5px solid var(--m-primary, #2563eb);
+  background-color: var(--m-card, var(--card-bg, #ffffff));
+  color: var(--m-text, #0f172a);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.m-week-allday-cell .m-timeline-allday-chip {
+  width: 100%;
+}
+
+.m-timeline-allday-chip[data-preview-active="true"] {
+  outline: 1.5px solid var(--m-primary, #2563eb);
+  outline-offset: 1px;
+}
+
+.m-timeline-allday-chip[data-status="completed"] .m-timeline-allday-title {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.m-timeline-allday-badge {
+  flex-shrink: 0;
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--m-sub, #64748b);
+  line-height: 1.35;
+}
+
+.m-timeline-allday-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Visual continuation cues for clipped multi-day timed slices */
+.m-event-b.is-multiday-slice[data-multiday-phase="start"] {
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  border-bottom: 2px dashed rgba(15, 23, 42, 0.22);
+}
+
+.m-event-b.is-multiday-slice[data-multiday-phase="end"] {
+  border-top-left-radius: 2px;
+  border-top-right-radius: 2px;
+  border-top: 2px dashed rgba(15, 23, 42, 0.22);
+}
