@@ -5,10 +5,11 @@ import {
   DayPreviewContext,
   MonthPreviewContext
 } from '@blocko/ui';
-import type { EventSlice, SkinManifest } from '@blocko/core';
-import { getLunarDateInfo, getHolidayStatus, buildSlotSlices } from '@blocko/core';
-import { CalendarAppContext, CalendarViewType, ActivePreviewState, getEventsForDay } from '../calendar-state';
+import type { CalendarEvent, EventSlice, SkinManifest } from '@blocko/core';
+import { getLunarDateInfo, getHolidayStatus, buildSlotSlices, expandOccurrences } from '@blocko/core';
+import { CalendarAppContext, CalendarViewType, ActivePreviewState } from '../calendar-state';
 import { saveStoredEvents } from '../event-store';
+import { notificationAdapter } from '../services';
 import {
   DesktopViewHandlers,
   getActiveSkinManifest,
@@ -304,6 +305,133 @@ function markPreviewHostActive(mainEl: HTMLElement, previewHost: HTMLElement, do
   previewHost.replaceChildren(dom);
 }
 
+const MAX_SET_TIMEOUT_MS = 2_147_483_647;
+
+interface ExpandedEventOccurrence {
+  event: CalendarEvent;
+  start_timestamp: number;
+  end_timestamp: number;
+  is_recurrence: boolean;
+}
+
+function expandEventsInRange(
+  events: CalendarEvent[],
+  windowStart: number,
+  windowEnd: number
+): ExpandedEventOccurrence[] {
+  const expanded: ExpandedEventOccurrence[] = [];
+
+  for (const evt of events) {
+    if (evt.is_deleted === 1) continue;
+    try {
+      const occurrences = expandOccurrences(evt, windowStart, windowEnd);
+      for (const occ of occurrences) {
+        expanded.push({
+          event: evt,
+          start_timestamp: occ.start_timestamp,
+          end_timestamp: occ.end_timestamp,
+          is_recurrence: occ.is_recurrence
+        });
+      }
+    } catch {
+      if (evt.start_timestamp <= windowEnd && evt.end_timestamp >= windowStart) {
+        expanded.push({
+          event: evt,
+          start_timestamp: evt.start_timestamp,
+          end_timestamp: evt.end_timestamp,
+          is_recurrence: false
+        });
+      }
+    }
+  }
+
+  expanded.sort((a, b) => a.start_timestamp - b.start_timestamp || a.end_timestamp - b.end_timestamp);
+  return expanded;
+}
+
+function cancelEventReminders(evt: CalendarEvent) {
+  notificationAdapter.cancel(`remind-${evt.id}`).catch(() => {});
+  if (evt.reminders && evt.reminders.length > 0) {
+    for (const r of evt.reminders) {
+      notificationAdapter.cancel(`remind-${evt.id}-${r.minutes_before}`).catch(() => {});
+    }
+  }
+}
+
+function getNextReminderStartTimestamp(evt: CalendarEvent, now: number): number {
+  if (!evt.rrule || evt.start_timestamp > now) {
+    return evt.start_timestamp;
+  }
+  try {
+    const upcoming = expandOccurrences(evt, now, now + 31 * 86_400_000);
+    if (upcoming.length > 0 && upcoming[0]) {
+      return upcoming[0].start_timestamp;
+    }
+  } catch {
+    // Fallback to base event start timestamp
+  }
+  return evt.start_timestamp;
+}
+
+function syncEventReminders(evt: CalendarEvent) {
+  cancelEventReminders(evt);
+  if (evt.is_deleted === 1 || evt.status !== 'CONFIRMED' || !evt.reminders || evt.reminders.length === 0) {
+    return;
+  }
+  const now = Date.now();
+  const nextStart = getNextReminderStartTimestamp(evt, now);
+  evt.reminders.forEach((r, idx) => {
+    const triggerTime = nextStart - r.minutes_before * 60 * 1000;
+    if (triggerTime > now && triggerTime - now <= MAX_SET_TIMEOUT_MS) {
+      notificationAdapter
+        .schedule({
+          id: idx === 0 ? `remind-${evt.id}` : `remind-${evt.id}-${r.minutes_before}`,
+          title: `日程提醒: ${evt.title}`,
+          body: `即将于 ${new Date(nextStart).toLocaleTimeString()} 开始`,
+          triggerTimestamp: triggerTime
+        })
+        .catch(() => {});
+    }
+  });
+}
+
+function toggleEventStatus(
+  ctx: CalendarAppContext,
+  eventId: string,
+  handlers: DesktopViewHandlers
+) {
+  const targetEvt = ctx.events.find((x) => x.id === eventId && x.is_deleted !== 1);
+  if (!targetEvt || targetEvt.status === 'CANCELLED') return;
+
+  targetEvt.status = targetEvt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
+  targetEvt.updated_at = Date.now();
+  saveStoredEvents(ctx.events);
+  syncEventReminders(targetEvt);
+  renderSidebarDetails(ctx, handlers);
+  handlers.onRefreshView();
+}
+
+function postponeEvent(
+  ctx: CalendarAppContext,
+  eventId: string,
+  minutes: number,
+  handlers: DesktopViewHandlers
+) {
+  if (!Number.isFinite(minutes) || minutes <= 0) return;
+  const targetEvt = ctx.events.find((x) => x.id === eventId && x.is_deleted !== 1);
+  if (!targetEvt) return;
+
+  const duration = Math.max(0, targetEvt.end_timestamp - targetEvt.start_timestamp);
+  const shiftMs = Math.round(minutes) * 60 * 1000;
+  targetEvt.start_timestamp += shiftMs;
+  targetEvt.end_timestamp = targetEvt.start_timestamp + duration;
+  targetEvt.updated_at = Date.now();
+  saveStoredEvents(ctx.events);
+  syncEventReminders(targetEvt);
+  renderSidebarDetails(ctx, handlers);
+  handlers.onRefreshView();
+}
+
 export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopViewHandlers) {
   const mainEl = document.getElementById('blocko-main');
   const previewHost = document.getElementById('blocko-global-preview-host');
@@ -335,10 +463,17 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopV
 
     const lunar = getLunarDateInfo(y, m, d);
     const holiday = getHolidayStatus(y, m, d);
-    const dayEvts = getEventsForDay(ctx.events, ctx.activePreview.dateKey);
     const slotStart = new Date(y, m - 1, d, 0, 0, 0).getTime();
     const slotEnd = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
-    const slotCtx = buildSlotSlices(ctx.activePreview.dateKey, slotStart, slotEnd, dayEvts.map(toTemporalEntity));
+    const dayOccurrences = expandEventsInRange(ctx.events, slotStart, slotEnd);
+    const dayEntities = dayOccurrences.map((occ) =>
+      toTemporalEntity({
+        ...occ.event,
+        start_timestamp: occ.start_timestamp,
+        end_timestamp: occ.end_timestamp
+      })
+    );
+    const slotCtx = buildSlotSlices(ctx.activePreview.dateKey, slotStart, slotEnd, dayEntities);
 
     const holidayDesc = holiday ? `${holiday.name} (${holiday.isWork ? '需调休补班' : '法定公休放假'})` : undefined;
     const dayCtx: DayPreviewContext = {
@@ -360,6 +495,9 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopV
       onOpenEdit: (slice) => {
         const raw = ctx.events.find((x) => x.id === slice.entity.id);
         if (raw) handlers.onOpenEditModal(raw);
+      },
+      onToggleStatus: (slice) => {
+        toggleEventStatus(ctx, slice.entity.id, handlers);
       }
     });
 
@@ -372,28 +510,31 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopV
     const startOfMonth = new Date(year, month - 1, 1).getTime();
     const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999).getTime();
 
-    const monthEvents = ctx.events.filter(
-      (e) =>
-        (e.start_timestamp >= startOfMonth && e.start_timestamp <= endOfMonth) ||
-        (e.end_timestamp >= startOfMonth && e.end_timestamp <= endOfMonth) ||
-        (e.start_timestamp < startOfMonth && e.end_timestamp > endOfMonth)
-    );
-
-    const completedCount = monthEvents.filter((e) => e.status === 'COMPLETED').length;
-    const slices: EventSlice[] = monthEvents.map((e) => {
-      const sDate = new Date(e.start_timestamp);
-      const eDate = new Date(e.end_timestamp);
-      const timeStr = e.is_all_day
-        ? `${sDate.getDate()}日 全天`
-        : `${sDate.getDate()}日 ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
-      return buildSingleEventSlice(`${e.id}_slice`, e.id, e.title, e, timeStr);
+    const monthOccurrences = expandEventsInRange(ctx.events, startOfMonth, endOfMonth);
+    const completedCount = monthOccurrences.filter((item) => item.event.status === 'COMPLETED').length;
+    const slices: EventSlice[] = monthOccurrences.map((item, idx) => {
+      const projectedEvt: CalendarEvent = {
+        ...item.event,
+        start_timestamp: item.start_timestamp,
+        end_timestamp: item.end_timestamp
+      };
+      const sDate = new Date(item.start_timestamp);
+      const eDate = new Date(item.end_timestamp);
+      const dayPrefix =
+        sDate.getFullYear() === year && sDate.getMonth() + 1 === month
+          ? `${sDate.getDate()}日`
+          : `${sDate.getMonth() + 1}月${sDate.getDate()}日`;
+      const timeStr = projectedEvt.is_all_day
+        ? `${dayPrefix} 全天`
+        : `${dayPrefix} ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
+      return buildSingleEventSlice(`${item.event.id}_${monthId}_${idx}`, item.event.id, item.event.title, projectedEvt, timeStr);
     });
 
     const monthCtx: MonthPreviewContext = {
       monthId,
       year,
       month,
-      totalEvents: monthEvents.length,
+      totalEvents: monthOccurrences.length,
       completedEvents: completedCount,
       events: slices
     };
@@ -413,7 +554,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopV
     previewHost.setAttribute('data-preview-level', 'event');
     applyAnchorMetadata(previewHost, manifest, ctx.currentView, 'event', viewRuntimeState.lastPreviewAnchorEl);
     const eventId = ctx.activePreview.eventId;
-    const targetEvt = ctx.events.find((x) => x.id === eventId);
+    const targetEvt = ctx.events.find((x) => x.id === eventId && x.is_deleted !== 1);
     if (!targetEvt) {
       ctx.activePreview = null;
       renderSidebarDetails(ctx, handlers);
@@ -435,12 +576,14 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: DesktopV
       onOpenEdit: () => {
         handlers.onOpenEditModal(targetEvt);
       },
-      onToggleStatus: () => {
-        targetEvt.status = targetEvt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
-        saveStoredEvents(ctx.events);
-        handlers.onRefreshView();
+      onToggleStatus: (clickedSlice) => {
+        toggleEventStatus(ctx, clickedSlice.entity.id || targetEvt.id, handlers);
+      },
+      onPostpone: (clickedSlice, minutes) => {
+        postponeEvent(ctx, clickedSlice.entity.id || targetEvt.id, minutes, handlers);
       },
       onDelete: () => {
+        cancelEventReminders(targetEvt);
         ctx.events = ctx.events.filter((x) => x.id !== targetEvt.id);
         saveStoredEvents(ctx.events);
         linearGridRetractPreview(ctx, handlers);
