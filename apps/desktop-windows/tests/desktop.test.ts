@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { TauriNotificationAdapter } from '../src/adapters/tauri-notify.adapter';
-import { TauriWindowAdapter } from '../src/adapters/tauri-window.adapter';
+import { TAURI_DESKTOP_EVENTS, TauriWindowAdapter } from '../src/adapters/tauri-window.adapter';
+import { authState } from '../src/modules/auth-state';
 
 describe('Windows Desktop Adapters (CP 5.2)', () => {
   let mockIpc: { invoke: ReturnType<typeof vi.fn> };
@@ -83,6 +86,112 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
       await adapter.minimize();
       expect(await adapter.isVisible()).toBe(false);
       expect(mockIpc.invoke).toHaveBeenCalledWith('minimize_to_tray');
+
+      await adapter.setMode('standard');
+      expect(await adapter.isVisible()).toBe(true);
+
+      await adapter.close();
+      expect(await adapter.isVisible()).toBe(false);
+      expect(mockIpc.invoke).toHaveBeenCalledWith('close_window');
+    });
+
+    it('matches all Rust Tauri IPC commands, tray actions, and global hotkey registration', () => {
+      const mainRs = readFileSync(resolve(__dirname, '../src-tauri/src/main.rs'), 'utf-8');
+      const cargoToml = readFileSync(resolve(__dirname, '../src-tauri/Cargo.toml'), 'utf-8');
+
+      // Every command invoked by TauriWindowAdapter & TauriNotificationAdapter must be defined and registered
+      const requiredCommands = [
+        'switch_window_mode',
+        'set_always_on_top',
+        'minimize_to_tray',
+        'close_window',
+        'register_scheduled_task',
+        'cancel_scheduled_task',
+        'show_native_toast'
+      ];
+      for (const cmd of requiredCommands) {
+        expect(mainRs).toMatch(new RegExp(`fn\\s+${cmd}\\s*\\(`));
+      }
+
+      const handlerBlockMatch = mainRs.match(/tauri::generate_handler!\[([\s\S]*?)\]/);
+      expect(handlerBlockMatch).not.toBeNull();
+      const handlerBlock = handlerBlockMatch![1];
+      for (const cmd of requiredCommands) {
+        expect(handlerBlock).toContain(cmd);
+      }
+
+      // Tray menu "today" and "new" actions must emit matching events
+      expect(mainRs).toContain('"today" =>');
+      expect(mainRs).toContain('"new" =>');
+      expect(mainRs).toContain(TAURI_DESKTOP_EVENTS.TRAY_TODAY);
+      expect(mainRs).toContain(TAURI_DESKTOP_EVENTS.TRAY_NEW);
+      expect(mainRs).toContain(TAURI_DESKTOP_EVENTS.QUICK_CAPTURE);
+
+      // Global hotkey Super+Alt+C (Win+Alt+C) via tauri-plugin-global-shortcut
+      expect(cargoToml).toContain('tauri-plugin-global-shortcut');
+      expect(mainRs).toContain('Modifiers::SUPER | Modifiers::ALT');
+      expect(mainRs).toContain('Code::KeyC');
+      expect(mainRs).toContain('global_shortcut().register');
+    });
+  });
+
+  describe('Desktop AuthState 5xx & Offline Resilience', () => {
+    it('preserves local session on 5xx / network errors and clears only on 401', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); }
+      });
+
+      const mockFetch = vi.fn();
+      vi.stubGlobal('fetch', mockFetch);
+      authState.logout();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: 'desktop-jwt-token',
+          user: { id: 'du-1', phone: '13800138000', nickname: '桌面用户', avatar: null, createdAt: Date.now() }
+        })
+      });
+      await authState.loginWithPassword('13800138000', 'pass123');
+      expect(authState.getState().isAuthenticated).toBe(true);
+
+      // 503 server error preserves session
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({ error: 'Service Unavailable' })
+      });
+      const after503 = await authState.checkAuth();
+      expect(after503?.id).toBe('du-1');
+      expect(authState.getState().isAuthenticated).toBe(true);
+      expect(authState.getState().token).toBe('desktop-jwt-token');
+      expect(store.get('blocko_auth_token_v1')).toBe('desktop-jwt-token');
+
+      // Network failure preserves session
+      mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const afterOffline = await authState.checkAuth();
+      expect(afterOffline?.id).toBe('du-1');
+      expect(authState.getState().isAuthenticated).toBe(true);
+
+      // 401 clears session
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'Unauthorized' })
+      });
+      const after401 = await authState.checkAuth();
+      expect(after401).toBeNull();
+      expect(authState.getState().isAuthenticated).toBe(false);
+      expect(authState.getState().token).toBeNull();
+      expect(store.get('blocko_auth_token_v1')).toBeUndefined();
+
+      warnSpy.mockRestore();
+      vi.unstubAllGlobals();
     });
   });
 

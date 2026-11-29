@@ -30,7 +30,7 @@ class AuthStateManager {
     user: null,
     syncStatus: 'idle',
     lastSyncedAt: null,
-    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true
+    isOnline: typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true
   };
 
   private listeners: Set<AuthListener> = new Set();
@@ -134,7 +134,7 @@ class AuthStateManager {
       body: JSON.stringify({ phone, purpose })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '发送验证码失败');
     }
@@ -148,7 +148,7 @@ class AuthStateManager {
       body: JSON.stringify({ phone, code })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '验证码登录失败');
     }
@@ -164,7 +164,7 @@ class AuthStateManager {
       body: JSON.stringify({ phone, password })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '账号密码登录失败');
     }
@@ -180,7 +180,7 @@ class AuthStateManager {
       body: JSON.stringify({ phone, code, password, nickname })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '注册失败');
     }
@@ -198,18 +198,39 @@ class AuthStateManager {
       });
       if (res.ok) {
         const data = await res.json();
-        this.state.user = data.user;
-        try {
-          localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        } catch {}
-        this.notify();
-        return data.user;
-      } else {
+        if (data?.user) {
+          this.state.user = data.user;
+          try {
+            localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+          } catch {}
+          this.notify();
+          return data.user;
+        }
+        return this.state.user;
+      }
+
+      // Only clear local credentials on explicit HTTP 401 (invalid/expired token per server authMiddleware)
+      if (res.status === 401) {
         this.clearAuth();
         return null;
       }
+
+      // Preserve local session on 5xx server errors or other transient/gateway failures
+      if (res.status >= 500) {
+        const nextStatus: SyncStatus = this.state.isOnline ? 'error' : 'offline';
+        if (this.state.syncStatus !== nextStatus) {
+          this.state.syncStatus = nextStatus;
+          this.notify();
+        }
+      }
+      console.warn(`[AuthState] checkAuth received HTTP ${res.status}; preserving local session`);
+      return this.state.user;
     } catch {
-      // If offline, keep local session
+      // If offline or network exception, keep local session usable
+      if (!this.state.isOnline && this.state.syncStatus !== 'offline') {
+        this.state.syncStatus = 'offline';
+        this.notify();
+      }
       return this.state.user;
     }
   }
@@ -226,7 +247,7 @@ class AuthStateManager {
       body: JSON.stringify({ nickname, avatar })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '更新资料失败');
     }
@@ -251,7 +272,7 @@ class AuthStateManager {
       body: JSON.stringify({ password, code })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || '注销账号失败');
     }

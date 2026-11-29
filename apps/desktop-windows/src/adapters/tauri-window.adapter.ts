@@ -1,5 +1,14 @@
 import type { IWindowService, WindowMode } from '@blocko/pal';
 
+export const TAURI_DESKTOP_EVENTS = {
+  WINDOW_MODE_CHANGED: 'blocko://window-mode-changed',
+  WINDOW_MINIMIZED_TO_TRAY: 'blocko://window-minimized-to-tray',
+  WINDOW_CLOSED: 'blocko://window-closed',
+  TRAY_TODAY: 'blocko://tray-today',
+  TRAY_NEW: 'blocko://tray-new',
+  QUICK_CAPTURE: 'blocko://quick-capture'
+} as const;
+
 export interface TauriWindowIPC {
   invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown>;
 }
@@ -26,6 +35,7 @@ export class TauriWindowAdapter implements IWindowService {
 
   async setMode(mode: WindowMode): Promise<void> {
     this.currentMode = mode;
+    this.isVisibleState = true;
     await this.ipc.invoke('switch_window_mode', { mode });
     if (typeof document !== 'undefined') {
       document.body.setAttribute('data-window-mode', mode);

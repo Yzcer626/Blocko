@@ -282,6 +282,124 @@ describe('Web Auth & Cloud Sync Suite', () => {
       expect(authState.getState().token).toBeNull();
       expect(mockStorage.getItem('blocko_auth_token_v1')).toBeNull();
     });
+
+    it('clears local auth session ONLY on HTTP 401 from /api/auth/me', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          token: 'expired-jwt-token',
+          user: { id: 'u-401', phone: '13800001111', nickname: '过期用户', avatar: null, createdAt: 1774000000000 }
+        })
+      });
+      await authState.loginWithPassword('13800001111', 'secret123');
+
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: '身份凭证已失效，请重新登录' })
+      });
+
+      const user = await authState.checkAuth();
+      expect(user).toBeNull();
+      expect(authState.getState().isAuthenticated).toBe(false);
+      expect(authState.getState().token).toBeNull();
+      expect(authState.getState().user).toBeNull();
+      expect(mockStorage.getItem('blocko_auth_token_v1')).toBeNull();
+      expect(mockStorage.getItem('blocko_auth_user_v1')).toBeNull();
+    });
+
+    it('preserves local auth session on HTTP 5xx server errors', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          token: 'valid-jwt-token',
+          user: { id: 'u-500', phone: '13800002222', nickname: '离线韧性用户', avatar: null, createdAt: 1774000000000 }
+        })
+      });
+      await authState.loginWithPassword('13800002222', 'secret123');
+
+      for (const status of [500, 502, 503, 504]) {
+        mockFetch.mockResolvedValueOnce({
+          ok: false,
+          status,
+          json: async () => ({ error: 'Internal Server Error' })
+        });
+
+        const user = await authState.checkAuth();
+        expect(user?.id).toBe('u-500');
+        expect(authState.getState().isAuthenticated).toBe(true);
+        expect(authState.getState().token).toBe('valid-jwt-token');
+        expect(authState.getState().syncStatus).toBe('error');
+        expect(mockStorage.getItem('blocko_auth_token_v1')).toBe('valid-jwt-token');
+        expect(mockStorage.getItem('blocko_auth_user_v1')).toContain('u-500');
+      }
+      warnSpy.mockRestore();
+    });
+
+    it('preserves local auth session on network failure or non-401 transient status', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          token: 'offline-jwt-token',
+          user: { id: 'u-net', phone: '13800003333', nickname: '断网用户', avatar: null, createdAt: 1774000000000 }
+        })
+      });
+      await authState.loginWithPassword('13800003333', 'secret123');
+
+      // Transient 429 rate limit
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        json: async () => ({ error: 'Too Many Requests' })
+      });
+      const userAfter429 = await authState.checkAuth();
+      expect(userAfter429?.id).toBe('u-net');
+      expect(authState.getState().isAuthenticated).toBe(true);
+
+      // Network exception
+      mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const userAfterOffline = await authState.checkAuth();
+      expect(userAfterOffline?.id).toBe('u-net');
+      expect(authState.getState().isAuthenticated).toBe(true);
+      expect(authState.getState().token).toBe('offline-jwt-token');
+      expect(mockStorage.getItem('blocko_auth_token_v1')).toBe('offline-jwt-token');
+      warnSpy.mockRestore();
+    });
+
+    it('updates cached user profile on HTTP 200 from /api/auth/me', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          token: 'fresh-token',
+          user: { id: 'u-200', phone: '13800004444', nickname: '旧昵称', avatar: null, createdAt: 1774000000000 }
+        })
+      });
+      await authState.loginWithPassword('13800004444', 'secret123');
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          user: { id: 'u-200', phone: '13800004444', nickname: '新昵称', avatar: null, createdAt: 1774000000000 }
+        })
+      });
+
+      const updated = await authState.checkAuth();
+      expect(updated?.nickname).toBe('新昵称');
+      expect(authState.getState().user?.nickname).toBe('新昵称');
+      expect(mockStorage.getItem('blocko_auth_user_v1')).toContain('新昵称');
+    });
   });
 
   describe('Auth Modal & User Header UI', () => {
