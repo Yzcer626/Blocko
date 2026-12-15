@@ -1,6 +1,6 @@
 [package]
 name = "blocko-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Blocko Calendar Windows Desktop Client"
 edition = "2021"
 

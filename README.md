@@ -4,9 +4,9 @@
 
 时块是一款离线优先的跨端日历，提供 Web、Windows 桌面和 Android 客户端。你可以用周视图找出时间冲突，用月历查看农历和节气，也可以把一天的安排放到 24 小时罗盘上。
 
-[下载安装包](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.0) · [快速开始](#快速开始) · [实现与源码](#实现与源码)
+[下载安装包](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.1) · [快速开始](#快速开始) · [实现与源码](#实现与源码)
 
-访客可以直接创建、编辑和导出日程，也可以设置工作日、每周或每月重复。日程先保存在设备上，接入账号服务并登录后可在设备间同步。
+访客可以直接创建、编辑和导出日程，也可以设置工作日、每周或每月重复。日程先保存在设备上，登录后可在设备间同步。
 
 ## 同一份日程，三种布局
 
@@ -23,16 +23,24 @@
 
 ## 快速开始
 
-[查看 v0.1.0 预览版和全部下载文件](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.0)
+[查看 v0.1.1 预览版和全部下载文件](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.1)
 
-想先试试日历，选下面任意一种方式即可。预览包默认使用访客模式，日程保存在当前设备上。切换设备、清理浏览器数据或卸载应用前，记得先导出备份。
+Windows 和 Android 安装包已接入账号服务，安装后可直接登录。也可以先用访客模式体验，访客日程保存在当前设备上。升级、卸载或清理浏览器数据前，建议先导出备份。
 
 | 平台 | 下载与安装 | 第一次使用 |
 | --- | --- | --- |
-| Windows 10 / 11（x64） | 下载 [Windows 安装程序](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-windows-x64-setup.exe)，运行后按向导安装。需要 WebView2，预览版未做代码签名。 | 打开 Blocko，点击「新建日程」，输入标题后选择「保存日程」。关闭窗口后可从系统托盘重新打开，右键托盘图标可彻底退出。 |
-| Android 7.0 及以上 | 在手机上下载并打开 [Android APK](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-android-preview.apk)，按系统提示安装。预览版使用测试签名和独立包名。 | 打开「时块」，点「＋」输入标题和时间，点「完成」。如需日程提醒，可按提示授予通知权限。 |
-| Web / PWA | 下载 [Web 静态包](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-web-pwa.zip)，解压后按下方步骤启动。 | 在浏览器中打开日历。支持安装的浏览器还可以从地址栏或菜单选择「安装」。 |
+| Windows 10 / 11（x64） | 下载 [Windows 安装程序](https://github.com/Yzcer626/Blocko/releases/download/v0.1.1/Blocko-0.1.1-windows-x64-setup.exe)，运行后按向导安装。需要 WebView2，预览版未做代码签名。 | 打开 Blocko，点击「新建日程」，输入标题后选择「保存日程」。关闭窗口后可从系统托盘重新打开，右键托盘图标可彻底退出。 |
+| Android 7.0 及以上 | 在手机上下载并打开 [Android APK](https://github.com/Yzcer626/Blocko/releases/download/v0.1.1/Blocko-0.1.1-android-preview.apk)，按系统提示安装。预览版使用测试签名和独立包名。 | 打开「时块」，点「＋」输入标题和时间，点「完成」。如需日程提醒，可按提示授予通知权限。 |
+| Web / PWA | 下载 [Web 静态包](https://github.com/Yzcer626/Blocko/releases/download/v0.1.1/Blocko-0.1.1-web-pwa.zip)，解压后按下方步骤启动。 | 在浏览器中打开日历。支持安装的浏览器还可以从地址栏或菜单选择「安装」。 |
 | iPhone / iPad | 用 Safari 打开已部署的 HTTPS 网页，点「分享」→「添加到主屏幕」→「添加」。 | 从主屏幕图标进入 Web 版。当前版本未提供原生 IPA。 |
+
+### 登录和同步
+
+1. 在 Windows 或 Web 版点击「登录 / 注册」。在 Android 版点右上角头像，再点「登录」。
+2. 选择「验证码快捷登录」，输入手机号并获取验证码。已有密码的账号也可以选择「密码登录」。
+3. 登录后新建一条日程，在另一台设备上用同一账号登录，即可查看同步结果。
+
+> 预览版当前使用 HTTP 连接账号服务，登录信息和日程传输未加密。建议仅使用测试账号和示例日程，避免使用其他网站的密码。访客模式无需登录。
 
 ### 启动 Web 静态包
 
@@ -42,7 +50,7 @@
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-如果系统使用 `python3`，将命令中的 `python` 换成 `python3`。要在手机上安装 PWA，请将解压后的文件部署到手机能访问的 HTTPS 站点根目录，使 `/index.html`、`/sw.js` 和 `/manifest.webmanifest` 均可访问。
+发布包在上述本地地址可直接连接账号服务。如果系统使用 `python3`，将命令中的 `python` 换成 `python3`。要在手机上安装 PWA，请将解压后的文件部署到手机能访问的 HTTPS 站点根目录，使 `/index.html`、`/sw.js` 和 `/manifest.webmanifest` 均可访问。通过 HTTPS 提供页面时，请同时配置同源的 `/api` 反向代理，或构建时指定 HTTPS 账号服务。
 
 ### 从源码运行各端
 
@@ -73,11 +81,11 @@ cd apps/desktop-windows
 npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri dev
 ```
 
-将最后的 `tauri dev` 换成 `tauri build --bundles nsis`，安装程序会生成在 `src-tauri/target/release/bundle/nsis/`。
+配置下方的账号服务地址后，在当前目录执行 `pnpm run bundle`。安装程序会生成在 `src-tauri/target/release/bundle/nsis/`。
 
 #### Android 原生应用
 
-准备 JDK 21 和 Android SDK 36，配置 `JAVA_HOME` 与 `ANDROID_HOME`。完成首次构建后，从仓库根目录运行以下命令。
+先在下方配置账号服务地址并重新构建移动端。准备 JDK 21 和 Android SDK 36，配置 `JAVA_HOME` 与 `ANDROID_HOME`。完成首次构建后，从仓库根目录运行以下命令。
 
 ```sh
 pnpm --filter @blocko/mobile exec cap sync android
@@ -91,9 +99,12 @@ bash gradlew :app:assemblePreview
 
 服务端首次启动会自动初始化 SQLite。启动服务后，再运行上表中任意一个界面预览，开发服务器会把 `/api` 请求转到端口 `3000`。未配置短信服务时，本地开发模式使用模拟短信。点击「获取验证码」后，可在登录窗口看到开发测试验证码并一键填入。
 
-- **Web / PWA** 部署时，把同一站点的 `/api` 转发到服务端。只托管静态文件时可使用访客功能。
-- **Android** 如需接入自建服务，在 `apps/mobile/.env.production.local` 中将 `VITE_API_BASE_URL` 设为可访问的 HTTPS 服务根地址（不含 `/api`）。运行 `pnpm --filter @blocko/mobile build`，再执行上面的同步和打包步骤。
-- **Windows** 预览安装包仅供本地体验。要联调账号和同步，请同时运行服务端和 `tauri dev`。
+#### 自行打包时指定账号服务
+
+公开安装包已配置服务地址。自己构建时，在目标客户端目录（`apps/desktop-windows`、`apps/mobile` 或 `apps/web`）创建 `.env.production.local`，将 `VITE_API_BASE_URL` 设置为自己的 HTTPS 服务根地址，不含 `/api` 或其他路径。随后在仓库根目录运行 `pnpm run build`，再执行上面的原生打包步骤。Windows 打包命令会自动允许 WebView 连接这个地址。
+
+- **Web / PWA** 可以不设置地址，改为把同一站点的 `/api` 转发到服务端。HTTPS 页面不会直接请求 HTTP 接口。
+- **GitHub Actions** 从仓库变量 `BLOCKO_API_BASE_URL` 读取公开的服务根地址。这个地址会进入客户端，不能附带密钥或访问令牌。
 - **服务端** 线上运行时，在服务进程启动前设置 `NODE_ENV=production`、独立的 `BLOCKO_JWT_SECRET` 和 [短信服务环境变量](.env.example)。短信凭据和签名密钥仅由服务端读取。客户端只需要服务地址。
 
 ## 用三条日程试试 Web 版
@@ -147,6 +158,6 @@ pnpm run type-check
 pnpm run test
 ```
 
-当前版本包含 28 个测试文件、224 个 Vitest 用例，覆盖重复日程、跨日切分、重叠布局、皮肤切换、离线存储和账号同步。
+当前版本包含 29 个测试文件、229 个 Vitest 用例，覆盖重复日程、跨日切分、重叠布局、皮肤切换、离线存储和账号同步。
 
 自定义布局和皮肤的实现约定见 [画布引擎规范](CANVAS_ENGINE_SPEC.md) 和 [皮肤协议](SKIN_PROTOCOL_SPEC.md)。

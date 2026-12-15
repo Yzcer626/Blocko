@@ -1,11 +1,12 @@
 {
   "name": "@blocko/desktop-windows",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "bundle": "node scripts/bundle-config.mjs && npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles nsis --config src-tauri/target/api-config.json",
     "preview": "vite preview",
     "type-check": "tsc --noEmit"
   },

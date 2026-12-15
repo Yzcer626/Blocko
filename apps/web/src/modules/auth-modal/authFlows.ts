@@ -1,3 +1,4 @@
+import { accountNotice } from '../../../../shared/api';
 import { authState } from '../auth-state';
 import { syncManager } from '../sync-manager';
 import { type AuthTab, bindPasswordToggle, clearAuthError, showAuthError } from './helpers';
@@ -35,7 +36,7 @@ export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChan
             <img class="auth-logo-img" src="/logo.png" alt="时块" />
             <div>
               <h3 class="auth-title">时块 · 云端账号</h3>
-              <p class="auth-subtitle">多端安全同步，漫游你的时间块</p>
+              <p class="auth-subtitle">${accountNotice()}</p>
             </div>
           </div>
           <button id="btn-auth-modal-close" class="modal-close-btn" title="关闭">

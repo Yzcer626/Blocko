@@ -1,3 +1,4 @@
+import { apiFetch } from '../../../shared/api';
 import { CalendarEvent } from '@blocko/core';
 import { authState } from './auth-state';
 import { localDB } from '../adapters/indexeddb-storage.adapter';
@@ -66,7 +67,7 @@ class SyncManager {
       const localEvents = await localDB.getAllEvents();
 
       // 2. Call bidirectional sync API
-      const res = await fetch('/api/sync/full', {
+      const res = await apiFetch('/api/sync/full', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

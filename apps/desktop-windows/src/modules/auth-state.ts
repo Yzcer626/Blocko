@@ -1,3 +1,4 @@
+import { apiFetch } from '../../../shared/api';
 export interface UserProfile {
   id: string;
   phone: string;
@@ -128,7 +129,7 @@ class AuthStateManager {
   }
 
   async sendVerificationCode(phone: string, purpose = 'login'): Promise<{ success: boolean; message: string; debugCode?: string }> {
-    const res = await fetch('/api/auth/send-code', {
+    const res = await apiFetch('/api/auth/send-code', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, purpose })
@@ -142,7 +143,7 @@ class AuthStateManager {
   }
 
   async loginWithCode(phone: string, code: string): Promise<{ user: UserProfile; isNewUser: boolean }> {
-    const res = await fetch('/api/auth/login-code', {
+    const res = await apiFetch('/api/auth/login-code', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, code })
@@ -158,7 +159,7 @@ class AuthStateManager {
   }
 
   async loginWithPassword(phone: string, password: string): Promise<{ user: UserProfile }> {
-    const res = await fetch('/api/auth/login-password', {
+    const res = await apiFetch('/api/auth/login-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, password })
@@ -174,7 +175,7 @@ class AuthStateManager {
   }
 
   async register(phone: string, code: string, password: string, nickname?: string): Promise<{ user: UserProfile }> {
-    const res = await fetch('/api/auth/register', {
+    const res = await apiFetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, code, password, nickname })
@@ -193,7 +194,7 @@ class AuthStateManager {
     if (!this.state.token) return null;
 
     try {
-      const res = await fetch('/api/auth/me', {
+      const res = await apiFetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${this.state.token}` }
       });
       if (res.ok) {
@@ -238,7 +239,7 @@ class AuthStateManager {
   async updateProfile(nickname?: string, avatar?: string): Promise<UserProfile> {
     if (!this.state.token) throw new Error('未登录');
 
-    const res = await fetch('/api/auth/update-profile', {
+    const res = await apiFetch('/api/auth/update-profile', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -263,7 +264,7 @@ class AuthStateManager {
   async deleteAccount(password: string, code: string): Promise<void> {
     if (!this.state.token) throw new Error('未登录');
 
-    const res = await fetch('/api/auth/delete-account', {
+    const res = await apiFetch('/api/auth/delete-account', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -1,13 +1,14 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { apiOrigin, resolveApiOrigin } from '../../../shared/api';
 
-// Browser builds use the same-origin /api proxy. Native builds opt in to a server.
 export function getApiBaseUrl(): string {
+  const configured = apiOrigin();
+  if (configured) return configured;
   try {
-    const custom = localStorage.getItem('blocko_custom_api_base')?.trim();
-    if (custom) return custom.replace(/\/+$/, '');
+    const custom = localStorage.getItem('blocko_custom_api_base');
+    if (custom) return resolveApiOrigin(custom);
   } catch {}
-
-  return import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
+  return '';
 }
 
 export function buildApiUrl(path: string): string {
@@ -44,7 +45,6 @@ export async function apiRequest<T = any>(
 
   if (isNative) {
     try {
-      console.log(`[CapacitorHttp] Sending ${method} request to: ${url}`);
       const res = await CapacitorHttp.request({
         url,
         method,

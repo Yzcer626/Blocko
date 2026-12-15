@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VITE_API_BASE_URL: ${{ vars.BLOCKO_API_BASE_URL }}
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -39,7 +42,7 @@ jobs:
       - run: pnpm exec turbo run build --filter=@blocko/desktop-windows...
       - name: Build Windows x64 installer
         working-directory: apps/desktop-windows
-        run: npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles nsis
+        run: pnpm run bundle
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
