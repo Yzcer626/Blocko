@@ -61,11 +61,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle
+            apps/mobile/android/gradle.properties
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@blocko/mobile...
       - run: pnpm --filter @blocko/mobile exec cap sync android
-      - run: bash gradlew :app:assemblePreview
+      - name: Build Android preview APK
         working-directory: apps/mobile/android
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/assemble-preview.log"
+          for attempt in 1 2 3; do
+            if bash gradlew :app:assemblePreview --max-workers=2 --console=plain 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if (( attempt == 3 )) || ! grep -q 'Received status code 429' "$log"; then
+              exit "$status"
+            fi
+            delay=$((45 * attempt))
+            echo "::warning::Gradle download rate limited (HTTP 429). Retrying in $delay seconds."
+            sleep "$delay"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: android-preview
