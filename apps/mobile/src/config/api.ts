@@ -1,52 +1,20 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-/**
- * Blocko Mobile API Configuration
- *
- * Supports:
- * 1. Build-time / Dev env variable: VITE_API_BASE_URL
- * 2. Runtime override via localStorage: 'blocko_custom_api_base'
- * 3. Default fallback:
- *    - In browser dev mode (localhost/127.0.0.1 without custom base): empty string '' (uses Vite proxy)
- *    - In Capacitor Android / Production: uses your remote server
- */
-
-// 默认服务器线上站点地址（Nginx 反向代理至 Node 3000）
-const DEFAULT_REMOTE_API_BASE = 'http://39.105.131.16';
-
+// Browser builds use the same-origin /api proxy. Native builds opt in to a server.
 export function getApiBaseUrl(): string {
-  // 1. 允许在客户端本地存储自定义配置
   try {
-    const custom = localStorage.getItem('blocko_custom_api_base');
-    if (custom && custom.trim()) {
-      return custom.trim().replace(/\/+$/, '');
-    }
+    const custom = localStorage.getItem('blocko_custom_api_base')?.trim();
+    if (custom) return custom.replace(/\/+$/, '');
   } catch {}
 
-  // 2. 检查环境变量
-  const envUrl = import.meta.env.VITE_API_BASE_URL;
-  if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
-    return envUrl.trim().replace(/\/+$/, '');
-  }
-
-  // 3. 判断是否在本地浏览器开发模式
-  if (typeof window !== 'undefined') {
-    const isLocalhost =
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1';
-    
-    // 如果在本地开发服务器端口且有 Vite proxy 支持，直接走相对路径 ''
-    if (isLocalhost && (window.location.port === '5175' || window.location.port === '5173')) {
-      return '';
-    }
-  }
-
-  // 4. 打包为 Android APK、或者手机直接访问时，默认指向你的服务器
-  return DEFAULT_REMOTE_API_BASE;
+  return import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
 }
 
 export function buildApiUrl(path: string): string {
   const base = getApiBaseUrl();
+  if (!base && Capacitor.isNativePlatform()) {
+    throw new Error('当前安装包未配置账号服务，请使用访客模式。');
+  }
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${base}${normalizedPath}`;
 }

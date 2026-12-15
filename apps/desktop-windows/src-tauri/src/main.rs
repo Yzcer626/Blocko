@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 // Windows Desktop Native Entry Point
 // Tauri 2.0 Host Process
 
@@ -189,6 +191,8 @@ fn main() {
             let menu = Menu::with_items(app, &[&show_i, &today_i, &new_i, &quit_i])?;
 
             let _tray = TrayIconBuilder::new()
+                .icon(app.default_window_icon().expect("missing app icon").clone())
+                .tooltip("时块 (Blocko) 日历")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
