@@ -4,7 +4,9 @@
 
 时块是一款离线优先的跨端日历，提供 Web、Windows 桌面和 Android 客户端。你可以用周视图找出时间冲突，用月历查看农历和节气，也可以把一天的安排放到 24 小时罗盘上。
 
-访客可以直接创建、编辑和导出日程，也可以设置工作日、每周或每月重复。日程先保存在设备上，登录后可在设备间同步。
+[下载安装包](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.0) · [快速开始](#快速开始) · [实现与源码](#实现与源码)
+
+访客可以直接创建、编辑和导出日程，也可以设置工作日、每周或每月重复。日程先保存在设备上，接入账号服务并登录后可在设备间同步。
 
 ## 同一份日程，三种布局
 
@@ -19,19 +21,84 @@
 - **自由画板**将日期和日程放在可调整位置的画布上，支持平移、缩放和撤销。
 - **星轨罗盘**在日视图中把 24 小时排成一圈。零点在正上方，时间沿顺时针方向推进，弧段表示日程占用的时段。
 
-## 快速体验 Web 版
+## 快速开始
 
-以下步骤在 Node.js 24 和 pnpm 11.21.0 下验证通过。首次构建会生成各客户端依赖的共享包。
+[查看 v0.1.0 预览版和全部下载文件](https://github.com/Yzcer626/Blocko/releases/tag/v0.1.0)
+
+想先试试日历，选下面任意一种方式即可。预览包默认使用访客模式，日程保存在当前设备上。切换设备、清理浏览器数据或卸载应用前，记得先导出备份。
+
+| 平台 | 下载与安装 | 第一次使用 |
+| --- | --- | --- |
+| Windows 10 / 11（x64） | 下载 [Windows 安装程序](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-windows-x64-setup.exe)，运行后按向导安装。需要 WebView2，预览版未做代码签名。 | 打开 Blocko，点击「新建日程」，输入标题后选择「保存日程」。关闭窗口后可从系统托盘重新打开，右键托盘图标可彻底退出。 |
+| Android 7.0 及以上 | 在手机上下载并打开 [Android APK](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-android-preview.apk)，按系统提示安装。预览版使用测试签名和独立包名。 | 打开「时块」，点「＋」输入标题和时间，点「完成」。如需日程提醒，可按提示授予通知权限。 |
+| Web / PWA | 下载 [Web 静态包](https://github.com/Yzcer626/Blocko/releases/download/v0.1.0/Blocko-0.1.0-web-pwa.zip)，解压后按下方步骤启动。 | 在浏览器中打开日历。支持安装的浏览器还可以从地址栏或菜单选择「安装」。 |
+| iPhone / iPad | 用 Safari 打开已部署的 HTTPS 网页，点「分享」→「添加到主屏幕」→「添加」。 | 从主屏幕图标进入 Web 版。当前版本未提供原生 IPA。 |
+
+### 启动 Web 静态包
+
+在解压后包含 `index.html` 的目录打开终端。已安装 Python 3 时，运行下面的命令，在浏览器访问 [http://127.0.0.1:8080](http://127.0.0.1:8080)。
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+如果系统使用 `python3`，将命令中的 `python` 换成 `python3`。要在手机上安装 PWA，请将解压后的文件部署到手机能访问的 HTTPS 站点根目录，使 `/index.html`、`/sw.js` 和 `/manifest.webmanifest` 均可访问。
+
+### 从源码运行各端
+
+准备 Node.js 24、pnpm 11.21.0 和 Git。首次构建会生成各端依赖的共享包。
 
 ```sh
 git clone https://github.com/Yzcer626/Blocko.git
 cd Blocko
 pnpm install --frozen-lockfile
 pnpm run build
-pnpm --filter @blocko/web dev --host 127.0.0.1
 ```
 
-打开终端中 Vite 输出的地址。首次进入会生成三条当天的示例日程，使用访客模式即可体验下面的操作。
+在仓库根目录选择要运行的端。多个进程同时运行时，请各开一个终端。端口被占用时，以终端输出的地址为准。
+
+| 运行目标 | 命令 | 打开方式 |
+| --- | --- | --- |
+| Web | `pnpm --filter @blocko/web dev --host 127.0.0.1` | [浏览器访问 5173](http://127.0.0.1:5173) |
+| Windows 界面预览 | `pnpm --filter @blocko/desktop-windows dev --host 127.0.0.1` | [浏览器访问 5174](http://127.0.0.1:5174)，托盘和窗口功能需运行桌面程序 |
+| 移动端界面预览 | `pnpm --filter @blocko/mobile dev --host 127.0.0.1` | [浏览器访问 5175](http://127.0.0.1:5175)，切换到手机尺寸 |
+| 账号与同步服务 | `pnpm --filter @blocko/server start` | 打开 [健康检查](http://127.0.0.1:3000/api/health)，确认 `status` 为 `ok` |
+
+#### Windows 原生应用
+
+在 Windows 上安装 Rust 稳定版（MSVC 工具链）、Visual Studio C++ 桌面开发工具、Windows SDK 和 WebView2。完成首次构建后，从仓库根目录运行以下命令。开发模式会自行启动端口 5174 上的界面预览，请先关闭单独运行的 Windows 预览进程。
+
+```sh
+cd apps/desktop-windows
+npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri dev
+```
+
+将最后的 `tauri dev` 换成 `tauri build --bundles nsis`，安装程序会生成在 `src-tauri/target/release/bundle/nsis/`。
+
+#### Android 原生应用
+
+准备 JDK 21 和 Android SDK 36，配置 `JAVA_HOME` 与 `ANDROID_HOME`。完成首次构建后，从仓库根目录运行以下命令。
+
+```sh
+pnpm --filter @blocko/mobile exec cap sync android
+cd apps/mobile/android
+bash gradlew :app:assemblePreview
+```
+
+在 Windows PowerShell 中，最后一行用 `.\gradlew.bat :app:assemblePreview`。把生成的 `app/build/outputs/apk/preview/app-preview.apk` 传到手机即可安装。
+
+#### 账号与同步服务
+
+服务端首次启动会自动初始化 SQLite。启动服务后，再运行上表中任意一个界面预览，开发服务器会把 `/api` 请求转到端口 `3000`。未配置短信服务时，本地开发模式使用模拟短信。点击「获取验证码」后，可在登录窗口看到开发测试验证码并一键填入。
+
+- **Web / PWA** 部署时，把同一站点的 `/api` 转发到服务端。只托管静态文件时可使用访客功能。
+- **Android** 如需接入自建服务，在 `apps/mobile/.env.production.local` 中将 `VITE_API_BASE_URL` 设为可访问的 HTTPS 服务根地址（不含 `/api`）。运行 `pnpm --filter @blocko/mobile build`，再执行上面的同步和打包步骤。
+- **Windows** 预览安装包仅供本地体验。要联调账号和同步，请同时运行服务端和 `tauri dev`。
+- **服务端** 线上运行时，在服务进程启动前设置 `NODE_ENV=production`、独立的 `BLOCKO_JWT_SECRET` 和 [短信服务环境变量](.env.example)。短信凭据和签名密钥仅由服务端读取。客户端只需要服务地址。
+
+## 用三条日程试试 Web 版
+
+首次打开 Web 版会生成三条当天的示例日程。可以依次试试以下操作。
 
 | 试一试 | 可以看到什么 |
 | --- | --- |
@@ -40,16 +107,6 @@ pnpm --filter @blocko/web dev --host 127.0.0.1
 | 新建一条当天 22:00 到次日 01:00 的日程 | 在网格日视图中，第一天显示两小时，第二天显示一小时。两段对应同一条日程。 |
 | 在「皮肤商店」中下载并装配「星轨罗盘」，切换到「日视图」 | 同一天的安排沿环形刻度排布，正上方是零点，正下方是中午。 |
 | 打开「数据备份」 | 可导出 iCalendar（`.ics`）文件或 JSON 备份。 |
-
-### 启用账号与同步
-
-完成上面的构建后，在仓库根目录另开一个终端，启动 Hono 服务。
-
-```sh
-pnpm --filter @blocko/server start
-```
-
-服务默认监听端口 `3000`，首次运行会自动初始化 SQLite。Web 开发服务器会转发 `/api` 请求。登录后，修改日程或恢复网络连接都会触发同步。
 
 ## 实现与源码
 
