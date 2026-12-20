@@ -6,6 +6,23 @@ import { buildMonthCluster } from '@blocko/core';
 import type { MonthClusterContext, TemporalEntity } from '@blocko/core';
 import { generateMonthMatrix, MonthMatrixCell } from './monthMatrix';
 
+/** Keep each mini calendar to one Tab stop; arrows move between its date buttons. */
+export function enableMiniMonthKeyboard(grid: HTMLElement, initialIndex: number): void {
+  const days = Array.from(grid.children) as HTMLButtonElement[];
+  days.forEach((day, i) => { day.tabIndex = i === initialIndex ? 0 : -1; });
+  grid.addEventListener('focusin', (event) => {
+    days.forEach((day) => { day.tabIndex = day === event.target ? 0 : -1; });
+  });
+  grid.addEventListener('keydown', (event) => {
+    const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    const index = days.indexOf(event.target as HTMLButtonElement);
+    const offset = offsets[event.key];
+    if (index < 0 || !offset) return;
+    event.preventDefault();
+    days[index + offset]?.focus();
+  });
+}
+
 export interface YearMonthSummary {
   year: number;
   month: number;

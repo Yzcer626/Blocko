@@ -12,6 +12,12 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./courses": {
+      "types": "./dist/courses/index.d.ts",
+      "import": "./dist/courses/index.js",
+      "require": "./dist/courses/index.cjs"
+    },
+    "./course-dialog.css": "./src/courses/course-dialog.css",
     "./theme.css": "./src/theme/tokens.css"
   },
   "scripts": {

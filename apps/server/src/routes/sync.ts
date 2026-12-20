@@ -3,44 +3,27 @@ import { authMiddleware } from './auth';
 import { getDatabase } from '../db/database';
 import { TokenPayload } from '../auth/crypto';
 
+import { rowToEvent, type SyncEventRow } from './sync-event';
+import { reconcile, sameValue } from './reconcile';
+import { CalendarEventSchema } from '@blocko/core';
+
 export const syncRoutes = new Hono();
 
 syncRoutes.use('*', authMiddleware);
+syncRoutes.post('/reconcile', reconcile);
+syncRoutes.post('/reconcile-series', reconcile);
 
-export interface SyncEventRow {
-  id: string;
-  user_id: string;
-  title: string;
-  notes: string | null;
-  start_timestamp: number;
-  end_timestamp: number;
-  is_all_day: number;
-  rrule: string | null;
-  category_id: string;
-  status: string;
-  reminders: string | null;
-  version: number;
-  created_at: number;
-  updated_at: number;
-  is_deleted: number;
-}
+class LegacySyncConflict extends Error {}
 
-function rowToEvent(row: SyncEventRow): any {
-  return {
-    id: row.id,
-    title: row.title,
-    notes: row.notes || undefined,
-    start_timestamp: row.start_timestamp,
-    end_timestamp: row.end_timestamp,
-    is_all_day: Boolean(row.is_all_day),
-    rrule: row.rrule || undefined,
-    category_id: row.category_id,
-    status: row.status,
-    reminders: row.reminders ? JSON.parse(row.reminders) : [],
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-    is_deleted: row.is_deleted
-  };
+// Older clients upload entire calendars. A guarded cloud row may only be changed
+// if their last pull already included that revision. Untouched old copies are pull-only.
+function allowLegacyWrite(row: SyncEventRow | undefined, event: any, cursor: number) {
+  if (!row?.cloud_written_at) return true;
+  const parsed = CalendarEventSchema.safeParse(event);
+  if (parsed.success && sameValue(parsed.data, CalendarEventSchema.parse(rowToEvent(row)))) return false;
+  if (cursor && event.updated_at < cursor) return false;
+  if (cursor > row.cloud_written_at) return true;
+  throw new LegacySyncConflict('云端日程已变更，请在新版客户端核对后同步。');
 }
 
 /**
@@ -56,7 +39,7 @@ syncRoutes.post('/pull', async (c: any) => {
     const db = getDatabase();
     const rows = db
       .prepare(
-        'SELECT * FROM user_events WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC'
+        'SELECT * FROM user_events WHERE user_id = ? AND COALESCE(cloud_written_at, updated_at) > ? ORDER BY COALESCE(cloud_written_at, updated_at) ASC'
       )
       .all(tokenPayload.userId, sinceTimestamp) as SyncEventRow[];
 
@@ -88,11 +71,13 @@ syncRoutes.post('/push', async (c: any) => {
     let acceptedCount = 0;
     let rejectedCount = 0;
 
+    const readRow = db.prepare('SELECT * FROM user_events WHERE id=? AND user_id=?');
+    const stamp = db.prepare('UPDATE user_events SET cloud_written_at=? WHERE id=? AND user_id=?');
     const upsertStmt = db.prepare(`
       INSERT INTO user_events (
         id, user_id, title, notes, start_timestamp, end_timestamp, is_all_day,
-        rrule, category_id, status, reminders, version, created_at, updated_at, is_deleted
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        rrule, recurrence, category_id, status, reminders, version, created_at, updated_at, is_deleted
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id, user_id) DO UPDATE SET
         title = excluded.title,
         notes = excluded.notes,
@@ -100,10 +85,11 @@ syncRoutes.post('/push', async (c: any) => {
         end_timestamp = excluded.end_timestamp,
         is_all_day = excluded.is_all_day,
         rrule = excluded.rrule,
+        recurrence = excluded.recurrence,
         category_id = excluded.category_id,
         status = excluded.status,
         reminders = excluded.reminders,
-        version = excluded.version,
+        version = MAX(user_events.version, excluded.version),
         updated_at = excluded.updated_at,
         is_deleted = excluded.is_deleted
       WHERE excluded.updated_at >= user_events.updated_at
@@ -116,6 +102,8 @@ syncRoutes.post('/push', async (c: any) => {
           continue;
         }
 
+        const row = readRow.get(evt.id, tokenPayload.userId) as SyncEventRow | undefined;
+        if (!allowLegacyWrite(row, evt, body.lastSyncTime || 0)) continue;
         const res = upsertStmt.run(
           evt.id,
           tokenPayload.userId,
@@ -125,6 +113,7 @@ syncRoutes.post('/push', async (c: any) => {
           evt.end_timestamp,
           evt.is_all_day ? 1 : 0,
           evt.rrule || null,
+          evt.recurrence ? JSON.stringify(evt.recurrence) : null,
           evt.category_id || 'work',
           evt.status || 'CONFIRMED',
           evt.reminders ? JSON.stringify(evt.reminders) : JSON.stringify([]),
@@ -134,6 +123,7 @@ syncRoutes.post('/push', async (c: any) => {
           evt.is_deleted ? 1 : 0
         );
 
+        if (row?.cloud_written_at && res.changes) stamp.run(now, evt.id, tokenPayload.userId);
         if (res.changes > 0) {
           acceptedCount++;
         } else {
@@ -153,7 +143,7 @@ syncRoutes.post('/push', async (c: any) => {
       serverTimestamp: now
     });
   } catch (err: any) {
-    return c.json({ error: err.message || '推送本地数据失败' }, 500);
+    return c.json({ error: err.message || '推送本地数据失败' }, err instanceof LegacySyncConflict ? 409 : 500);
   }
 });
 
@@ -171,11 +161,13 @@ syncRoutes.post('/full', async (c: any) => {
     const db = getDatabase();
     const now = Date.now();
 
+    const readRow = db.prepare('SELECT * FROM user_events WHERE id=? AND user_id=?');
+    const stamp = db.prepare('UPDATE user_events SET cloud_written_at=? WHERE id=? AND user_id=?');
     const upsertStmt = db.prepare(`
       INSERT INTO user_events (
         id, user_id, title, notes, start_timestamp, end_timestamp, is_all_day,
-        rrule, category_id, status, reminders, version, created_at, updated_at, is_deleted
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        rrule, recurrence, category_id, status, reminders, version, created_at, updated_at, is_deleted
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id, user_id) DO UPDATE SET
         title = excluded.title,
         notes = excluded.notes,
@@ -183,10 +175,11 @@ syncRoutes.post('/full', async (c: any) => {
         end_timestamp = excluded.end_timestamp,
         is_all_day = excluded.is_all_day,
         rrule = excluded.rrule,
+        recurrence = excluded.recurrence,
         category_id = excluded.category_id,
         status = excluded.status,
         reminders = excluded.reminders,
-        version = excluded.version,
+        version = MAX(user_events.version, excluded.version),
         updated_at = excluded.updated_at,
         is_deleted = excluded.is_deleted
       WHERE excluded.updated_at >= user_events.updated_at
@@ -197,6 +190,8 @@ syncRoutes.post('/full', async (c: any) => {
     db.transaction(() => {
       for (const evt of clientEvents) {
         if (!evt.id || !evt.title || typeof evt.start_timestamp !== 'number') continue;
+        const row = readRow.get(evt.id, tokenPayload.userId) as SyncEventRow | undefined;
+        if (!allowLegacyWrite(row, evt, lastSyncTime)) continue;
         const res = upsertStmt.run(
           evt.id,
           tokenPayload.userId,
@@ -206,6 +201,7 @@ syncRoutes.post('/full', async (c: any) => {
           evt.end_timestamp,
           evt.is_all_day ? 1 : 0,
           evt.rrule || null,
+          evt.recurrence ? JSON.stringify(evt.recurrence) : null,
           evt.category_id || 'work',
           evt.status || 'CONFIRMED',
           evt.reminders ? JSON.stringify(evt.reminders) : JSON.stringify([]),
@@ -214,6 +210,7 @@ syncRoutes.post('/full', async (c: any) => {
           evt.updated_at || now,
           evt.is_deleted ? 1 : 0
         );
+        if (row?.cloud_written_at && res.changes) stamp.run(now, evt.id, tokenPayload.userId);
         if (res.changes > 0) pushedCount++;
       }
 
@@ -236,6 +233,6 @@ syncRoutes.post('/full', async (c: any) => {
       serverTimestamp: now
     });
   } catch (err: any) {
-    return c.json({ error: err.message || '双向同步失败' }, 500);
+    return c.json({ error: err.message || '双向同步失败' }, err instanceof LegacySyncConflict ? 409 : 500);
   }
 });

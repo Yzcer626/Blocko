@@ -1,0 +1,16 @@
+.course-dialog { padding: 0; margin: auto; width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.course-dialog[open] { display: flex; flex-direction: column; }
+.course-dialog::backdrop { background: rgb(23 29 42 / 42%); }
+.course-dialog .modal-form { min-height: 0; overflow-y: auto; }
+.course-dialog section:not([hidden]) { display: grid; gap: 14px; }
+.course-dialog [hidden] { display: none; }
+.course-dialog .modal-header, .course-dialog .modal-actions { flex: none; }
+.course-dialog .modal-actions { padding: 12px 20px; margin: 0; }
+.course-dialog p { margin: 0; }
+.course-dialog p:empty { display: none; }
+.course-dialog p:not([data-error]) { color: var(--text-sub); font-size: .88rem; }
+.course-dialog [data-settings], .course-dialog [data-add] { justify-self: start; }
+.course-pair, .course-period { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.course-period { grid-template-columns: minmax(42px,.65fr) repeat(2,minmax(80px,1fr)) auto; align-items: end; margin-bottom: 8px; }
+.course-dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: 12px 20px; margin: 0; }
+.course-dialog dd, .course-dialog h4 { margin: 0; }

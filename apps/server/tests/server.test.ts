@@ -1,3 +1,4 @@
+import type { CalendarEvent } from '@blocko/core';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { initDatabase, closeDatabase, getDatabase } from '../src/db/database';
 import { hashPassword, verifyPassword, signJwt, verifyJwt } from '../src/auth/crypto';
@@ -291,6 +292,47 @@ describe('Blocko Server - Auth & Database Suite', () => {
   });
 
   describe('API Endpoints - Cloud Sync Engine', () => {
+    it('rejects all related series writes on a racing child, including a child created after preview', async () => {
+      const { userId, phone } = { userId: 'series-fixture', phone: '13900009601' };
+      const token = signJwt({ userId, phone, nickname: 'fixture' });
+      getDatabase().prepare('INSERT INTO users(id,phone,nickname,created_at,updated_at) VALUES(?,?,?,?,?)')
+        .run(userId, phone, 'fixture', 1, 1);
+      const post = async (seriesBase: CalendarEvent[], changes: { id: string; base: CalendarEvent | null; event: CalendarEvent | null }[], round: string) => {
+        const response = await app.request('/api/sync/reconcile-series', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seriesBase, changes, round })
+        });
+        expect(response.status).toBe(200);
+        return response.json() as Promise<{ syncedEvents: CalendarEvent[]; conflictFamilies: string[][] }>;
+      };
+      const parent: CalendarEvent = { id: 'be11c7f9-5d95-4eef-a503-ba849ab00001', title: '读书会',
+        start_timestamp: 100, end_timestamp: 200, is_all_day: false, category_id: 'work', status: 'CONFIRMED',
+        created_at: 1, updated_at: 1, is_deleted: 0, reminders: [], rrule: 'FREQ=WEEKLY', recurrence: { excluded_starts: [300] } };
+      const child = { ...parent, id: 'be11c7f9-5d95-4eef-a503-ba849ab00002', rrule: undefined, start_timestamp: 400,
+        end_timestamp: 500, recurrence: { parent_id: parent.id, original_start: 300 } };
+      const next = { ...parent, id: 'be11c7f9-5d95-4eef-a503-ba849ab00003', recurrence: { predecessor_id: parent.id } };
+      const unrelated = { ...parent, id: 'be11c7f9-5d95-4eef-a503-ba849ab00004', rrule: undefined, recurrence: undefined };
+      const change = (base: CalendarEvent | null, event: CalendarEvent) => ({ id: event.id, base, event });
+      await post([], [change(null, parent)], 'create');
+      await post([parent], [change(null, child)], 'remote-child');
+      const split = [change(parent, { ...parent, rrule: 'FREQ=WEEKLY;COUNT=1' }), change(null, next)];
+      const stale = await post([parent], [...split, change(null, unrelated)], 'stale');
+      expect(stale.conflictFamilies).toEqual([[parent.id, child.id, next.id]]);
+      expect(stale.syncedEvents.map(e => e.id)).toEqual([parent.id, child.id, unrelated.id]);
+      expect(stale.syncedEvents[0]?.rrule).toBe('FREQ=WEEKLY');
+      const moved = { ...child, start_timestamp: 600, end_timestamp: 700 };
+      await post([parent, child], [change(child, moved)], 'other-edit');
+      const relink = { ...child, recurrence: { ...child.recurrence, parent_id: next.id } };
+      const blocked = await post([parent, child], [...split, change(child, relink)], 'old-preview');
+      expect(blocked.conflictFamilies[0]).toEqual([parent.id, child.id, next.id]);
+      const retry = [...split, change(moved, { ...moved, recurrence: relink.recurrence })];
+      const accepted = await post([parent, moved], retry, 'new-preview');
+      expect(accepted.conflictFamilies).toEqual([]);
+      expect(accepted.syncedEvents.find(e => e.id === child.id)).toMatchObject({ start_timestamp: 600, recurrence: { parent_id: next.id } });
+      const repeated = await post([parent, moved], retry, 'new-preview');
+      expect(repeated.conflictFamilies).toEqual([]);
+      expect(repeated.syncedEvents).toEqual(accepted.syncedEvents);
+    });
     it('pushes local events to cloud and pulls them back', async () => {
       // Register user
       const sendRes = await app.request('/api/auth/send-code', {
@@ -352,6 +394,47 @@ describe('Blocko Server - Auth & Database Suite', () => {
       expect(pullData.events[0].reminders).toHaveLength(1);
     });
 
+
+    it('reconciles concurrent edits from a common snapshot and preserves conflicting versions for review', async () => {
+      const phone = '13900008501';
+      const post = (path: string, data: unknown, token = '') => app.request(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(data)
+      });
+      const { debugCode } = await (await post('/api/auth/send-code', { phone })).json();
+      const { token } = await (await post('/api/auth/login-code', { phone, code: debugCode })).json();
+      const id = 'a5793e8a-a21e-4728-8b15-b71fc4d18d95';
+      const initial = { id, title: '分工', notes: '草稿', start_timestamp: 1000, end_timestamp: 2000,
+        created_at: 500, updated_at: 500, category_id: 'work' };
+      const exchange = async (changes: unknown[]) => {
+        const r = await post('/api/sync/reconcile', { changes }, token);
+        expect(r.status).toBe(200);
+        return r.json() as Promise<{ syncedEvents: CalendarEvent[]; conflicts: string[] }>;
+      };
+      const first = (await exchange([{ id, base: null, event: initial }])).syncedEvents[0]!;
+      const change = (base: CalendarEvent, event: CalendarEvent | null) => ({ id, base, event });
+      await exchange([change(first, { ...first, notes: '远端' })]);
+      const move = change(first, { ...first, start_timestamp: 3000, end_timestamp: 4000 });
+      const merged = (await exchange([move])).syncedEvents[0]!;
+      expect(merged).toMatchObject({ notes: '远端', start_timestamp: 3000, end_timestamp: 4000 });
+      expect((await exchange([move])).syncedEvents).toEqual([merged]);
+      const local = change(first, { ...first, notes: '本机' });
+      const other = { ...first, id: 'a5793e8a-a21e-4728-8b15-b71fc4d18d96' };
+      const blocked = await exchange([local, { id: other.id, base: null, event: other }]);
+      expect(blocked.conflicts).toEqual([id]);
+      expect(blocked.syncedEvents).toHaveLength(2);
+      expect((await exchange([change(first, null)])).conflicts).toEqual([id]);
+      const decided = (await exchange([change(merged, { ...merged, notes: '本机' })])).syncedEvents[0]!;
+      expect(decided.notes).toBe('本机');
+      await exchange([change(decided, null)]);
+      expect((await exchange([change(decided, { ...decided, title: '离线编辑' })])).conflicts).toEqual([id]);
+      expect((await exchange([change(decided, null)])).conflicts).toEqual([]);
+      const replayAfterDelete = await exchange([move]);
+      expect(replayAfterDelete.conflicts).toEqual([]);
+      expect(replayAfterDelete.syncedEvents.find(e => e.id === id)?.is_deleted).toBe(1);
+      const oldClient = await post('/api/sync/full', { clientEvents: [{ ...decided, updated_at: Date.now() + 2000 }], lastSyncTime: 1 }, token);
+      expect(oldClient.status).toBe(409);
+    });
     it('handles bidirectional full sync properly', async () => {
       // User login
       const sendRes = await app.request('/api/auth/send-code', {
@@ -371,6 +454,8 @@ describe('Blocko Server - Auth & Database Suite', () => {
         {
           id: 'evt-client-1',
           title: '客户端离线创建的日程',
+          rrule: 'FREQ=DAILY',
+          recurrence: { excluded_starts: [1774300000000] },
           start_timestamp: 1774300000000,
           end_timestamp: 1774303600000,
           is_all_day: false,
@@ -398,6 +483,7 @@ describe('Blocko Server - Auth & Database Suite', () => {
       const fullSyncData = await fullSyncRes.json();
       expect(fullSyncData.pushedCount).toBe(1);
       expect(fullSyncData.syncedEvents).toHaveLength(1);
+      expect(fullSyncData.syncedEvents[0].recurrence).toEqual(localEvents[0]!.recurrence);
       expect(fullSyncData.syncedEvents[0].id).toBe('evt-client-1');
     });
   });

@@ -1,4 +1,6 @@
 import type { EventSlice } from '@blocko/core';
+import { formatRRuleText } from '../../views/recurrence';
+export { formatRRuleText } from '../../views/recurrence';
 import {
   createActionToggleButton,
   createBellIcon,
@@ -21,7 +23,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   work: '工作',
   life: '生活',
   dev: '开发',
-  health: '健康'
+  health: '健康',
+  study: '学习'
 };
 
 function formatCategoryBadge(rawTag: string): { safeClass: string; label: string } {
@@ -45,24 +48,14 @@ function buildCategoryBadgeText(
   return formatCategoryBadge(rawTag);
 }
 
-export function formatRRuleText(rrule?: string): string {
-  if (!rrule || !rrule.trim()) return '不重复';
-  if (rrule.includes('FREQ=DAILY')) return '每天重复';
-  if (rrule.includes('BYDAY=MO,TU,WE,TH,FR')) return '工作日 (周一至周五)';
-  if (rrule.includes('FREQ=WEEKLY')) return '每周重复';
-  if (rrule.includes('FREQ=MONTHLY')) return '每月重复';
-  if (rrule.includes('FREQ=YEARLY')) return '每年重复';
-  return rrule;
-}
-
 export function formatReminderText(reminders?: Array<{ minutes_before: number }>): string {
-  if (!reminders || reminders.length === 0) return '无提醒';
-  const min = reminders[0]?.minutes_before;
-  if (min === undefined || min < 0) return '无提醒';
-  if (min === 0) return '正点提醒';
-  if (min % 1440 === 0) return `提前 ${min / 1440} 天`;
-  if (min % 60 === 0) return `提前 ${min / 60} 小时`;
-  return `提前 ${min} 分钟`;
+  const offsets = new Set(reminders?.map(item => item.minutes_before).filter(min => Number.isInteger(min) && min >= 0));
+  return [...offsets].sort((a, b) => a - b).map(min => {
+    if (min === 0) return '正点提醒';
+    if (min % 1440 === 0) return `提前 ${min / 1440} 天`;
+    if (min % 60 === 0) return `提前 ${min / 60} 小时`;
+    return `提前 ${min} 分钟`;
+  }).join('、') || '无提醒';
 }
 
 function createMetaRow(icon: Element, labelText: string, valueText: string): HTMLDivElement {
@@ -173,7 +166,8 @@ export function createEventPreviewCardElement(
 
   const metaSection = document.createElement('div');
   metaSection.className = 'preview-meta-section';
-  metaSection.appendChild(createMetaRow(createRepeatIcon(), '重复规则', formatRRuleText(rawRRule)));
+  const timezone = slice.entity.metadata?.['timezone'];
+  metaSection.appendChild(createMetaRow(createRepeatIcon(), '重复规则', formatRRuleText(rawRRule, typeof timezone === 'string' ? timezone : undefined)));
   metaSection.appendChild(createMetaRow(createBellIcon(), '提前提醒', formatReminderText(rawReminders)));
   inner.appendChild(metaSection);
 
@@ -324,7 +318,9 @@ export function renderDayPreviewDOM(ctx: DayPreviewContext, handlers?: DayPrevie
     emptyMsg.textContent = '当日暂无日程';
     agendaList.appendChild(emptyMsg);
   } else {
-    for (const slice of ctx.events) {
+    const pending = ctx.events.filter(slice => slice.entity.status !== 'completed');
+    const completed = ctx.events.filter(slice => slice.entity.status === 'completed');
+    for (const slice of [...pending, ...completed]) {
       const itemEl = document.createElement('div');
       itemEl.className = 'part-agenda-item';
       itemEl.setAttribute('data-slice-id', slice.slice_id);

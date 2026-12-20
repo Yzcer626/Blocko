@@ -98,5 +98,17 @@ export function initSchema(db: Database.Database): void {
       last_synced_at INTEGER NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS user_sync_receipts (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      digest TEXT NOT NULL,
+      PRIMARY KEY (user_id, digest)
+    );
   `);
+  const columns = db.pragma('table_info(user_events)') as Array<{ name: string }>;
+  if (!columns.some(column => column.name === 'recurrence')) {
+    db.exec('ALTER TABLE user_events ADD COLUMN recurrence TEXT');
+  }
+  if (!columns.some(column => column.name === 'cloud_written_at')) {
+    db.exec('ALTER TABLE user_events ADD COLUMN cloud_written_at INTEGER');
+  }
 }
