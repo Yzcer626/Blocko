@@ -1,4 +1,4 @@
-import { CalendarEvent, expandOccurrences } from '@blocko/core';
+import { CalendarEvent, expandOccurrences, type ExpandedEventOccurrence } from '@blocko/core';
 import type { SkinManifest } from '@blocko/core';
 
 export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
@@ -6,7 +6,7 @@ export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
 export type ActivePreviewState =
   | { type: 'day'; dateKey: string }
   | { type: 'month'; year: number; month: number }
-  | { type: 'event'; eventId: string }
+  | { type: 'event'; eventId: string; occurrence?: Pick<ExpandedEventOccurrence, 'start_timestamp' | 'end_timestamp'> }
   | null;
 
 export interface CalendarAppContext {
@@ -23,6 +23,8 @@ export interface CalendarAppContext {
   activeSkinManifest?: SkinManifest | undefined;
 }
 
+export const calendarTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {
   const [y, m, d] = dateKey.split('-').map(Number);
   if (!y || !m || !d) return [];
@@ -38,8 +40,10 @@ export function getEventsForDay(events: CalendarEvent[], dateKey: string): Calen
         dayMatches.push(evt);
       }
     } else {
-      const occurrences = expandOccurrences(evt, dayStart, dayEnd);
-      if (occurrences.length > 0) dayMatches.push(evt);
+      const occurrences = expandOccurrences(evt, dayStart, dayEnd, calendarTimezone);
+      for (const occurrence of occurrences) {
+        dayMatches.push({ ...evt, start_timestamp: occurrence.start_timestamp, end_timestamp: occurrence.end_timestamp });
+      }
     }
   }
   return dayMatches;

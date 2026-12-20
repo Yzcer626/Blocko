@@ -34,9 +34,9 @@ export class TauriWindowAdapter implements IWindowService {
   }
 
   async setMode(mode: WindowMode): Promise<void> {
+    await this.ipc.invoke('switch_window_mode', { mode });
     this.currentMode = mode;
     this.isVisibleState = true;
-    await this.ipc.invoke('switch_window_mode', { mode });
     if (typeof document !== 'undefined') {
       document.body.setAttribute('data-window-mode', mode);
     }

@@ -46,6 +46,7 @@ export const DESKTOP_TEMPLATE_HTML = `
             <div class="user-header-container" id="user-header-container"></div>
           </div>
         </div>
+        <span id="window-mode-feedback" role="status"></span>
       </header>
 
       <main class="desktop-main blocko-main" id="blocko-main" data-preview-active="false" data-preview-state="closed">
@@ -96,6 +97,13 @@ export const DESKTOP_TEMPLATE_HTML = `
             </button>
           </div>
           <form id="event-form" class="modal-form">
+            <div class="form-group" id="event-scope-group" style="display:none">
+              <label for="event-scope">变更范围</label>
+              <select id="event-scope" class="form-select">
+                <option value="occurrence">仅本次</option>
+                <option value="series">整个系列</option>
+              </select>
+            </div>
             <div class="form-group">
               <label for="event-input-title">日程标题 <span class="required">*</span></label>
               <input type="text" id="event-input-title" class="form-input" placeholder="请输入日程标题" maxlength="100" required />
@@ -172,6 +180,8 @@ export const DESKTOP_TEMPLATE_HTML = `
               <div class="field-hint" id="notes-hint">0 / 2000</div>
             </div>
 
+            <div id="event-conflict-banner" class="event-conflict-banner" role="alert" style="display: none;"></div>
+
             <div class="modal-actions">
               <button type="button" id="btn-modal-delete" class="btn btn-danger" style="display: none; margin-right: auto;">删除日程</button>
               <button type="button" id="btn-modal-cancel" class="btn btn-ghost">取消</button>
@@ -194,10 +204,6 @@ export const DESKTOP_TEMPLATE_HTML = `
             </button>
           </div>
           <div class="skin-store-body">
-            <div class="skin-store-banner">
-              <strong>精心调配的视觉风格与主题色彩</strong>
-              <p>跨端共享官方标准皮肤包，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
-            </div>
             <div id="skin-store-error" class="skin-store-error" role="alert" style="display: none;"></div>
             <div id="skin-store-grid" class="skin-store-grid"></div>
             <div class="skin-import-section">
@@ -237,9 +243,16 @@ export const DESKTOP_TEMPLATE_HTML = `
                   导出标准 .ics (Apple/Google 日历)
                 </button>
                 <button type="button" id="btn-export-json" class="btn btn-ghost" style="flex: 1;">
-                  导出全量 JSON 数据
+                  导出 JSON 日程备份
                 </button>
               </div>
+            </div>
+
+            <div class="form-group">
+              <label for="restore-backup-file">恢复 JSON 日程备份</label>
+              <input id="restore-backup-file" type="file" accept=".json,application/json" />
+              <p id="restore-backup-status" role="status"></p>
+              <button type="button" id="btn-confirm-restore" class="btn btn-primary" hidden>确认合并日程</button>
             </div>
 
             <div class="form-group" style="margin-top: 14px;">

@@ -1,7 +1,8 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 // Windows Desktop Native Entry Point
 // Tauri 2.0 Host Process
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod reminders;
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -145,35 +146,13 @@ fn close_window(app: AppHandle) -> Result<(), String> {
     Err("No active window to close".to_string())
 }
 
-#[tauri::command]
-fn register_scheduled_task(event_id: String, trigger_time: String) -> Result<String, String> {
-    // Registers zero-background task via Windows Task Scheduler CLI / COM
-    println!("[TaskScheduler] Registered event {} at {}", event_id, trigger_time);
-    Ok(format!("Scheduled Blocko_Wakeup_Event_{}", event_id))
-}
-
-#[tauri::command]
-fn cancel_scheduled_task(event_id: String) -> Result<(), String> {
-    println!("[TaskScheduler] Cancelled task for event {}", event_id);
-    Ok(())
-}
-
-#[tauri::command]
-fn show_native_toast(
-    title: String,
-    body: String,
-    sound: Option<bool>,
-    event_id: Option<String>,
-) -> Result<(), String> {
-    println!(
-        "[NativeToast] Triggering WinRT Toast: {} - {} (sound: {:?}, event_id: {:?})",
-        title, body, sound, event_id
-    );
-    Ok(())
-}
-
 fn main() {
     tauri::Builder::default()
+        .manage(reminders::Activation::default())
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            reminders::activate(app, args);
+            let _ = apply_window_mode(app, "standard");
+        }))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Keep app resident in system tray on window close
@@ -183,6 +162,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            reminders::activate(app.handle(), std::env::args().skip(1));
             let quit_i = MenuItem::with_id(app, "quit", "彻底退出", true, None::<&str>)?;
             let show_i = MenuItem::with_id(app, "show", "打开主界面", true, None::<&str>)?;
             let today_i = MenuItem::with_id(app, "today", "今日日程", true, None::<&str>)?;
@@ -191,7 +171,7 @@ fn main() {
             let menu = Menu::with_items(app, &[&show_i, &today_i, &new_i, &quit_i])?;
 
             let _tray = TrayIconBuilder::new()
-                .icon(app.default_window_icon().expect("missing app icon").clone())
+                .icon(app.default_window_icon().ok_or("Missing Blocko application icon")?.clone())
                 .tooltip("时块 (Blocko) 日历")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
@@ -264,9 +244,10 @@ fn main() {
             set_always_on_top,
             minimize_to_tray,
             close_window,
-            register_scheduled_task,
-            cancel_scheduled_task,
-            show_native_toast
+            reminders::register_scheduled_task,
+            reminders::cancel_scheduled_task,
+            reminders::clear_scheduled_reminders,
+            reminders::take_reminder_activation
         ])
         .run(tauri::generate_context!())
         .expect("error while running blocko desktop");

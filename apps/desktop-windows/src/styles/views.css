@@ -106,6 +106,23 @@
   box-sizing: border-box;
 }
 .timeline-event-block:hover { transform: translateY(-1px); z-index: 25; box-shadow: 0 4px 8px rgba(0,0,0,0.12); }
+.day-column-area .timeline-event-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title time' 'notes notes';
+  align-content: start;
+  gap: 2px 6px;
+}
+.day-column-area .part-title { grid-area: title; }
+.day-column-area .part-time { grid-area: time; white-space: nowrap; }
+.day-column-area .part-excerpt {
+  grid-area: notes;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-column-area [data-phase="single"] .part-progress, .day-column-area .part-tags:empty,
+.day-column-area .part-priority:empty { display: none; }
 .timeline-event-block.compressed { padding: 0; border-left-width: 0; border-radius: 4px; opacity: 0.9; }
 .timeline-event-block.compressed .evt-title,
 .timeline-event-block.compressed .evt-time { display: none; }

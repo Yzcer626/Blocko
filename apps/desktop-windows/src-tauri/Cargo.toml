@@ -4,18 +4,23 @@ version = "0.1.1"
 description = "Blocko Calendar Windows Desktop Client"
 edition = "2021"
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2.0", features = [] }
 
 [dependencies]
 tauri = { version = "2.0", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+uuid = { version = "1", features = ["v5"] }
+winreg = "0.56"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 rusqlite = { version = "0.31", features = ["bundled", "backup"] }
 windows = { version = "0.58", features = [
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_System_TaskScheduler",
-    "Win32_Security_Cryptography",
+    "Data_Xml_Dom",
+    "Foundation_Collections",
     "UI_Notifications"
 ] }

@@ -8,6 +8,10 @@
   background: #ffffff; width: 100%; max-width: 520px; border-radius: 14px;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15); border: 1px solid var(--card-border); overflow: hidden;
 }
+#settings-modal .blocko-modal { max-height: 100%; display: flex; flex-direction: column; }
+#settings-modal .modal-form { overflow-y: auto; }
+#btn-confirm-restore[hidden] { display: none; }
+#restore-backup-status { margin: 0; font-size: 13px; color: var(--text-sub); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--card-border); }
 .modal-header h3 { font-size: 16px; font-weight: 700; color: var(--text-main); }
 .modal-close-btn { background: none; border: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-sub); border-radius: 6px; }
@@ -43,15 +47,12 @@
   flex-direction: column;
   gap: 16px;
 }
-.skin-store-banner {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  color: #f8fafc;
-  padding: 16px 20px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.skin-store-offline-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
 }
-.skin-store-banner strong { font-size: 14px; color: #38bdf8; display: block; margin-bottom: 4px; }
-.skin-store-banner p { font-size: 12.5px; color: #94a3b8; line-height: 1.4; margin: 0; }
 .skin-store-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

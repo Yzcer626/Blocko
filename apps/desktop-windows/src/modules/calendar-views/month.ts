@@ -77,12 +77,13 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
     const sliceContainer = document.createElement('div');
     sliceContainer.className = 'blocko-slice-container cell-events-indicator';
     if (slotCtx.events.length > 0) {
-      if (slotCtx.events.length <= 2) {
-        slotCtx.events.forEach((slice) => {
-          sliceContainer.appendChild(renderSliceDOM(slice, { showToggle: false, showPreview: false }));
-        });
-      } else {
-        sliceContainer.appendChild(renderSliceDOM(slotCtx.events[0]!, { showToggle: false, showPreview: false }));
+      const visible = slotCtx.events.length <= 2 ? slotCtx.events : slotCtx.events.slice(0, 1);
+      for (const slice of visible) {
+        const element = renderSliceDOM(slice, { showToggle: false, showPreview: false });
+        element.dataset.occurrenceStart = String(slice.entity.start_at);
+        sliceContainer.appendChild(element);
+      }
+      if (slotCtx.events.length > 2) {
         const moreEl = document.createElement('div');
         moreEl.className = 'month-event-more';
         moreEl.textContent = `+${slotCtx.events.length - 1}项`;
@@ -108,20 +109,21 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
       if (sliceEl) {
         const entityId = sliceEl.getAttribute('data-entity-id');
         if (entityId) {
+          const occurrence = dayEvts.find(event => event.id === entityId &&
+            event.start_timestamp === Number(sliceEl.getAttribute('data-occurrence-start')));
           e.stopPropagation();
           handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
           updateActiveSelectionDOM(cell.dateKey);
           linearGridTogglePreview(
             ctx,
-            { type: 'event', eventId: entityId },
+            { type: 'event', eventId: entityId, ...(occurrence?.rrule && { occurrence }) },
             handlers,
-            `event-${entityId}`,
+            `event-${entityId}:${occurrence?.start_timestamp}`,
             e,
             allowToggle,
             undefined,
             () => {
-              const raw = ctx.events.find((x) => x.id === entityId);
-              if (raw) handlers.onOpenEditModal(raw);
+              if (occurrence) handlers.onOpenEditModal(occurrence);
             }
           );
           return;
@@ -157,8 +159,9 @@ export function renderMonthView(ctx: CalendarAppContext, handlers: DesktopViewHa
       const sliceEl = target.closest('.blocko-slice');
       if (sliceEl) {
         const entityId = sliceEl.getAttribute('data-entity-id');
-        const raw = ctx.events.find((x) => x.id === entityId);
-        if (raw) handlers.onOpenEditModal(raw);
+        const occurrence = dayEvts.find(event => event.id === entityId &&
+          event.start_timestamp === Number(sliceEl.getAttribute('data-occurrence-start')));
+        if (occurrence) handlers.onOpenEditModal(occurrence);
         return;
       }
       const targetView = getNavigationJumpTarget(manifest, 'month', 'day');

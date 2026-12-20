@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { CalendarEvent } from '@blocko/core';
 import type { CalendarAppContext } from '../src/modules/calendar-state';
 import type { DesktopViewHandlers } from '../src/modules/calendar-views/shared';
-import { renderSidebarDetails } from '../src/modules/calendar-views/preview';
+import { linearGridOpenPreview, renderSidebarDetails } from '../src/modules/calendar-views/preview';
 import { STORAGE_KEY } from '../src/modules/event-store';
 import { notificationAdapter } from '../src/modules/services';
 
@@ -200,7 +200,7 @@ describe('Desktop Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03
     vi.restoreAllMocks();
   });
 
-  it('wires day preview onToggleStatus and event preview onPostpone with persistence and reminder sync', () => {
+  it('wires day preview onToggleStatus and event preview onPostpone with persistence and reminder sync', async () => {
     const cancelSpy = vi.spyOn(notificationAdapter, 'cancel').mockResolvedValue();
     const scheduleSpy = vi.spyOn(notificationAdapter, 'schedule').mockResolvedValue();
 
@@ -229,7 +229,7 @@ describe('Desktop Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03
     renderSidebarDetails(ctx, handlers);
     previewHost.querySelector('.part-action-toggle')!.click();
     expect(evt.status).toBe('COMPLETED');
-    expect(cancelSpy).toHaveBeenCalledWith(`remind-${evt.id}`);
+    await vi.waitFor(() => expect(cancelSpy).toHaveBeenCalledWith(`remind-${evt.id}`));
 
     // Toggle back to CONFIRMED and test postpone from event preview
     previewHost.querySelector('.part-action-toggle')!.click();
@@ -242,14 +242,47 @@ describe('Desktop Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03
     const shiftedStart = origStart + 15 * 60 * 1000;
     expect(evt.start_timestamp).toBe(shiftedStart);
     expect(evt.end_timestamp).toBe(shiftedStart + origDuration);
-    expect(scheduleSpy).toHaveBeenLastCalledWith(
+    await vi.waitFor(() => expect(scheduleSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
         id: `remind-${evt.id}`,
         triggerTimestamp: shiftedStart - 10 * 60 * 1000
       })
-    );
+    ));
     const stored = JSON.parse(storageMock.getItem(STORAGE_KEY) || '[]') as CalendarEvent[];
     expect(stored[0]?.start_timestamp).toBe(shiftedStart);
+  });
+
+  it('opens the requested ID and occurrence time without writing either same-title event', () => {
+    const first = makeEvent({
+      start_timestamp: new Date(2026, 11, 11, 9).getTime(),
+      end_timestamp: new Date(2026, 11, 11, 10).getTime()
+    });
+    const series = makeEvent({ id: 'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', rrule: 'FREQ=DAILY' });
+    const ctx: CalendarAppContext = {
+      currentYear: 2026, currentMonth: 12, currentDay: 11, currentView: 'month',
+      selectedDateKey: '2026-12-11', expandedWeekDayKey: null,
+      events: [first, series], editingEventId: null
+    };
+    const original = structuredClone(ctx.events);
+    const setItem = vi.spyOn(storageMock, 'setItem');
+    const handlers = {
+      onSelectDate: vi.fn(), onOpenCreateModal: vi.fn(), onOpenEditModal: vi.fn(), onRefreshView: vi.fn()
+    };
+
+    linearGridOpenPreview(ctx, {
+      type: 'event', eventId: series.id,
+      occurrence: {
+        start_timestamp: new Date(2026, 11, 11, 10).getTime(),
+        end_timestamp: new Date(2026, 11, 11, 11).getTime()
+      }
+    }, handlers, { explicitNavigation: true });
+
+    const detail = previewHost.querySelector('.part-event-detail-preview');
+    expect(detail?.getAttribute('data-entity-id')).toBe(series.id);
+    expect(detail?.querySelector('.preview-title')?.textContent).toBe(series.title);
+    expect(detail?.querySelector('.preview-time-bar')?.getTextTree()).toContain('2026-12-11 10:00 - 11:00');
+    expect(ctx.events).toEqual(original);
+    expect(setItem).not.toHaveBeenCalled();
   });
 
   it('expands recurring events across the full month range in month preview', () => {

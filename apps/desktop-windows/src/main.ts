@@ -1,6 +1,7 @@
 import '@blocko/ui/theme.css';
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
+import { bindReminderActivation } from './modules/reminder-activation';
 import { windowAdapter, notificationAdapter } from './modules/services';
 import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
@@ -12,6 +13,7 @@ import {
   renderDayView,
   renderYearView,
   renderSidebarDetails,
+  linearGridOpenPreview,
   linearGridRetractPreview
 } from './modules/calendar-views';
 import { initDesktopEventModal } from './modules/event-modal';
@@ -20,17 +22,6 @@ import { initAuthUI } from './modules/auth-modal';
 import { syncManager } from './modules/sync-manager';
 
 export { windowAdapter, notificationAdapter };
-
-// Setup global hotkey (Win+Alt+C) listener
-if (typeof window !== 'undefined') {
-  window.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyC') {
-      e.preventDefault();
-      console.log('[Desktop] Quick capture hotkey triggered');
-      windowAdapter.setMode('mini-widget');
-    }
-  });
-}
 
 function initDesktopApp() {
   const app = document.getElementById('app');
@@ -71,7 +62,7 @@ function initDesktopApp() {
         }
       },
       onOpenEditModal: (evt: CalendarEvent) => {
-        eventModal.openForEdit(evt);
+        eventModal.openForEdit(evt, undefined, true);
       },
       onRefreshView: () => {
         renderActiveView();
@@ -119,11 +110,15 @@ function initDesktopApp() {
   });
 
   // Initialize IndexedDB offline-first storage and auto-migrate legacy data
-  initStorageEngine((loadedEvents) => {
+  const storageReady = initStorageEngine((loadedEvents) => {
     state.events = loadedEvents;
     renderActiveView();
   });
 
+  bindReminderActivation(state, storageReady, preview => {
+    renderActiveView();
+    linearGridOpenPreview(state, preview, buildViewHandlers(), { explicitNavigation: true });
+  });
   // Top Nav Listeners
   document.querySelectorAll('.view-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -207,22 +202,35 @@ function initDesktopApp() {
     eventModal.openForDate(state.selectedDateKey);
   });
 
-  document.getElementById('btn-mode-widget')?.addEventListener('click', () => {
-    windowAdapter.setMode('mini-widget');
-  });
-
-  document.getElementById('btn-mode-standard')?.addEventListener('click', () => {
-    windowAdapter.setMode('standard');
-  });
+  const modeFeedback = document.getElementById('window-mode-feedback')!;
+  async function switchWindowMode(mode: 'mini-widget' | 'standard') {
+    if (!('__TAURI_INTERNALS__' in window)) {
+      modeFeedback.textContent = '请在 Windows 客户端中切换小窗和大窗。';
+      return;
+    }
+    try {
+      await windowAdapter.setMode(mode);
+      modeFeedback.textContent = '';
+    } catch {
+      modeFeedback.textContent = '窗口切换失败，请重试。';
+    }
+  }
+  document.getElementById('btn-mode-widget')?.addEventListener('click', () => void switchWindowMode('mini-widget'));
+  document.getElementById('btn-mode-standard')?.addEventListener('click', () => void switchWindowMode('standard'));
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (eventModal.isOpen()) eventModal.close();
-      if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
-      if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
-      if (authUI?.isOpen()) authUI.closeModal();
+    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyC') {
+      e.preventDefault();
+      void switchWindowMode('mini-widget');
+      return;
+    }
+    if (e.key === 'Escape' && !e.defaultPrevented) {
       if (authUI?.isDeregisterOpen?.()) authUI.closeDeregisterModal();
-      if (state.activePreview) {
+      else if (authUI?.isOpen()) authUI.closeModal();
+      else if (eventModal.isOpen()) eventModal.close();
+      else if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
+      else if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
+      else if (state.activePreview) {
         linearGridRetractPreview(state, buildViewHandlers());
       }
     }

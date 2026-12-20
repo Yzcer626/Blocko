@@ -42,7 +42,7 @@
       "nsis"
     ],
     "icon": [
-      "../public/favicon.ico"
+      "icons/icon.ico"
     ],
     "windows": {
       "nsis": {
@@ -51,6 +51,15 @@
           "English"
         ],
         "displayLanguageSelector": true
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "com.flexcal.blocko.desktop.reminder"
+        ]
       }
     }
   }

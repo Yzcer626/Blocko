@@ -81,14 +81,15 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
   }
 
   const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
-  const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
+  const occurrences = new Map(dayEvts.map(e => [`${e.id}:${e.start_timestamp}`, e]));
+  const timelineItems: TimelineEventItem[] = Array.from(occurrences, ([id, e]) => {
     const s = new Date(e.start_timestamp);
     const end = new Date(e.end_timestamp);
     const startMin = e.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
     let endMin = e.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
     if (endMin <= startMin) endMin = startMin + 30;
     return {
-      id: e.id,
+      id,
       title: e.title,
       startMinute: startMin,
       endMinute: Math.min(1440, endMin)
@@ -99,28 +100,36 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
   const allowToggle = getToggleOnReclick(manifest, 'day', 'event');
 
   allocated.forEach((item) => {
-    const evtRaw = dayEvts.find((x) => x.id === item.id);
+    const evtRaw = occurrences.get(item.id)!;
     const top = TIMELINE_PAD_TOP + item.startMinute;
     const height = Math.max(24, item.endMinute - item.startMinute);
     const widthPercent = 100 / item.totalColumns;
     const leftPercent = item.columnIndex * widthPercent;
 
-    const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+    const catColor = getCategoryColor(evtRaw.category_id || 'work');
     const sStr = formatMinutesToTime(item.startMinute);
     const eStr = formatMinutesToTime(item.endMinute);
 
     const slice = buildSingleEventSlice(
       item.id,
-      item.id,
+      evtRaw.id,
       item.title,
       evtRaw,
-      `${sStr} - ${eStr}${evtRaw?.notes ? ` · ${evtRaw.notes}` : ''}`,
+      `${sStr} - ${eStr}`,
       item.columnIndex,
       item.totalColumns
     );
 
     const evtBlock = renderSliceDOM(slice, { showToggle: false, showPreview: false });
     evtBlock.className = 'timeline-event-block blocko-slice';
+    evtBlock.tabIndex = 0;
+    evtBlock.setAttribute('role', 'button');
+    evtBlock.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        evtBlock.click();
+      }
+    });
     evtBlock.style.top = `${top}px`;
     evtBlock.style.height = `${height}px`;
     evtBlock.style.left = `${leftPercent}%`;
@@ -135,21 +144,21 @@ export function renderDayView(ctx: CalendarAppContext, handlers: DesktopViewHand
       e.stopPropagation();
       linearGridTogglePreview(
         ctx,
-        { type: 'event', eventId: item.id },
+        { type: 'event', eventId: evtRaw.id, ...(evtRaw.rrule && { occurrence: evtRaw }) },
         handlers,
         `event-${item.id}`,
         e,
         allowToggle,
         undefined,
         () => {
-          if (evtRaw) handlers.onOpenEditModal(evtRaw);
+          handlers.onOpenEditModal(evtRaw);
         }
       );
     });
 
     evtBlock.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      if (evtRaw) handlers.onOpenEditModal(evtRaw);
+      handlers.onOpenEditModal(evtRaw);
     });
 
     colArea.appendChild(evtBlock);

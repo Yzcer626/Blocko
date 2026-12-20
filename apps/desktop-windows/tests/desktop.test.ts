@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { TauriNotificationAdapter } from '../src/adapters/tauri-notify.adapter';
 import { TAURI_DESKTOP_EVENTS, TauriWindowAdapter } from '../src/adapters/tauri-window.adapter';
 import { authState } from '../src/modules/auth-state';
+import { bindReminderActivation } from '../src/modules/reminder-activation';
+import type { CalendarAppContext } from '../src/modules/calendar-state';
 
 describe('Windows Desktop Adapters (CP 5.2)', () => {
   let mockIpc: { invoke: ReturnType<typeof vi.fn> };
@@ -20,34 +22,62 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
     vi.restoreAllMocks();
   });
 
-  describe('TauriNotificationAdapter & Windows Task Scheduler', () => {
-    it('schedules notification and registers zero-background task via IPC', async () => {
+  describe('TauriNotificationAdapter & Windows scheduled toasts', () => {
+    it('opens the active occurrence by ID and rejects its excluded time on a later activation', async () => {
+      const start = new Date(2026, 11, 3, 14).getTime();
+      const next = new Date(2026, 11, 10, 14).getTime();
+      const event = {
+        id: 'ccebc578-5765-4d28-9498-e07e598c520c', title: '同名日程', start_timestamp: start,
+        end_timestamp: start + 3_600_000, rrule: 'FREQ=WEEKLY;COUNT=3', is_all_day: false,
+        status: 'CONFIRMED' as const, is_deleted: 0 as const, created_at: start, updated_at: start,
+        category_id: 'work', reminders: []
+      };
+      const state: CalendarAppContext = {
+        currentYear: 2026, currentMonth: 1, currentDay: 1, currentView: 'week', selectedDateKey: '2026-01-01',
+        expandedWeekDayKey: null, editingEventId: null, events: [{ ...event, id: 'other' }, event]
+      };
+      const win = Object.assign(new EventTarget(), {
+        __TAURI_INTERNALS__: { invoke: vi.fn().mockResolvedValue({ eventId: event.id, occurrenceStart: next }) }
+      });
+      const open = vi.fn();
+      vi.stubGlobal('window', win);
+      try {
+        bindReminderActivation(state, Promise.resolve(), open);
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(expect.objectContaining({
+          eventId: event.id, occurrence: expect.objectContaining({ start_timestamp: next })
+        })));
+        expect(state.selectedDateKey).toBe('2026-12-10');
+        state.events[1]!.recurrence = { excluded_starts: [next] };
+        win.dispatchEvent(new Event('blocko-reminder-open'));
+        await vi.waitFor(() => expect(win.__TAURI_INTERNALS__.invoke).toHaveBeenCalledTimes(2));
+        expect(open).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('sends the target and deadline to Windows once without a duplicate WebView timer', async () => {
       const adapter = new TauriNotificationAdapter(mockIpc);
       const futureTimestamp = Date.now() + 60000;
 
-      await adapter.schedule({
+      const notification = {
         id: 'event-win-1',
         title: '产品发布会',
         body: 'Windows 桌面端正式发版',
-        triggerTimestamp: futureTimestamp
-      });
+        triggerTimestamp: futureTimestamp,
+        extra: { eventId: 'ccebc578-5765-4d28-9498-e07e598c520c', occurrenceStart: futureTimestamp + 60000 }
+      };
+      await adapter.schedule(notification);
 
-      // 1. Assert IPC registered scheduled task with ISO string
-      expect(mockIpc.invoke).toHaveBeenCalledWith('register_scheduled_task', {
-        eventId: 'event-win-1',
-        triggerTime: new Date(futureTimestamp).toISOString()
-      });
+      expect(mockIpc.invoke).toHaveBeenCalledWith('register_scheduled_task', { notification });
 
       const pending = await adapter.getPending();
       expect(pending).toHaveLength(1);
       expect(pending[0]?.id).toBe('event-win-1');
 
-      // 2. Advance time to trigger in-process toast
       vi.advanceTimersByTime(60000);
-      expect(mockIpc.invoke).toHaveBeenCalledWith('show_native_toast', expect.objectContaining({
-        title: '产品发布会',
-        eventId: 'event-win-1'
-      }));
+      expect(mockIpc.invoke).toHaveBeenCalledTimes(1);
+      expect(await adapter.getPending()).toHaveLength(0);
     });
 
     it('cancels scheduled notification and removes task from Windows Scheduler', async () => {
@@ -97,6 +127,7 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
 
     it('matches all Rust Tauri IPC commands, tray actions, and global hotkey registration', () => {
       const mainRs = readFileSync(resolve(__dirname, '../src-tauri/src/main.rs'), 'utf-8');
+      const remindersRs = readFileSync(resolve(__dirname, '../src-tauri/src/reminders.rs'), 'utf-8');
       const cargoToml = readFileSync(resolve(__dirname, '../src-tauri/Cargo.toml'), 'utf-8');
 
       // Every command invoked by TauriWindowAdapter & TauriNotificationAdapter must be defined and registered
@@ -107,10 +138,11 @@ describe('Windows Desktop Adapters (CP 5.2)', () => {
         'close_window',
         'register_scheduled_task',
         'cancel_scheduled_task',
-        'show_native_toast'
+        'clear_scheduled_reminders',
+        'take_reminder_activation'
       ];
       for (const cmd of requiredCommands) {
-        expect(mainRs).toMatch(new RegExp(`fn\\s+${cmd}\\s*\\(`));
+        expect(mainRs + remindersRs).toMatch(new RegExp(`fn\\s+${cmd}\\s*\\(`));
       }
 
       const handlerBlockMatch = mainRs.match(/tauri::generate_handler!\[([\s\S]*?)\]/);

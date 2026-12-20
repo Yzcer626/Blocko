@@ -67,14 +67,15 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
     const isExpanded = ctx.expandedWeekDayKey === dKey;
 
     const dayEvts = getEventsForDay(ctx.events, dKey);
-    const timelineItems: TimelineEventItem[] = dayEvts.map((e) => {
+    const occurrences = new Map(dayEvts.map(e => [`${e.id}:${e.start_timestamp}`, e]));
+    const timelineItems: TimelineEventItem[] = Array.from(occurrences, ([id, e]) => {
       const s = new Date(e.start_timestamp);
       const end = new Date(e.end_timestamp);
       const startMin = e.is_all_day ? 0 : s.getHours() * 60 + s.getMinutes();
       let endMin = e.is_all_day ? 1440 : end.getHours() * 60 + end.getMinutes();
       if (endMin <= startMin) endMin = startMin + 30;
       return {
-        id: e.id,
+        id,
         title: e.title,
         startMinute: startMin,
         endMinute: Math.min(1440, endMin)
@@ -131,7 +132,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
     }
 
     allocated.forEach((item) => {
-      const evtRaw = dayEvts.find((x) => x.id === item.id);
+      const evtRaw = occurrences.get(item.id)!;
       const top = TIMELINE_PAD_TOP + item.startMinute;
       const height = Math.max(20, item.endMinute - item.startMinute);
 
@@ -141,13 +142,13 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
       const widthPercent = 100 / item.totalColumns;
       const leftPercent = item.columnIndex * widthPercent;
 
-      const catColor = getCategoryColor(evtRaw?.category_id || 'work');
+      const catColor = getCategoryColor(evtRaw.category_id || 'work');
       const sStr = formatMinutesToTime(item.startMinute);
       const eStr = formatMinutesToTime(item.endMinute);
 
       const slice = buildSingleEventSlice(
         item.id,
-        item.id,
+        evtRaw.id,
         item.title,
         evtRaw,
         `${sStr} - ${eStr}`,
@@ -160,7 +161,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
         : renderSliceDOM(slice, { showToggle: false, showPreview: false });
 
       evtBlock.className = `timeline-event-block blocko-slice ${isCompressed ? 'compressed' : ''}`;
-      evtBlock.setAttribute('data-entity-id', item.id);
+      evtBlock.setAttribute('data-entity-id', evtRaw.id);
       evtBlock.style.top = `${top}px`;
       evtBlock.style.height = `${height}px`;
       evtBlock.style.left = `${leftPercent}%`;
@@ -181,14 +182,14 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: DesktopViewHan
         } else {
           linearGridTogglePreview(
             ctx,
-            { type: 'event', eventId: item.id },
+            { type: 'event', eventId: evtRaw.id, ...(evtRaw.rrule && { occurrence: evtRaw }) },
             handlers,
             `event-${item.id}`,
             e,
             allowToggle,
             undefined,
             () => {
-              if (evtRaw) handlers.onOpenEditModal(evtRaw);
+              handlers.onOpenEditModal(evtRaw);
             }
           );
         }

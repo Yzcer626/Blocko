@@ -141,3 +141,5 @@ body {
   min-height: 0;
   height: 100%;
 }
+#window-mode-feedback:empty { display: none; }
+#window-mode-feedback { color: var(--text-main); font-size: 13px; }

@@ -6,7 +6,7 @@ export interface WindowsSchedulerIPC {
 
 export class TauriNotificationAdapter implements INotificationScheduler {
   private pending: Map<string, NotificationItem> = new Map();
-  private timers: Map<string, number> = new Map();
+  private updates: Promise<void> = Promise.resolve();
   private ipc: WindowsSchedulerIPC;
 
   constructor(ipc?: WindowsSchedulerIPC) {
@@ -23,83 +23,39 @@ export class TauriNotificationAdapter implements INotificationScheduler {
     };
   }
 
-  async schedule(notification: NotificationItem): Promise<void> {
-    await this.cancel(notification.id);
-    this.pending.set(notification.id, notification);
+  private queue(update: () => Promise<void>): Promise<void> {
+    const result = this.updates.then(update);
+    this.updates = result.catch(() => {});
+    return result;
+  }
 
-    const now = Date.now();
-    const delay = Math.max(0, notification.triggerTimestamp - now);
-
-    // 1. In-process timer for runtime execution
-    const timerId = (typeof window !== 'undefined' ? window.setTimeout : setTimeout)(() => {
-      this.triggerToast(notification);
-      this.cancel(notification.id);
-    }, delay) as unknown as number;
-
-    this.timers.set(notification.id, timerId);
-
-    // 2. Register zero-background Windows Task Scheduler task via Rust IPC
-    const triggerIso = new Date(notification.triggerTimestamp).toISOString();
-    await this.ipc.invoke('register_scheduled_task', {
-      eventId: notification.id,
-      triggerTime: triggerIso
+  schedule(notification: NotificationItem): Promise<void> {
+    return this.queue(async () => {
+      await this.ipc.invoke('register_scheduled_task', { notification });
+      this.pending.set(notification.id, notification);
     });
   }
 
   async batchSchedule(notifications: NotificationItem[]): Promise<void> {
-    for (const notif of notifications) {
-      await this.schedule(notif);
-    }
+    for (const notification of notifications) await this.schedule(notification);
   }
 
-  async cancel(id: string): Promise<void> {
-    const timer = this.timers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      this.timers.delete(id);
-    }
-    this.pending.delete(id);
-    await this.ipc.invoke('cancel_scheduled_task', { eventId: id });
+  cancel(id: string): Promise<void> {
+    return this.queue(async () => {
+      await this.ipc.invoke('cancel_scheduled_task', { eventId: id });
+      this.pending.delete(id);
+    });
   }
 
-  async cancelAll(): Promise<void> {
-    for (const id of Array.from(this.pending.keys())) {
-      await this.cancel(id);
-    }
+  cancelAll(): Promise<void> {
+    return this.queue(async () => {
+      await this.ipc.invoke('clear_scheduled_reminders');
+      this.pending.clear();
+    });
   }
 
   async getPending(): Promise<NotificationItem[]> {
-    return Array.from(this.pending.values());
-  }
-
-  private triggerToast(notification: NotificationItem): void {
-    // Calls WinRT Toast via Tauri IPC
-    this.ipc.invoke('show_native_toast', {
-      title: notification.title,
-      body: notification.body,
-      sound: notification.sound,
-      eventId: notification.id
-    }).catch(() => {
-      // Graceful fallback to HTML5 Notification in WebView2
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        if (Notification.permission === 'granted') {
-          try {
-            new Notification(notification.title, { body: notification.body });
-          } catch {
-            // Ignore notification construction errors in untrusted contexts
-          }
-        } else if (Notification.permission !== 'denied') {
-          Notification.requestPermission().then((perm) => {
-            if (perm === 'granted') {
-              try {
-                new Notification(notification.title, { body: notification.body });
-              } catch {
-                // Ignore
-              }
-            }
-          });
-        }
-      }
-    });
+    await this.updates;
+    return Array.from(this.pending.values()).filter(item => item.triggerTimestamp > Date.now());
   }
 }

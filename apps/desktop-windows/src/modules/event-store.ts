@@ -1,4 +1,10 @@
 import {
+  commitLocalStorageEventChanges,
+  commitStoredEventChanges,
+  createClientOperationStore
+} from '@blocko/ui';
+export { CalendarEditConflict } from '@blocko/ui';
+import {
   CalendarEvent,
   CalendarEventSchema,
   DataPrivacyManager,
@@ -7,6 +13,7 @@ import {
 } from '@blocko/core';
 import { localDB } from '../adapters/indexeddb-storage.adapter';
 import { syncManager } from './sync-manager';
+import { notificationAdapter } from './services';
 
 export const STORAGE_KEY = 'blocko_desktop_events_v1';
 
@@ -18,7 +25,8 @@ export const DESKTOP_LOCAL_STORAGE_KEYS = [
   'blocko_freeboard_positions',
   'blocko_auth_token_v1',
   'blocko_auth_user_v1',
-  'blocko_last_sync_v1'
+  'blocko_last_sync_v1',
+  'blocko_custom_api_base',
 ] as const;
 
 export function getDefaultSeedEvents(): CalendarEvent[] {
@@ -57,7 +65,9 @@ export function getDefaultSeedEvents(): CalendarEvent[] {
       reminders: [{ minutes_before: 10 }]
     }
   ];
-  saveStoredEvents(seed);
+  // Startup reads IndexedDB before migrating this cache on a new profile.
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); }
+  catch (error) { console.warn('[EventStore] Cannot cache sample events', error); }
   return seed;
 }
 
@@ -69,15 +79,17 @@ export function loadStoredEvents(): CalendarEvent[] {
     if (Array.isArray(list)) {
       if (list.length === 0) return [];
       const validEvents: CalendarEvent[] = [];
+      let repairedIds = false;
       for (const item of list) {
         if (!item.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)) {
           item.id = generateUUID();
+          repairedIds = true;
         }
         const parseRes = CalendarEventSchema.safeParse(item);
         if (parseRes.success) validEvents.push(parseRes.data);
       }
       if (validEvents.length > 0) {
-        saveStoredEvents(validEvents);
+        if (repairedIds) localStorage.setItem(STORAGE_KEY, JSON.stringify(validEvents));
         return validEvents;
       }
     }
@@ -104,6 +116,31 @@ export function saveStoredEvents(events: CalendarEvent[]) {
   syncManager.triggerSync();
 }
 
+export async function commitEventChanges(
+  ctx: { events: CalendarEvent[] }, before: CalendarEvent[], after: CalendarEvent[],
+  validateCurrent?: (events: CalendarEvent[]) => boolean
+): Promise<void> {
+  await commitStoredEventChanges(STORAGE_KEY, edit => localDB.editEvents(edit), ctx, before, after, validateCurrent);
+  syncManager.triggerSync();
+}
+
+export function commitEventChangesSync(
+  ctx: { events: CalendarEvent[] }, before: CalendarEvent[], after: CalendarEvent[],
+  validateCurrent?: (events: CalendarEvent[]) => boolean
+): void {
+  commitLocalStorageEventChanges(STORAGE_KEY, ctx, before, after, validateCurrent);
+  syncManager.triggerSync();
+}
+
+export function createOperationStore(ctx: { events: CalendarEvent[] }) {
+  return createClientOperationStore({
+    storageKey: STORAGE_KEY,
+    db: localDB,
+    ctx,
+    onCommitted: () => syncManager.triggerSync()
+  });
+}
+
 /**
  * GDPR Article 17 complete local physical wipe for Windows Desktop:
  * Shreds IndexedDB (`BlockoDesktopDB`), clears web storage, and shreds any additional storage drivers.
@@ -111,6 +148,7 @@ export function saveStoredEvents(events: CalendarEvent[]) {
 export async function wipeAllLocalData(options?: {
   additionalDrivers?: PrivacyStorageDriver[];
 }): Promise<void> {
+  await notificationAdapter.cancelAll();
   const privacyManager = new DataPrivacyManager(localDB);
   await privacyManager.shredAllLocalData({
     ...(options?.additionalDrivers ? { additionalDrivers: options.additionalDrivers } : {}),
@@ -129,13 +167,16 @@ export async function initStorageEngine(onEventsLoaded?: (events: CalendarEvent[
     await localDB.init();
     const idbEvents = await localDB.getAllEvents();
     if (idbEvents.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(idbEvents));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(idbEvents)); }
+      catch (error) { console.warn('[EventStore] Cannot cache loaded events', error); }
       if (onEventsLoaded) onEventsLoaded(idbEvents);
     } else {
       // Migrate from localStorage to IndexedDB
       const migrated = await localDB.migrateFromLocalStorage(STORAGE_KEY);
-      if (migrated.length > 0 && onEventsLoaded) {
-        onEventsLoaded(migrated);
+      if (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) !== null) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); }
+        catch (error) { console.warn('[EventStore] Cannot cache migrated events', error); }
+        onEventsLoaded?.(migrated);
       }
     }
   } catch (err) {

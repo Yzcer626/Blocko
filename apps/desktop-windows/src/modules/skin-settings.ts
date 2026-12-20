@@ -1,4 +1,5 @@
 import {
+  bindCalendarBackupRestore,
   DlcStoreManager,
   DesignTokensInjector,
   ThemeManager,
@@ -15,7 +16,7 @@ import {
 } from '@blocko/core';
 import { getAllSkins, defaultLightSkin } from '../adapters/builtin-skins';
 import { CalendarAppContext } from './calendar-state';
-import { wipeAllLocalData } from './event-store';
+import { commitEventChanges, wipeAllLocalData } from './event-store';
 
 export const SKIN_STORAGE_KEY = 'blocko_desktop_active_skin_id';
 export const DOWNLOADED_SKINS_KEY = 'blocko_desktop_downloaded_skin_ids';
@@ -284,15 +285,10 @@ export function initDesktopSkinStore(
     const { available, notice } = dlcManager.getDisplaySkins();
 
     if (notice) {
-      const noticeBanner = document.createElement('div');
-      noticeBanner.className = 'skin-store-banner skin-store-offline-notice';
-      const strongEl = document.createElement('strong');
-      strongEl.textContent = '离线提示';
-      const pEl = document.createElement('p');
-      pEl.textContent = notice;
-      noticeBanner.appendChild(strongEl);
-      noticeBanner.appendChild(pEl);
-      skinStoreGrid.appendChild(noticeBanner);
+      const offlineNotice = document.createElement('p');
+      offlineNotice.className = 'skin-store-offline-notice';
+      offlineNotice.textContent = notice;
+      skinStoreGrid.appendChild(offlineNotice);
     }
 
     const currentState = dlcManager.getState();
@@ -469,18 +465,18 @@ export function initDesktopSkinStore(
   });
 
   // Settings & Data Privacy Modal bindings
-  document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
+  const resetBackup = bindCalendarBackupRestore(ctx, commitEventChanges, onSkinOrDataChanged);
+  function closeSettingsModal() {
+    resetBackup?.();
     if (settingsModal) settingsModal.style.display = 'none';
-  });
-
+  }
+  document.getElementById('btn-settings-modal-close')?.addEventListener('click', closeSettingsModal);
   settingsModal?.addEventListener('click', (e) => {
-    if (e.target === settingsModal) {
-      settingsModal.style.display = 'none';
-    }
+    if (e.target === settingsModal) closeSettingsModal();
   });
 
   document.getElementById('btn-export-ics')?.addEventListener('click', () => {
-    const icsContent = CalendarExporter.exportToIcs(ctx.events);
+    const icsContent = CalendarExporter.exportToIcs(ctx.events, Intl.DateTimeFormat().resolvedOptions().timeZone);
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -516,6 +512,7 @@ export function initDesktopSkinStore(
     }
   });
 
+
   return {
     dlcManager,
     tokensInjector,
@@ -527,6 +524,6 @@ export function initDesktopSkinStore(
     isSkinModalOpen: () => skinStoreModal?.style.display === 'flex',
     closeSkinModal: () => { if (skinStoreModal) skinStoreModal.style.display = 'none'; },
     isSettingsModalOpen: () => settingsModal?.style.display === 'flex',
-    closeSettingsModal: () => { if (settingsModal) settingsModal.style.display = 'none'; }
+    closeSettingsModal
   };
 }

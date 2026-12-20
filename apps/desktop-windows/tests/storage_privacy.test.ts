@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { CalendarEvent, CanvasBlock } from '@blocko/core';
 import { localDB, INDEXEDDB_VERSION } from '../src/adapters/indexeddb-storage.adapter';
-import { STORAGE_KEY, initStorageEngine, wipeAllLocalData } from '../src/modules/event-store';
+import { STORAGE_KEY, commitEventChanges, initStorageEngine, loadStoredEvents, wipeAllLocalData } from '../src/modules/event-store';
 import type { CalendarAppContext } from '../src/modules/calendar-state';
 
 interface MockStore {
@@ -179,6 +179,23 @@ describe('Desktop Windows IndexedDB canvas_blocks & GDPR Physical Wipe', () => {
     await localDB.close();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('loads the committed restore on restart when the desktop cache was full', async () => {
+    const ctx = { events: loadStoredEvents() };
+    await localDB.saveEvents(ctx.events);
+    const [before, unrelated] = ctx.events;
+    const restored = { ...before!, title: '恢复的日程' };
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    await commitEventChanges(ctx, [before!], [restored]);
+
+    expect(loadStoredEvents()).toContainEqual(before);
+    const reload = vi.fn();
+    await initStorageEngine(reload);
+    expect(reload).toHaveBeenCalledWith(expect.arrayContaining([restored, unrelated]));
+    expect(loadStoredEvents()).toEqual(ctx.events);
   });
 
   it('persists canvas_blocks in BlockoDesktopDB v2 and completely shreds on #btn-wipe-data click', async () => {
