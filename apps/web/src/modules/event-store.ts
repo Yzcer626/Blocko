@@ -1,3 +1,5 @@
+import { createClientOperationStore, commitStoredEventChanges } from '@blocko/ui';
+export { CalendarEditConflict } from '@blocko/ui';
 import {
   CalendarEvent,
   CalendarEventSchema,
@@ -7,18 +9,20 @@ import {
 } from '@blocko/core';
 import { localDB } from '../adapters/indexeddb-storage.adapter';
 import { syncManager } from './sync-manager';
+import { COURSE_SETTINGS_KEY } from '@blocko/ui/courses';
 
 export const STORAGE_KEY = 'blocko_events_v1';
 
 export const WEB_LOCAL_STORAGE_KEYS = [
   STORAGE_KEY,
+  COURSE_SETTINGS_KEY,
   'blocko_active_skin_id',
   'blocko_downloaded_skin_ids',
   'blocko_custom_skins',
   'blocko_freeboard_positions',
   'blocko_auth_token_v1',
   'blocko_auth_user_v1',
-  'blocko_last_sync_v1'
+  'blocko_last_sync_v1',
 ] as const;
 
 export function getDefaultSeedEvents(): CalendarEvent[] {
@@ -71,7 +75,8 @@ export function getDefaultSeedEvents(): CalendarEvent[] {
       reminders: []
     }
   ];
-  saveStoredEvents(seed);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); }
+  catch (error) { console.warn('[EventStore] Cannot cache sample events', error); }
   return seed;
 }
 
@@ -83,9 +88,11 @@ export function loadStoredEvents(): CalendarEvent[] {
     if (Array.isArray(list)) {
       if (list.length === 0) return [];
       const validEvents: CalendarEvent[] = [];
+      let repairedIds = false;
       for (const item of list) {
         if (!item.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)) {
           item.id = generateUUID();
+          repairedIds = true;
         }
         const parseRes = CalendarEventSchema.safeParse(item);
         if (parseRes.success) {
@@ -93,7 +100,8 @@ export function loadStoredEvents(): CalendarEvent[] {
         }
       }
       if (validEvents.length > 0) {
-        saveStoredEvents(validEvents);
+        // Do not write a tab's startup snapshot back over later commits.
+        if (repairedIds) localStorage.setItem(STORAGE_KEY, JSON.stringify(validEvents));
         return validEvents;
       }
     }
@@ -120,6 +128,34 @@ export function saveStoredEvents(events: CalendarEvent[]) {
   syncManager.triggerSync();
 }
 
+export function subscribeToCalendarChanges(onChange: (events: CalendarEvent[]) => void) {
+  window.addEventListener('storage', async event => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    if (typeof indexedDB !== 'undefined' && event.newValue !== null) {
+      onChange(await localDB.getAllEvents());
+    } else {
+      onChange(localStorage.getItem(STORAGE_KEY) ? loadStoredEvents() : []);
+    }
+  });
+}
+
+export async function commitEventChanges(
+  ctx: { events: CalendarEvent[] }, before: CalendarEvent[], after: CalendarEvent[],
+  validateCurrent?: (events: CalendarEvent[]) => boolean
+): Promise<void> {
+  await commitStoredEventChanges(STORAGE_KEY, edit => localDB.editEvents(edit), ctx, before, after, validateCurrent);
+  syncManager.triggerSync();
+}
+
+export function createOperationStore(ctx: { events: CalendarEvent[] }) {
+  return createClientOperationStore({
+    storageKey: STORAGE_KEY,
+    db: localDB,
+    ctx,
+    onCommitted: () => syncManager.triggerSync()
+  });
+}
+
 /**
  * GDPR Article 17 complete local physical wipe:
  * Shreds IndexedDB (`BlockoLocalDB` events, canvas_blocks, meta), clears web storage,
@@ -142,6 +178,7 @@ export async function wipeAllLocalData(options?: {
  * Initialize IndexedDB and migrate legacy localStorage data
  */
 export async function initStorageEngine(onEventsLoaded?: (events: CalendarEvent[]) => void): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
   try {
     await localDB.init();
     const idbEvents = await localDB.getAllEvents();
@@ -151,8 +188,9 @@ export async function initStorageEngine(onEventsLoaded?: (events: CalendarEvent[
     } else {
       // Migrate from localStorage to IndexedDB
       const migrated = await localDB.migrateFromLocalStorage(STORAGE_KEY);
-      if (migrated.length > 0 && onEventsLoaded) {
-        onEventsLoaded(migrated);
+      if (localStorage.getItem(STORAGE_KEY) !== null) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        onEventsLoaded?.(migrated);
       }
     }
   } catch (err) {

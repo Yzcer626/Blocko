@@ -2,7 +2,7 @@ import '@blocko/ui/theme.css';
 import './style.css';
 import { CalendarEvent } from '@blocko/core';
 import { notificationScheduler, windowService } from './modules/services';
-import { loadStoredEvents, initStorageEngine } from './modules/event-store';
+import { loadStoredEvents, initStorageEngine, subscribeToCalendarChanges } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
 import { APP_TEMPLATE_HTML } from './modules/template';
 import {
@@ -16,6 +16,7 @@ import {
   linearGridRetractPreview
 } from './modules/calendar-views';
 import { initEventModal } from './modules/event-modal';
+import { bindCourseDialog } from './modules/course-dialog';
 import { initSkinStoreAndSettings, syncTopologyAttributes } from './modules/skin-settings';
 import { initAuthUI } from './modules/auth-modal';
 import { syncManager } from './modules/sync-manager';
@@ -118,17 +119,20 @@ function initAppUI() {
   }
 
   // Initialize Modal and Dialog Modules
-  const eventModal = initEventModal(state, () => {
+  const eventModal = initEventModal(state, renderActiveView);
+  bindCourseDialog(state, renderActiveView);
+
+  subscribeToCalendarChanges(events => {
+    state.events = events;
     renderActiveView();
   });
-
   const skinSettings = initSkinStoreAndSettings(state, () => {
     renderActiveView();
   });
 
   const authUI = initAuthUI(() => {
     renderActiveView();
-  });
+  }, skinSettings.openSettings);
 
   // Listen to remote changes pulled by sync manager
   syncManager.onSyncUpdated((syncedEvents) => {
@@ -164,55 +168,35 @@ function initAppUI() {
     });
   });
 
-  document.getElementById('btn-prev')?.addEventListener('click', () => {
+  function stepPeriod(delta: -1 | 1) {
     if (state.currentView === 'year') {
-      state.currentYear--;
+      state.currentYear += delta;
     } else if (state.currentView === 'month') {
-      state.currentMonth--;
+      state.currentMonth += delta;
       if (state.currentMonth < 1) {
         state.currentMonth = 12;
         state.currentYear--;
-      }
-    } else if (state.currentView === 'week') {
-      const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay - 7);
-      state.currentYear = d.getFullYear();
-      state.currentMonth = d.getMonth() + 1;
-      state.currentDay = d.getDate();
-      state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(state.currentDay).padStart(2, '0')}`;
-    } else if (state.currentView === 'day') {
-      const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay - 1);
-      state.currentYear = d.getFullYear();
-      state.currentMonth = d.getMonth() + 1;
-      state.currentDay = d.getDate();
-      state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(state.currentDay).padStart(2, '0')}`;
-    }
-    renderActiveView();
-  });
-
-  document.getElementById('btn-next')?.addEventListener('click', () => {
-    if (state.currentView === 'year') {
-      state.currentYear++;
-    } else if (state.currentView === 'month') {
-      state.currentMonth++;
-      if (state.currentMonth > 12) {
+      } else if (state.currentMonth > 12) {
         state.currentMonth = 1;
         state.currentYear++;
       }
-    } else if (state.currentView === 'week') {
-      const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay + 7);
+    } else {
+      const days = state.currentView === 'week' ? 7 * delta : delta;
+      const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay + days);
       state.currentYear = d.getFullYear();
       state.currentMonth = d.getMonth() + 1;
       state.currentDay = d.getDate();
-      state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(state.currentDay).padStart(2, '0')}`;
-    } else if (state.currentView === 'day') {
-      const d = new Date(state.currentYear, state.currentMonth - 1, state.currentDay + 1);
-      state.currentYear = d.getFullYear();
-      state.currentMonth = d.getMonth() + 1;
-      state.currentDay = d.getDate();
-      state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(state.currentDay).padStart(2, '0')}`;
     }
+    if (state.currentView === 'month' || state.currentView === 'year') {
+      const selectedDay = Number(state.selectedDateKey.slice(-2));
+      state.currentDay = Math.min(selectedDay, new Date(state.currentYear, state.currentMonth, 0).getDate());
+    }
+    state.selectedDateKey = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(state.currentDay).padStart(2, '0')}`;
     renderActiveView();
-  });
+  }
+
+  document.getElementById('btn-prev')?.addEventListener('click', () => stepPeriod(-1));
+  document.getElementById('btn-next')?.addEventListener('click', () => stepPeriod(1));
 
   document.getElementById('btn-today')?.addEventListener('click', () => {
     const today = new Date();
@@ -246,7 +230,7 @@ function initAppUI() {
   // Global Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (eventModal.isOpen()) eventModal.close();
+      if (eventModal.isOpen()) return eventModal.close();
       if (skinSettings.isSkinModalOpen()) skinSettings.closeSkinModal();
       if (skinSettings.isSettingsModalOpen()) skinSettings.closeSettingsModal();
       if (authUI?.isOpen()) authUI.closeModal();

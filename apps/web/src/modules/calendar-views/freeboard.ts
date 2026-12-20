@@ -7,8 +7,8 @@ import {
 } from '@blocko/ui';
 import type { CanvasBlock, SkinManifest, TopologyMode, ViewId } from '@blocko/core';
 import { calculateMagneticSnap, checkAABBCollision } from '@blocko/core';
-import { CalendarAppContext, getEventsForDay, getWeekRange } from '../calendar-state';
-import { saveStoredEvents } from '../event-store';
+import { CalendarAppContext, eventPreview, getEventsForDay, getWeekRange } from '../calendar-state';
+import { toggleOccurrence } from '../event-actions';
 import { linearGridJumpView, linearGridTogglePreview } from './preview';
 import {
   ViewRendererHandlers,
@@ -751,7 +751,7 @@ export function renderFreeBoardWeekView(
       const el = renderSliceDOM(slice, { showToggle: false, showPreview: false });
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        linearGridTogglePreview(ctx, { type: 'event', eventId: evt.id }, handlers, `event-${evt.id}`, e, allowToggle, undefined, () => {
+        linearGridTogglePreview(ctx, eventPreview(evt), handlers, `event-${evt.id}`, e, allowToggle, undefined, () => {
           handlers.onOpenEditModal(evt);
         });
       });
@@ -837,12 +837,10 @@ export function renderFreeBoardDayView(
       if (consumeJustDragged(card)) return;
       const t = ev.target as HTMLElement;
       if (t.closest('[data-action="toggle"]')) {
-        evt.status = evt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
-        saveStoredEvents(ctx.events);
-        handlers.onRefreshView();
+        toggleOccurrence(ctx, evt, handlers.onRefreshView);
         return;
       }
-      linearGridTogglePreview(ctx, { type: 'event', eventId: evt.id }, handlers, `event-${evt.id}`, ev, allowToggle, undefined, () => {
+      linearGridTogglePreview(ctx, eventPreview(evt), handlers, `event-${evt.id}`, ev, allowToggle, undefined, () => {
         handlers.onOpenEditModal(evt);
       });
     });

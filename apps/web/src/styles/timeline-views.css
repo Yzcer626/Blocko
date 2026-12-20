@@ -232,6 +232,42 @@
       transition: opacity 0.2s ease;
     }
 
+    .day-column-area > .timeline-event-block {
+      container: day-event / size;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-auto-rows: max-content;
+      align-content: start;
+      align-items: center;
+      gap: 1px 4px;
+      padding-block: 2px;
+    }
+    .day-column-area > .timeline-event-block > :is(.part-time, .part-title, .part-tags) {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+    .day-column-area > .timeline-event-block > .part-time { margin-top: 0; }
+    .day-column-area > .timeline-event-block > .part-title { line-height: 18px; }
+    .day-column-area > .timeline-event-block > :is(.part-priority[data-level="0"], .part-tags:empty) {
+      display: none;
+    }
+    /* Short time slots share one line so neither text row collapses. */
+    @container day-event (max-height: 48px) {
+      .day-column-area > .timeline-event-block > .part-title { grid-area: 1 / 1; }
+      .day-column-area > .timeline-event-block > .part-time {
+        grid-area: 1 / 2;
+        max-width: clamp(0px, 100cqw - 64px, 50cqw);
+      }
+      .day-column-area > .timeline-event-block > .part-tags {
+        grid-area: 1 / 3;
+        max-width: 20cqw;
+        overflow: hidden;
+      }
+    }
+    @container day-event (max-height: 48px) and (max-width: 180px) {
+      .day-column-area > .timeline-event-block > .part-tags { display: none; }
+    }
+
     /* Non-linear topology overrides (radial_ring & free_board) so views are never clipped by 24h 1468px height */
     [data-topology-type="radial_ring"] .timeline-hours-col,
     [data-topology-type="free_board"] .timeline-hours-col {

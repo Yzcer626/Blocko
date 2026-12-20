@@ -4,6 +4,7 @@ import type { CalendarAppContext } from '../src/modules/calendar-state';
 import type { ViewRendererHandlers } from '../src/modules/calendar-views/shared';
 import { renderSidebarDetails } from '../src/modules/calendar-views/preview';
 import { STORAGE_KEY } from '../src/modules/event-store';
+import { syncEventReminders, updateSeries } from '../src/modules/event-actions';
 import { notificationScheduler } from '../src/modules/services';
 
 class MockElement {
@@ -239,7 +240,37 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     vi.restoreAllMocks();
   });
 
-  it('BUG-02: toggles completion status from day preview checkbox, persists, updates reminders, and re-renders', () => {
+  it('updates inherited fields on a completed instance when editing the whole series', () => {
+    vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
+    const series = makeEvent({ rrule: 'FREQ=DAILY' });
+    const start = series.start_timestamp + 86400000;
+    series.recurrence = { excluded_starts: [start] };
+    const child = makeEvent({ id: 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      recurrence: { parent_id: series.id, original_start: start }, notes: '仅本次备注',
+      start_timestamp: start, end_timestamp: start + 3600000, status: 'COMPLETED' });
+    updateSeries([series, child], series, { ...series, title: '系列新标题',
+      start_timestamp: series.start_timestamp + 3600000, end_timestamp: series.end_timestamp + 3600000 });
+    expect(child).toMatchObject({ title: '系列新标题', notes: '仅本次备注', status: 'COMPLETED',
+      start_timestamp: start + 3600000, recurrence: { original_start: start + 3600000 } });
+    expect(series.recurrence.excluded_starts).toEqual([start + 3600000]);
+  });
+
+  it('skips a removed future first occurrence when scheduling a series reminder', () => {
+    vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
+    const schedule = vi.spyOn(notificationScheduler, 'schedule').mockResolvedValue();
+    const event = makeEvent({ rrule: 'FREQ=DAILY;COUNT=2' });
+    event.recurrence = { excluded_starts: [event.start_timestamp] };
+    syncEventReminders(event);
+    expect(schedule).toHaveBeenCalledWith(expect.objectContaining({
+      triggerTimestamp: event.start_timestamp + 86400000 - 15 * 60000
+    }));
+    schedule.mockClear();
+    event.recurrence.excluded_starts!.push(event.start_timestamp + 86400000);
+    syncEventReminders(event);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('BUG-02: toggles completion status from day preview checkbox, persists, updates reminders, and re-renders', async () => {
     const cancelSpy = vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
     const scheduleSpy = vi.spyOn(notificationScheduler, 'schedule').mockResolvedValue();
 
@@ -266,7 +297,8 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     // Click checkbox: CONFIRMED -> COMPLETED
     toggleBtn!.click();
 
-    expect(evt.status).toBe('COMPLETED');
+    await vi.waitFor(() => expect(handlers.onRefreshView).toHaveBeenCalledTimes(1));
+    expect(ctx.events[0]?.status).toBe('COMPLETED');
     expect(handlers.onOpenEditModal).not.toHaveBeenCalled();
     expect(handlers.onRefreshView).toHaveBeenCalledTimes(1);
     expect(cancelSpy).toHaveBeenCalledWith(`remind-${evt.id}`);
@@ -281,7 +313,8 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     // Click checkbox again: COMPLETED -> CONFIRMED (should reschedule future reminder)
     updatedToggleBtn!.click();
 
-    expect(evt.status).toBe('CONFIRMED');
+    await vi.waitFor(() => expect(handlers.onRefreshView).toHaveBeenCalledTimes(2));
+    expect(ctx.events[0]?.status).toBe('CONFIRMED');
     expect(handlers.onRefreshView).toHaveBeenCalledTimes(2);
     expect(scheduleSpy).toHaveBeenCalledTimes(1);
     expect(scheduleSpy).toHaveBeenCalledWith(
@@ -293,7 +326,7 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     expect(previewHost.querySelector('.part-action-toggle')?.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('BUG-02: postpones event by 15 minutes from event preview, preserving duration, persisting, and rescheduling reminders', () => {
+  it('BUG-02: postpones event by 15 minutes from event preview, preserving duration, persisting, and rescheduling reminders', async () => {
     const cancelSpy = vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
     const scheduleSpy = vi.spyOn(notificationScheduler, 'schedule').mockResolvedValue();
 
@@ -329,9 +362,10 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
 
     const expectedStart = origStart + 15 * 60 * 1000;
     const expectedEnd = expectedStart + origDuration;
-    expect(evt.start_timestamp).toBe(expectedStart);
-    expect(evt.end_timestamp).toBe(expectedEnd);
-    expect(evt.end_timestamp - evt.start_timestamp).toBe(origDuration);
+    await vi.waitFor(() => expect(handlers.onRefreshView).toHaveBeenCalledTimes(1));
+    expect(ctx.events[0]?.start_timestamp).toBe(expectedStart);
+    expect(ctx.events[0]?.end_timestamp).toBe(expectedEnd);
+    expect(ctx.events[0]!.end_timestamp - ctx.events[0]!.start_timestamp).toBe(origDuration);
     expect(handlers.onRefreshView).toHaveBeenCalledTimes(1);
 
     // Persisted to storage
@@ -352,7 +386,7 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     expect(previewHost.querySelector('.preview-time-bar')?.getTextTree()).toContain('10:15 - 11:45');
   });
 
-  it('BUG-02: postponing a recurring event preserves its RRULE and duration', () => {
+  it('BUG-02: postponing one occurrence preserves the series and the instance duration', () => {
     vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
     vi.spyOn(notificationScheduler, 'schedule').mockResolvedValue();
 
@@ -383,8 +417,9 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     renderSidebarDetails(ctx, handlers);
     previewHost.querySelector('[data-action="postpone"]')!.click();
 
-    expect(recurringEvt.start_timestamp).toBe(origStart + 15 * 60 * 1000);
-    expect(recurringEvt.end_timestamp).toBe(origEnd + 15 * 60 * 1000);
+    expect(recurringEvt.start_timestamp).toBe(origStart);
+    expect(ctx.events[1]).toMatchObject({ start_timestamp: origStart + 15 * 60 * 1000,
+      end_timestamp: origEnd + 15 * 60 * 1000, recurrence: { parent_id: recurringEvt.id, original_start: origStart } });
     expect(recurringEvt.rrule).toBe('FREQ=DAILY');
   });
 
@@ -435,12 +470,13 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     expect(agendaItems[0]?.querySelector('.part-time')?.textContent).toBe('1日 07:00 - 08:00');
     expect(agendaItems[30]?.querySelector('.part-time')?.textContent).toBe('31日 07:00 - 08:00');
 
-    // Clicking an expanded recurring item opens the original event in edit modal
+    // Editing retains the series ID and the selected instance's dates.
     agendaItems[14]!.click();
-    expect(handlers.onOpenEditModal).toHaveBeenCalledWith(dailyRun);
+    expect(handlers.onOpenEditModal).toHaveBeenCalledWith(expect.objectContaining({ id: dailyRun.id,
+      start_timestamp: new Date(2026, 11, 15, 7).getTime() }));
   });
 
-  it('BUG-03: renders recurring events starting in earlier months inside day preview and allows status toggle', () => {
+  it('BUG-03: renders recurring events starting in earlier months inside day preview and allows status toggle', async () => {
     vi.spyOn(notificationScheduler, 'cancel').mockResolvedValue();
     vi.spyOn(notificationScheduler, 'schedule').mockResolvedValue();
 
@@ -477,7 +513,10 @@ describe('Web Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)', 
     expect(toggleBtn).not.toBeNull();
     toggleBtn!.click();
 
-    expect(dailyRun.status).toBe('COMPLETED');
+    await vi.waitFor(() => expect(handlers.onRefreshView).toHaveBeenCalledTimes(1));
+    expect(ctx.events[0]?.status).toBe('CONFIRMED');
+    expect(ctx.events[0]?.recurrence?.excluded_starts).toEqual([new Date(2026, 11, 15, 7).getTime()]);
+    expect(ctx.events[1]).toMatchObject({ status: 'COMPLETED', recurrence: { parent_id: dailyRun.id } });
     expect(handlers.onRefreshView).toHaveBeenCalledTimes(1);
   });
 });

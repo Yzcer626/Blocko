@@ -84,6 +84,10 @@ class MockElement {
     this.listeners[type].push(handler);
   }
 
+  focus() {
+    (document as unknown as { activeElement: MockElement }).activeElement = this;
+  }
+
   click() {
     if (this.listeners['click']) {
       for (const fn of this.listeners['click']) {
@@ -411,6 +415,7 @@ describe('Web Auth & Cloud Sync Suite', () => {
       // Open modal
       authUI?.openModal('code-login');
       expect(authModal.style.display).toBe('flex');
+      expect(document.activeElement?.id).toBe('auth-phone');
       expect(authUI?.isOpen()).toBe(true);
 
       // Verify Tabs exist
@@ -418,6 +423,7 @@ describe('Web Auth & Cloud Sync Suite', () => {
       expect(tabs).toHaveLength(3);
 
       authUI?.closeModal();
+      expect(document.activeElement?.id).toBe('btn-open-auth-modal');
       expect(authModal.style.display).toBe('none');
     });
 
@@ -426,6 +432,7 @@ describe('Web Auth & Cloud Sync Suite', () => {
       authUI?.openModal('code-login');
 
       // Click password login tab
+      authModal.querySelector('#auth-phone')!.value = '123';
       const pwdTabBtn = authModal.querySelector('button[data-tab="pwd-login"]') as MockElement;
       expect(pwdTabBtn).not.toBeNull();
       pwdTabBtn.click();
@@ -433,6 +440,7 @@ describe('Web Auth & Cloud Sync Suite', () => {
       // Password input should now be in HTML
       expect(authModal.innerHTML).toContain('auth-password');
       expect(authModal.innerHTML).not.toContain('auth-code');
+      expect(authModal.querySelector('#auth-phone')!.value).toBe('123');
 
       // Click register tab
       const regTabBtn = authModal.querySelector('button[data-tab="register"]') as MockElement;
@@ -440,6 +448,8 @@ describe('Web Auth & Cloud Sync Suite', () => {
 
       // Nickname, code, and password inputs should all be in HTML
       expect(authModal.innerHTML).toContain('auth-nickname');
+      expect(authModal.innerHTML).toContain('<summary>注册即代表同意《时块本地数据保护与隐私条例》</summary>');
+      expect(authModal.querySelector('#auth-phone')!.value).toBe('123');
       expect(authModal.innerHTML).toContain('auth-code');
       expect(authModal.innerHTML).toContain('auth-password');
     });

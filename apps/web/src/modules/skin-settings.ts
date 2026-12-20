@@ -15,7 +15,11 @@ import {
 } from '@blocko/core';
 import { getAllSkins, defaultLightSkin } from '../adapters/builtin-skins';
 import { CalendarAppContext } from './calendar-state';
-import { wipeAllLocalData } from './event-store';
+import { containDialogFocus } from './dialog-focus';
+import { bindBackupRestore } from './backup-restore';
+import {
+  wipeAllLocalData
+} from './event-store';
 
 export const SKIN_STORAGE_KEY = 'blocko_active_skin_id';
 export const DOWNLOADED_SKINS_KEY = 'blocko_downloaded_skin_ids';
@@ -203,6 +207,8 @@ export function initSkinStoreAndSettings(
   const skinStoreError = document.getElementById('skin-store-error') as HTMLElement | null;
   const settingsModal = document.getElementById('settings-modal') as HTMLElement | null;
   let lastError: string | null = null;
+  let trialSkin: DlcSkinItem | null = null;
+  if (skinStoreModal) containDialogFocus(skinStoreModal);
 
   function showStoreError(message: string | null) {
     lastError = message;
@@ -216,7 +222,7 @@ export function initSkinStoreAndSettings(
     }
   }
 
-  function applyValidatedSkin(skin: DlcSkinItem): boolean {
+  function applyValidatedSkin(skin: DlcSkinItem, preview = false): boolean {
     try {
       if (skin.manifest) {
         SkinSecurityScanner.validateManifest(skin.manifest);
@@ -232,14 +238,14 @@ export function initSkinStoreAndSettings(
       themeManager.setMode(mode);
       themeManager.applySkin(skin);
 
-      const setRes = dlcManager.trySetActiveSkin(skin.id);
-      if (!setRes.ok) {
-        throw new Error(setRes.error || '无法切换至目标皮肤');
+      if (!preview) {
+        const setRes = dlcManager.trySetActiveSkin(skin.id);
+        if (!setRes.ok) throw new Error(setRes.error || '无法切换至目标皮肤');
+        localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
       }
 
       ctx.activeSkinId = skin.id;
       ctx.activeSkinManifest = skin.manifest;
-      localStorage.setItem(SKIN_STORAGE_KEY, skin.id);
       syncTopologyAttributes(ctx, skin.manifest);
       showStoreError(null);
       return true;
@@ -278,21 +284,42 @@ export function initSkinStoreAndSettings(
   const initialSkin = selectInitialSkin();
   applyValidatedSkin(initialSkin);
 
+  function finishTrial(keep: boolean) {
+    if (!trialSkin) return;
+    const state = dlcManager.getState();
+    const original = state.items.find((item) => item.id === state.activeSkinId) ?? defaultSkinClone;
+    const viewedId = trialSkin.id;
+    applyValidatedSkin(keep ? trialSkin : original);
+    trialSkin = null;
+    skinStoreModal?.classList.remove('skin-trial-active');
+    renderSkinStoreGrid();
+    onSkinOrDataChanged();
+    const next = skinStoreGrid?.querySelector<HTMLElement>(`[data-skin-card-id="${viewedId}"] .btn-preview-skin`);
+    (next ?? document.getElementById('btn-skin-modal-close'))?.focus();
+  }
+
+  document.getElementById('btn-end-skin-trial')?.addEventListener('click', () => finishTrial(false));
+  document.getElementById('btn-keep-skin-trial')?.addEventListener('click', () => finishTrial(true));
+
+  function closeSkinModal() {
+    if (trialSkin) {
+      finishTrial(false);
+      return;
+    }
+    if (skinStoreModal) skinStoreModal.style.display = 'none';
+    document.getElementById('btn-skin-store')?.focus();
+  }
+
   function renderSkinStoreGrid() {
     if (!skinStoreGrid) return;
     skinStoreGrid.replaceChildren();
     const { available, notice } = dlcManager.getDisplaySkins();
 
     if (notice) {
-      const noticeBanner = document.createElement('div');
-      noticeBanner.className = 'skin-store-banner skin-store-offline-notice';
-      const strongEl = document.createElement('strong');
-      strongEl.textContent = '离线提示';
-      const pEl = document.createElement('p');
-      pEl.textContent = notice;
-      noticeBanner.appendChild(strongEl);
-      noticeBanner.appendChild(pEl);
-      skinStoreGrid.appendChild(noticeBanner);
+      const offlineNotice = document.createElement('p');
+      offlineNotice.className = 'skin-store-offline-notice';
+      offlineNotice.textContent = notice;
+      skinStoreGrid.appendChild(offlineNotice);
     }
 
     const currentState = dlcManager.getState();
@@ -372,7 +399,11 @@ export function initSkinStoreAndSettings(
             dlcManager.markDownloaded(skin.id);
             downloadedIds.add(skin.id);
             localStorage.setItem(DOWNLOADED_SKINS_KEY, JSON.stringify(Array.from(downloadedIds)));
+            const wasFocused = document.activeElement === downloadBtn || document.activeElement === document.body;
             renderSkinStoreGrid();
+            if (wasFocused && skinStoreModal?.style.display === 'flex' && !trialSkin) {
+              skinStoreGrid.querySelector<HTMLElement>(`[data-skin-card-id="${skin.id}"] .btn-preview-skin`)?.focus();
+            }
           } catch {
             downloadBtn.disabled = false;
             btnText.textContent = '重试下载';
@@ -381,6 +412,21 @@ export function initSkinStoreAndSettings(
         });
         actionsDiv.appendChild(downloadBtn);
       } else {
+        if (!isApplied) {
+          const trial = document.createElement('button');
+          trial.className = 'btn btn-ghost btn-preview-skin';
+          trial.textContent = '预览';
+          trial.addEventListener('click', () => {
+            if (!applyValidatedSkin(skin, true)) return;
+            trialSkin = skin;
+            const name = document.getElementById('skin-trial-name');
+            if (name) name.textContent = `预览 · ${skin.name}`;
+            skinStoreModal?.classList.add('skin-trial-active');
+            onSkinOrDataChanged();
+            document.getElementById('btn-end-skin-trial')?.focus();
+          });
+          actionsDiv.appendChild(trial);
+        }
         const applyBtn = document.createElement('button');
         applyBtn.className = 'btn btn-primary btn-apply-skin';
         applyBtn.style.flex = '1';
@@ -390,6 +436,7 @@ export function initSkinStoreAndSettings(
           applyValidatedSkin(skin);
           renderSkinStoreGrid();
           onSkinOrDataChanged();
+          document.getElementById('btn-skin-modal-close')?.focus();
         });
         actionsDiv.appendChild(applyBtn);
       }
@@ -432,15 +479,14 @@ export function initSkinStoreAndSettings(
     dlcManager.setOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     renderSkinStoreGrid();
     if (skinStoreModal) skinStoreModal.style.display = 'flex';
+    document.getElementById('btn-skin-modal-close')?.focus();
   });
 
-  document.getElementById('btn-skin-modal-close')?.addEventListener('click', () => {
-    if (skinStoreModal) skinStoreModal.style.display = 'none';
-  });
+  document.getElementById('btn-skin-modal-close')?.addEventListener('click', closeSkinModal);
 
   skinStoreModal?.addEventListener('click', (e) => {
     if (e.target === skinStoreModal) {
-      skinStoreModal.style.display = 'none';
+      closeSkinModal();
     }
   });
 
@@ -468,22 +514,26 @@ export function initSkinStoreAndSettings(
     }
   });
 
-  document.getElementById('btn-settings')?.addEventListener('click', () => {
-    if (settingsModal) settingsModal.style.display = 'flex';
-  });
+  const resetBackup = bindBackupRestore(ctx, onSkinOrDataChanged);
 
-  document.getElementById('btn-settings-modal-close')?.addEventListener('click', () => {
+  function openSettings() {
+    resetBackup?.();
+    if (settingsModal) settingsModal.style.display = 'flex';
+  }
+
+  function closeSettingsModal() {
     if (settingsModal) settingsModal.style.display = 'none';
-  });
+  }
+  document.getElementById('btn-settings-modal-close')?.addEventListener('click', closeSettingsModal);
 
   settingsModal?.addEventListener('click', (e) => {
     if (e.target === settingsModal) {
-      settingsModal.style.display = 'none';
+      closeSettingsModal();
     }
   });
 
   document.getElementById('btn-export-ics')?.addEventListener('click', () => {
-    const icsContent = CalendarExporter.exportToIcs(ctx.events);
+    const icsContent = CalendarExporter.exportToIcs(ctx.events, Intl.DateTimeFormat().resolvedOptions().timeZone);
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -527,9 +577,10 @@ export function initSkinStoreAndSettings(
     importCustomSkinJson,
     renderSkinStoreGrid,
     getLastError: () => lastError,
+    openSettings,
     isSkinModalOpen: () => skinStoreModal?.style.display === 'flex',
-    closeSkinModal: () => { if (skinStoreModal) skinStoreModal.style.display = 'none'; },
+    closeSkinModal,
     isSettingsModalOpen: () => settingsModal?.style.display === 'flex',
-    closeSettingsModal: () => { if (settingsModal) settingsModal.style.display = 'none'; }
+    closeSettingsModal
   };
 }

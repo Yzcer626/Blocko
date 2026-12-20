@@ -107,6 +107,14 @@
       border-bottom: 1px solid var(--card-border);
     }
     .modal-header h3 { font-size: 16px; font-weight: 700; color: var(--text-main); }
+    #event-modal .blocko-modal {
+      display: flex;
+      flex-direction: column;
+      max-height: 100%;
+    }
+    #event-modal .modal-header, #event-modal .modal-actions { flex: none; }
+    #event-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #event-modal .modal-actions { margin: 0; padding: 10px 20px; }
     .modal-close-btn {
       background: none;
       border: none;
@@ -192,15 +200,12 @@
       flex-direction: column;
       gap: 16px;
     }
-    .skin-store-banner {
-      background: linear-gradient(135deg, #1e293b, #0f172a);
-      color: #f8fafc;
-      padding: 16px 20px;
-      border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    .skin-store-offline-notice {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 13px;
     }
-    .skin-store-banner strong { font-size: 14px; color: #38bdf8; display: block; margin-bottom: 4px; }
-    .skin-store-banner p { font-size: 12.5px; color: #94a3b8; line-height: 1.4; margin: 0; }
     .skin-store-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -280,3 +285,44 @@
       gap: 8px;
     }
 
+.skin-trial-controls { display: none; }
+#skin-store-modal.skin-trial-active {
+  align-items: flex-end;
+  background: transparent;
+  backdrop-filter: none;
+}
+.skin-trial-active .skin-store-dialog { display: none; }
+.skin-trial-active .skin-trial-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px;
+  padding: 12px 16px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 20%);
+}
+#btn-confirm-restore[hidden] { display: none; }
+.auth-privacy summary { cursor: pointer; text-decoration: underline; }
+.auth-privacy p { text-align: left; margin: 8px 0; }
+    #event-scope-group[hidden], .event-undo-notice[hidden] { display: none; }
+    .event-field-error { color: var(--holiday-work, #b42318); font-size: 0.875rem; }
+    .event-field-error:empty { display: none; }
+    .event-undo-notice {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1200;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: .5rem 1rem;
+      border: 1px solid var(--border-color, #888);
+      border-radius: 8px;
+      background: var(--bg-surface, white);
+      color: var(--text-main);
+    }

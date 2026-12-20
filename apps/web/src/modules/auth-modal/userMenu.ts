@@ -1,8 +1,10 @@
+import { appendSyncConflictPanels } from '@blocko/ui';
 import { authState, type AuthState } from '../auth-state';
 import { syncManager } from '../sync-manager';
 import { escapeHtml, formatLastSyncTime, maskPhone } from './helpers';
 
 export interface UserMenuCallbacks {
+  onOpenSettings: () => void;
   onOpenAuthModal: () => void;
   onOpenDeregisterModal: () => void;
   onAuthChanged?: (() => void) | undefined;
@@ -93,6 +95,9 @@ export function createUserMenuController(container: HTMLElement, callbacks: User
     }
 
     actionsBox.innerHTML = DROPDOWN_ACTION_ITEMS_HTML;
+    appendSyncConflictPanels(actionsBox, syncManager.getConflicts(), resolution => {
+      void syncManager.sync(resolution);
+    });
   }
 
   function renderHeaderUser() {
@@ -124,7 +129,7 @@ export function createUserMenuController(container: HTMLElement, callbacks: User
         ? 'sync-dot-syncing'
         : state.syncStatus === 'synced'
           ? 'sync-dot-synced'
-          : state.syncStatus === 'error'
+          : state.syncStatus === 'error' || state.syncStatus === 'conflict'
             ? 'sync-dot-error'
             : 'sync-dot-offline';
 
@@ -133,6 +138,7 @@ export function createUserMenuController(container: HTMLElement, callbacks: User
         ? '正在同步...'
         : state.syncStatus === 'synced'
           ? '云端数据已同步'
+          : state.syncStatus === 'conflict' ? '有同步冲突，请选择版本'
           : state.syncStatus === 'error'
             ? '同步遇到问题，点击重试'
             : '当前处于离线模式';
@@ -233,8 +239,7 @@ export function createUserMenuController(container: HTMLElement, callbacks: User
     // 1.1 Guest settings / backup button
     if (target.closest('#btn-user-settings-guest')) {
       e.stopPropagation();
-      const settingsModal = document.getElementById('settings-modal');
-      if (settingsModal) settingsModal.style.display = 'flex';
+      callbacks.onOpenSettings();
       return;
     }
 
@@ -302,8 +307,7 @@ export function createUserMenuController(container: HTMLElement, callbacks: User
       e.stopPropagation();
       const popover = document.getElementById('user-dropdown-popover');
       if (popover) popover.style.display = 'none';
-      const settingsModal = document.getElementById('settings-modal');
-      if (settingsModal) settingsModal.style.display = 'flex';
+      callbacks.onOpenSettings();
       return;
     }
 

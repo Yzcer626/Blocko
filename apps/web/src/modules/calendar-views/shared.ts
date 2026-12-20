@@ -1,10 +1,12 @@
 import { TimelineEventItem } from '@blocko/ui';
 import type { EventSlice, SkinManifest } from '@blocko/core';
-import { CalendarEvent, TemporalEntity, expandOccurrences } from '@blocko/core';
+import { CalendarEvent, TemporalEntity } from '@blocko/core';
 import {
   CalendarAppContext,
   CalendarViewType,
   ActivePreviewState,
+  calendarTimezone,
+  expandCalendarOccurrences,
   getCategoryColor,
   getWeekRange
 } from '../calendar-state';
@@ -48,6 +50,7 @@ export function toTemporalEntity(e: CalendarEvent): TemporalEntity {
     color: catColor.border,
     tags: [e.category_id || 'work'],
     metadata: {
+      timezone: calendarTimezone,
       rrule: e.rrule,
       reminders: e.reminders,
       notes: e.notes
@@ -138,7 +141,7 @@ function resolveEventIntervalsForDay(
   const windowEnd = nextDayStart - 1;
 
   try {
-    const occurrences = expandOccurrences(evt, windowStart, windowEnd);
+    const occurrences = expandCalendarOccurrences(evt, windowStart, windowEnd);
     const seen = new Set<string>();
     const result: Array<{ start: number; end: number }> = [];
     for (const occ of occurrences) {
@@ -178,6 +181,7 @@ export function partitionDayTimelineEvents(
 
     const intervals = resolveEventIntervalsForDay(evt, dayStart, nextDayStart);
     for (const { start: evStart, end: evEnd } of intervals) {
+      const occurrence = evt.rrule ? { ...evt, start_timestamp: evStart, end_timestamp: evEnd } : evt;
       const isZeroOrNegative = evEnd <= evStart;
 
       // Intersection check with [dayStart, nextDayStart)
@@ -205,7 +209,7 @@ export function partitionDayTimelineEvents(
         allDay.push({
           id: evt.id,
           title: evt.title,
-          event: evt,
+          event: occurrence,
           phase,
           isMultiDay,
           isSpanBanner: !evt.is_all_day
@@ -245,7 +249,7 @@ export function partitionDayTimelineEvents(
         title: evt.title,
         startMinute: startMin,
         endMinute: endMin,
-        event: evt,
+        event: occurrence,
         phase,
         isMultiDay,
         isZeroDuration: isZeroOrNegative
@@ -559,7 +563,9 @@ export function updatePeriodLabel(ctx: CalendarAppContext) {
     const [startD, endD] = getWeekRange(ctx.currentYear, ctx.currentMonth, ctx.currentDay);
     const sStr = `${startD.getMonth() + 1}/${startD.getDate()}`;
     const eStr = `${endD.getMonth() + 1}/${endD.getDate()}`;
-    label.textContent = `${ctx.currentYear}年 ${sStr} - ${eStr}`;
+    label.textContent = startD.getFullYear() === endD.getFullYear()
+      ? `${startD.getFullYear()}年 ${sStr} - ${eStr}`
+      : `${startD.getFullYear()}/${sStr} – ${endD.getFullYear()}/${eStr}`;
   } else if (ctx.currentView === 'day') {
     label.textContent = `${ctx.currentYear}年${ctx.currentMonth}月${ctx.currentDay}日`;
   }

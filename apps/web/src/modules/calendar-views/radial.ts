@@ -1,7 +1,7 @@
 import { PolarGeometryEngine } from '@blocko/ui';
 import type { SkinManifest } from '@blocko/core';
 import { getLunarDateInfo } from '@blocko/core';
-import { CalendarAppContext, getCategoryColor, getEventsForDay, getWeekRange } from '../calendar-state';
+import { CalendarAppContext, eventPreview, getCategoryColor, getEventsForDay, getWeekRange } from '../calendar-state';
 import { mountTopologyCanvasHost, syncWeekdaysBarVisibility } from './freeboard';
 import { linearGridJumpView, linearGridTogglePreview } from './preview';
 import {
@@ -149,12 +149,29 @@ export function renderRadialMonthGrid(
   );
 
   const allowToggle = getToggleOnReclick(manifest, 'month', 'day');
+  const agenda = document.createElement('aside');
+  agenda.className = 'radial-month-agenda';
+  agenda.setAttribute('aria-live', 'polite');
+  function showAgenda(day: number, events: CalendarAppContext['events']) {
+    agenda.replaceChildren();
+    const heading = document.createElement('strong');
+    heading.textContent = `${ctx.currentMonth}月${day}日 · ${events.length} 项日程`;
+    agenda.appendChild(heading);
+    for (const event of events) {
+      const entry = document.createElement('p');
+      const start = new Date(event.start_timestamp);
+      const time = event.is_all_day ? '全天' : start.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      entry.textContent = `${time}　${event.title}`;
+      agenda.appendChild(entry);
+    }
+  }
 
   for (let day = 1; day <= totalDays; day++) {
     const angle = PolarGeometryEngine.monthDayToAngle(day, totalDays);
     const pos = PolarGeometryEngine.polarToCartesian(cx, cy, radius, angle);
     const dateKey = `${ctx.currentYear}-${String(ctx.currentMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const dayEvts = getEventsForDay(ctx.events, dateKey);
+    if (day === activeDay) showAgenda(day, dayEvts);
     const isToday = dateKey === todayStr;
     const isSelected = dateKey === ctx.selectedDateKey;
 
@@ -169,7 +186,7 @@ export function renderRadialMonthGrid(
       svg.appendChild(arc);
     }
 
-    const node = document.createElement('div');
+    const node = document.createElement('button');
     node.className = `astrolabe-node blocko-slot ${isToday ? 'is-today today' : ''} ${isSelected ? 'selected' : ''}`;
     node.setAttribute('data-slot-id', dateKey);
     node.style.left = `${pos.x}px`;
@@ -182,15 +199,19 @@ export function renderRadialMonthGrid(
     node.appendChild(dayLabel);
 
     if (dayEvts.length > 0) {
-      const dot = document.createElement('span');
-      dot.className = 'astrolabe-node-dot';
-      node.appendChild(dot);
+      const count = document.createElement('span');
+      count.className = 'astrolabe-node-count';
+      count.textContent = String(dayEvts.length);
+      node.appendChild(count);
+      node.title = `${dayEvts.length} 项 · ${dayEvts[0]!.title}`;
     }
+    node.setAttribute('aria-label', `${ctx.currentMonth}月${day}日，${dayEvts.length} 项日程`);
 
     node.addEventListener('click', (e) => {
       e.stopPropagation();
       handlers.onSelectDate(dateKey, ctx.currentYear, ctx.currentMonth, day);
       updateActiveSelectionDOM(dateKey);
+      showAgenda(day, dayEvts);
       if (hubSub) {
         hubSub.textContent = `${day}日 · ${getLunarDateInfo(ctx.currentYear, ctx.currentMonth, day).lunarDayChinese}`;
       }
@@ -217,6 +238,7 @@ export function renderRadialMonthGrid(
   }
 
   session.host.getWorld().appendChild(dial);
+  grid.appendChild(agenda);
 }
 
 export function renderRadialWeekView(
@@ -366,7 +388,7 @@ export function renderRadialDayView(
     stopPointerPan(sliceDot);
     sliceDot.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      linearGridTogglePreview(ctx, { type: 'event', eventId: evt.id }, handlers, `event-${evt.id}`, ev, allowToggle, undefined, () => {
+      linearGridTogglePreview(ctx, eventPreview(evt), handlers, `event-${evt.id}`, ev, allowToggle, undefined, () => {
         handlers.onOpenEditModal(evt);
       });
     });

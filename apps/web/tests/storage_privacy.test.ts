@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   DataPrivacyManager,
+  previewSeriesEnd, seriesEndEdits, seriesEndState,
   type CalendarEvent,
   type CanvasBlock
 } from '@blocko/core';
@@ -11,12 +12,15 @@ import {
 } from '../src/adapters/indexeddb-storage.adapter';
 import {
   STORAGE_KEY,
+  commitEventChanges,
   initStorageEngine,
   loadStoredEvents,
   saveStoredEvents,
   wipeAllLocalData
 } from '../src/modules/event-store';
 import type { CalendarAppContext } from '../src/modules/calendar-state';
+import { bindBackupRestore } from '../src/modules/backup-restore';
+import { CalendarExporter } from '@blocko/core';
 
 // Faithful in-memory IndexedDB mock with version upgrades, indexes, and deleteDatabase
 interface MockStoreData {
@@ -47,6 +51,7 @@ interface MockDOMStringList {
 }
 
 interface MockTransaction {
+  abort(): void;
   error: unknown;
   oncomplete: (() => void) | null;
   onerror: (() => void) | null;
@@ -164,6 +169,7 @@ function createMockIndexedDB() {
           }
         }
         const tx: MockTransaction = {
+          abort() { tx.oncomplete = null; },
           error: null,
           oncomplete: null,
           onerror: null,
@@ -333,6 +339,107 @@ describe('Web IndexedDB canvas_blocks Persistence & GDPR Physical Wipe (BUG-01 /
     await localDB.close();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('previews a JSON merge, rejects damaged files without writing, and rolls back a failed import', async () => {
+    const select = vi.fn();
+    const submit = vi.fn();
+    const input = { files: [] as File[], value: '', addEventListener: select };
+    const button = { hidden: true, disabled: false, addEventListener: submit };
+    const status = { textContent: '' };
+    const elements = new Map<string, unknown>([
+      ['restore-backup-file', input], ['btn-confirm-restore', button], ['restore-backup-status', status]
+    ]);
+    vi.stubGlobal('document', { getElementById: (id: string) => elements.get(id) });
+    const original = createSampleEvent({ title: '原始日程' });
+    await localDB.saveEvents([original]);
+    const oldCache = JSON.stringify([original]);
+    localStorage.setItem(STORAGE_KEY, oldCache);
+    const ctx = { events: [original] } as CalendarAppContext;
+    const refresh = vi.fn();
+    bindBackupRestore(ctx, refresh);
+    const choose = async (items: CalendarEvent[]) => {
+      input.files = [new File([CalendarExporter.exportToJson({ events: items })], 'backup.json')];
+      await select.mock.calls[0]![1]();
+    };
+    const updated = { ...original, title: '备份中的日程', rrule: 'RRULE:FREQ=WEEKLY' };
+    await choose([updated]);
+    expect(status.textContent).toContain('覆盖同编号 1 条');
+    expect(button.hidden).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(oldCache);
+    for (const invalid of [{ rrule: 'not-a-rule' }, { rrule: 'FREQ=SECONDLY' },
+      { rrule: 'FREQ=DAILY;UNTIL=20260230' }, { end_timestamp: 1e20 }]) {
+      await choose([{ ...updated, ...invalid }]);
+      expect(button.hidden).toBe(true);
+      await submit.mock.calls[0]![1]();
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(oldCache);
+      expect((await localDB.getAllEvents())[0]?.title).toBe(original.title);
+    }
+    await choose([updated]);
+    vi.spyOn(localDB, 'editEvents').mockRejectedValueOnce(new Error('quota'));
+    await submit.mock.calls[0]![1]();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(oldCache);
+    expect(ctx.events).toEqual([original]);
+    expect(refresh).not.toHaveBeenCalled();
+    await submit.mock.calls[0]![1]();
+    expect(ctx.events[0]?.title).toBe(updated.title);
+    expect((await localDB.getAllEvents())[0]?.title).toBe(updated.title);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])('rejects a new exception inside the series-end transaction (undo=%s)', async undo => {
+    const start = Date.parse('2026-11-26T06:00Z');
+    const next = start + 7 * 86400000;
+    const parent = createSampleEvent({ start_timestamp: start, end_timestamp: start + 3600000,
+      rrule: 'FREQ=WEEKLY', recurrence: { excluded_starts: [next] } });
+    const preview = previewSeriesEnd([parent], parent, next, 'Asia/Shanghai')!;
+    const before = undo ? seriesEndEdits([parent], preview) : [parent];
+    const expectedState = seriesEndState(before, parent.id);
+    const staleTab = { events: structuredClone(before) };
+    await localDB.saveEvents(before);
+    const child = createSampleEvent({ id: 'cee07a1a-7001-4011-a012-000000009999',
+      start_timestamp: next + 3600000, end_timestamp: next + 7200000,
+      recurrence: { parent_id: parent.id, original_start: next } });
+    await commitEventChanges({ events: [...before] }, [], [child]);
+    const cache = localStorage.getItem(STORAGE_KEY);
+    await expect(commitEventChanges(staleTab, before, seriesEndEdits(before, preview, undo),
+      rows => seriesEndState(rows, parent.id) === expectedState)).rejects.toThrow('日程已变更');
+    expect(await localDB.getAllEvents()).toEqual(expect.arrayContaining([...before, child]));
+    expect(staleTab.events).toEqual(expect.arrayContaining([...before, child]));
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(cache);
+  });
+
+  it('checks the saved fields inside the write and preserves IDs outside that edit', async () => {
+    const first = createSampleEvent();
+    const second = createSampleEvent({ id: 'cee07a1a-7001-4011-a012-000000009999' });
+    const a = { events: [first, second] };
+    const b = structuredClone(a);
+    await localDB.saveEvents(a.events);
+    const newer = { ...first, notes: '另一页保存的备注' }; // Same timestamp also has to conflict.
+    await commitEventChanges(b, [first], [newer]);
+    for (const stale of [[], [{ ...first, title: '旧表单' }]]) {
+      await expect(commitEventChanges(a, [first], stale)).rejects.toThrow('日程已变更');
+    }
+    const renamed = { ...second, title: '独立修改' };
+    await commitEventChanges(a, [second], [renamed]);
+    expect(await localDB.getAllEvents()).toEqual(expect.arrayContaining([newer, renamed]));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(expect.arrayContaining([newer, renamed]));
+  });
+
+  it('migrates a legacy cached event once and keeps the last event deleted across a stale cache reload', async () => {
+    const original = createSampleEvent();
+    const { reminders: _reminders, is_deleted: _deleted, ...legacy } = original;
+    const legacyCache = JSON.stringify([legacy]);
+    localStorage.setItem(STORAGE_KEY, legacyCache);
+    const ctx = { events: loadStoredEvents() };
+    await initStorageEngine(rows => { ctx.events = rows; });
+    expect(ctx.events[0]).toMatchObject({ id: original.id, reminders: [], is_deleted: 0 });
+    await commitEventChanges(ctx, ctx.events, []);
+    localStorage.setItem(STORAGE_KEY, legacyCache);
+    await initStorageEngine(rows => { ctx.events = rows; });
+    expect(ctx.events).toEqual([]);
+    expect(await localDB.getAllEvents()).toEqual([]);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('[]');
   });
 
   describe('BUG-03: canvas_blocks IndexedDB store, v1->v2 upgrade & CRUD', () => {

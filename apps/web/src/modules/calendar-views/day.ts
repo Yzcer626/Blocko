@@ -2,8 +2,8 @@ import { layoutOverlappingTimeline, ColumnAllocatedItem, renderSliceDOM } from '
 import type { EventSlice } from '@blocko/core';
 import { getLunarDateInfo } from '@blocko/core';
 import '../../styles/timeline-allday.css';
-import { CalendarAppContext, formatMinutesToTime, getCategoryColor, getEventsForDay } from '../calendar-state';
-import { saveStoredEvents } from '../event-store';
+import { CalendarAppContext, eventPreview, formatMinutesToTime, getCategoryColor } from '../calendar-state';
+import { deleteCalendarEvent, getSeries, toggleOccurrence } from '../event-actions';
 import { resolveViewTopology } from '../skin-settings';
 import { renderFreeBoardDayView } from './freeboard';
 import { linearGridTogglePreview } from './preview';
@@ -103,8 +103,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
   }
 
   const scrollContainer = document.getElementById('day-timeline-scroll');
-  const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
-  const partitioned = partitionDayTimelineEvents(targetDate, dayEvts);
+  const partitioned = partitionDayTimelineEvents(targetDate, ctx.events);
   const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(partitioned.timed);
   const eventPreviewCfg = getPreviewSpec(manifest, 'day', 'event');
   const allowToggle = getToggleOnReclick(manifest, 'day', 'event');
@@ -131,7 +130,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
           e.stopPropagation();
           linearGridTogglePreview(
             ctx,
-            { type: 'event', eventId: adItem.event.id },
+            eventPreview(adItem.event),
             handlers,
             `allday-${adItem.event.id}-${ctx.selectedDateKey}`,
             e,
@@ -157,7 +156,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
 
   allocated.forEach((item) => {
     const timedMeta = item as ColumnAllocatedItem & Partial<TimelineTimedItem>;
-    const evtRaw = timedMeta.event ?? dayEvts.find((x) => x.id === item.id);
+    const evtRaw = timedMeta.event ?? partitioned.timed.find(entry => entry.id === item.id && entry.startMinute === item.startMinute)?.event;
     const phase = timedMeta.phase ?? 'single';
     const isMultiDay = Boolean(timedMeta.isMultiDay);
 
@@ -225,23 +224,20 @@ export function renderDayView(ctx: CalendarAppContext, handlers: ViewRendererHan
       const target = e.target as HTMLElement;
       if (target.closest('[data-action="toggle"]')) {
         if (evtRaw) {
-          evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
-          saveStoredEvents(ctx.events);
-          handlers.onRefreshView();
+          toggleOccurrence(ctx, evtRaw, handlers.onRefreshView);
         }
         return;
       }
       if (target.closest('[data-action="delete"]')) {
         if (evtRaw) {
-          ctx.events = ctx.events.filter((x) => x.id !== evtRaw.id);
-          saveStoredEvents(ctx.events);
-          handlers.onRefreshView();
+          if (getSeries(ctx.events, evtRaw)) handlers.onOpenEditModal(evtRaw);
+          else deleteCalendarEvent(ctx, evtRaw, 'occurrence', handlers.onRefreshView);
         }
         return;
       }
       linearGridTogglePreview(
         ctx,
-        { type: 'event', eventId: item.id },
+        evtRaw ? eventPreview(evtRaw) : { type: 'event', eventId: item.id },
         handlers,
         `event-${item.id}`,
         e,

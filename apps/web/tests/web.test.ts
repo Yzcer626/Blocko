@@ -558,6 +558,27 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(ctx.currentView).toBe('month');
       expect(ctx.currentMonth).toBe(9);
       expect(ctx.activePreview).toBeNull();
+
+      ctx.currentView = 'year';
+      const sep15 = reRenderedCard.querySelector('[aria-label="2026-09-15"]')!;
+      sep15.dispatchEvent(new MockMouseEvent('click', { bubbles: true }));
+      expect(handlers.onSelectDate).toHaveBeenCalledWith('2026-09-15', 2026, 9, 15);
+      expect(ctx.currentView).toBe('day');
+      expect(ctx.activePreview).toBeNull();
+    });
+
+    it('shows the same two endpoint years from either side of a New Year week', async () => {
+      const { updatePeriodLabel } = await import('../src/modules/calendar-views');
+      const label = new MockNode('span');
+      label.id = 'current-period-label';
+      rootNode.appendChild(label);
+      for (const [year, month, day] of [[2026, 12, 31], [2027, 1, 1]] as const) {
+        updatePeriodLabel({
+          currentYear: year, currentMonth: month, currentDay: day, currentView: 'week',
+          selectedDateKey: '', expandedWeekDayKey: null, events: [], editingEventId: null, activePreview: null
+        });
+        expect(label.textContent).toBe('2026/12/28 – 2027/1/3');
+      }
     });
 
     it('toggles preview on re-click and jumps view on double click in Month View', async () => {
@@ -824,6 +845,11 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(formatRRuleText('RRULE:FREQ=WEEKLY;INTERVAL=1')).toBe('每周重复');
       expect(formatRRuleText('RRULE:FREQ=MONTHLY;INTERVAL=1')).toBe('每月重复');
       expect(formatRRuleText('RRULE:FREQ=YEARLY;INTERVAL=1')).toBe('每年重复');
+      expect(formatRRuleText('FREQ=WEEKLY;INTERVAL=2;COUNT=4')).toBe('每 2 周一次，共 4 次');
+      expect(formatRRuleText('FREQ=WEEKLY;BYDAY=TH;UNTIL=20270120T161500Z')).toBe('每周重复（周四），截至 2027-01-21 00:15:00');
+      expect(formatRRuleText('FREQ=WEEKLY;UNTIL=20270121')).toBe('每周重复，截至 2027-01-21');
+      expect(formatRRuleText('FREQ=WEEKLY;UNTIL=20270316T035959Z', 'America/New_York')).toBe('每周重复，截至 2027-03-15');
+      expect(formatRRuleText('FREQ=MONTHLY;BYSETPOS=2;BYDAY=TH')).toBe('FREQ=MONTHLY;BYSETPOS=2;BYDAY=TH');
 
       // 2. Test reminder helper
       expect(formatReminderText(undefined)).toBe('无提醒');
@@ -831,6 +857,10 @@ describe('Web PWA Adapters (CP 5.1)', () => {
       expect(formatReminderText([{ minutes_before: 0 }])).toBe('正点提醒');
       expect(formatReminderText([{ minutes_before: 15 }])).toBe('提前 15 分钟');
       expect(formatReminderText([{ minutes_before: 60 }])).toBe('提前 1 小时');
+      expect(formatReminderText([{ minutes_before: -1 }])).toBe('无提醒');
+      const offsets = [15, 0, 5, 15, -1].map(minutes_before => ({ minutes_before }));
+      expect(formatReminderText(offsets)).toBe('正点提醒、提前 5 分钟、提前 15 分钟');
+      expect(offsets.map(item => item.minutes_before)).toEqual([15, 0, 5, 15, -1]);
 
       // 3. Test event preview DOM with notes
       const sliceWithNotes: any = {

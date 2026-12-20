@@ -1,6 +1,7 @@
 import { accountNotice } from '../../../../shared/api';
 import { authState } from '../auth-state';
 import { syncManager } from '../sync-manager';
+import { containDialogFocus } from '../dialog-focus';
 import { type AuthTab, bindPasswordToggle, clearAuthError, showAuthError } from './helpers';
 
 export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChanged?: () => void) {
@@ -8,16 +9,19 @@ export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChan
   let countdownTimer: ReturnType<typeof setInterval> | null = null;
   let remainingSeconds = 0;
   let cachedDebugCode = '';
+  containDialogFocus(modalBackdrop);
 
   function openModal(tab: AuthTab = 'code-login') {
     currentTab = tab;
     modalBackdrop.style.display = 'flex';
     renderModalContent();
+    document.getElementById('auth-phone')?.focus();
   }
 
   function closeModal() {
     modalBackdrop.style.display = 'none';
     clearAuthError('auth-error-msg');
+    document.getElementById('btn-open-auth-modal')?.focus();
     if (countdownTimer) {
       clearInterval(countdownTimer);
       countdownTimer = null;
@@ -28,14 +32,14 @@ export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChan
     return tab === 'code-login' ? '快捷免密登录 / 注册' : tab === 'pwd-login' ? '立即登录' : '创建新账号';
   }
 
-  function renderModalContent() {
+  function renderModalContent(phone = '') {
     modalBackdrop.innerHTML = `
-      <div class="blocko-modal auth-modal-card">
+      <div class="blocko-modal auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <div class="modal-header">
           <div class="auth-header-brand">
             <img class="auth-logo-img" src="/logo.png" alt="时块" />
             <div>
-              <h3 class="auth-title">时块 · 云端账号</h3>
+              <h3 class="auth-title" id="auth-title">时块 · 云端账号</h3>
               <p class="auth-subtitle">${accountNotice()}</p>
             </div>
           </div>
@@ -115,12 +119,18 @@ export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChan
                 ? '提示：未注册的手机号验证通过后将自动创建账号'
                 : currentTab === 'pwd-login'
                   ? '忘记密码？建议使用验证码快捷登录'
-                  : '注册即代表同意时块本地数据保护与隐私条例'
+                  : `<details class="auth-privacy"><summary>注册即代表同意《时块本地数据保护与隐私条例》</summary>
+                      <p>日程保存在此浏览器。登录后，日程与账号关联，并通过云端同步到其他已登录设备。</p>
+                      <p>手机号用于验证身份。你可以在「数据备份」中导出本机日程，也可以清除本机日程与配置。要删除云端账号和同步日程，请在账号菜单中选择「注销账号」。</p>
+                    </details>`
             }
           </div>
         </form>
       </div>
     `;
+
+    const phoneInput = document.getElementById('auth-phone') as HTMLInputElement | null;
+    if (phoneInput) phoneInput.value = phone;
 
     // Bind modal event listeners
     document.getElementById('btn-auth-modal-close')?.addEventListener('click', closeModal);
@@ -132,7 +142,8 @@ export function createAuthModalController(modalBackdrop: HTMLElement, onAuthChan
         if (targetTab) {
           currentTab = targetTab;
           clearAuthError('auth-error-msg');
-          renderModalContent();
+          renderModalContent(phoneInput?.value);
+          modalBackdrop.querySelector<HTMLElement>(`button[data-tab="${targetTab}"]`)?.focus();
         }
       });
     });

@@ -1,8 +1,8 @@
 import { layoutOverlappingTimeline, ColumnAllocatedItem, renderSliceDOM } from '@blocko/ui';
 import type { EventSlice } from '@blocko/core';
 import '../../styles/timeline-allday.css';
-import { CalendarAppContext, formatMinutesToTime, getCategoryColor, getEventsForDay, getWeekRange } from '../calendar-state';
-import { saveStoredEvents } from '../event-store';
+import { CalendarAppContext, eventPreview, formatMinutesToTime, getCategoryColor, getWeekRange } from '../calendar-state';
+import { deleteCalendarEvent, getSeries, toggleOccurrence } from '../event-actions';
 import { resolveViewTopology } from '../skin-settings';
 import { renderFreeBoardWeekView } from './freeboard';
 import { linearGridTogglePreview } from './preview';
@@ -88,10 +88,9 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
 
   const weekDayData = weekDays.map((dateObj, idx) => {
     const dKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
-    const dayEvts = getEventsForDay(ctx.events, dKey);
-    const partitioned = partitionDayTimelineEvents(dateObj, dayEvts);
+    const partitioned = partitionDayTimelineEvents(dateObj, ctx.events);
     const allocated: ColumnAllocatedItem[] = layoutOverlappingTimeline(partitioned.timed);
-    return { dateObj, idx, dKey, dayEvts, partitioned, allocated };
+    return { dateObj, idx, dKey, partitioned, allocated };
   });
 
   const hasAnyAllDay = weekDayData.some((d) => d.partitioned.allDay.length > 0);
@@ -111,7 +110,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
     hideAllDayStripElement('week-allday-strip');
   }
 
-  weekDayData.forEach(({ dateObj, idx, dKey, dayEvts, partitioned, allocated }) => {
+  weekDayData.forEach(({ dateObj, idx, dKey, partitioned, allocated }) => {
     const isToday = dKey === todayStr;
     const isSelected = dKey === ctx.selectedDateKey;
     const isDayExpanded = ctx.expandedWeekDayKey === dKey;
@@ -158,7 +157,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           updateActiveSelectionDOM(dKey);
           linearGridTogglePreview(
             ctx,
-            { type: 'event', eventId: adItem.event.id },
+            eventPreview(adItem.event),
             handlers,
             `allday-${adItem.event.id}-${dKey}`,
             e,
@@ -263,7 +262,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
 
     allocated.forEach((item) => {
       const timedMeta = item as ColumnAllocatedItem & Partial<TimelineTimedItem>;
-      const evtRaw = timedMeta.event ?? dayEvts.find((x) => x.id === item.id);
+      const evtRaw = timedMeta.event ?? partitioned.timed.find(entry => entry.id === item.id && entry.startMinute === item.startMinute)?.event;
       const phase = timedMeta.phase ?? 'single';
       const isMultiDay = Boolean(timedMeta.isMultiDay);
 
@@ -358,17 +357,14 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
         const target = e.target as HTMLElement;
         if (target.closest('[data-action="toggle"]')) {
           if (evtRaw) {
-            evtRaw.status = evtRaw.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
-            saveStoredEvents(ctx.events);
-            handlers.onRefreshView();
+            toggleOccurrence(ctx, evtRaw, handlers.onRefreshView);
           }
           return;
         }
         if (target.closest('[data-action="delete"]')) {
           if (evtRaw) {
-            ctx.events = ctx.events.filter((x) => x.id !== evtRaw.id);
-            saveStoredEvents(ctx.events);
-            handlers.onRefreshView();
+            if (getSeries(ctx.events, evtRaw)) handlers.onOpenEditModal(evtRaw);
+            else deleteCalendarEvent(ctx, evtRaw, 'occurrence', handlers.onRefreshView);
           }
           return;
         }
@@ -381,7 +377,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: ViewRendererHa
           const sliceKey = `event-${item.id}`;
           linearGridTogglePreview(
             ctx,
-            { type: 'event', eventId: item.id },
+            evtRaw ? eventPreview(evtRaw) : { type: 'event', eventId: item.id },
             handlers,
             sliceKey,
             e,

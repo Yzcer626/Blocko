@@ -31,6 +31,7 @@ export const APP_TEMPLATE_HTML = `
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             新建日程
           </button>
+          <button type="button" id="btn-course" class="btn btn-ghost">课程排课</button>
           <button id="btn-skin-store" class="btn btn-accent" title="个性化主题与外观中心">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
             皮肤商店
@@ -81,6 +82,8 @@ export const APP_TEMPLATE_HTML = `
       <div id="blocko-global-preview-host" class="blocko-global-preview-host" aria-live="polite" data-preview-active="false" data-preview-state="closed"></div>
     </main>
 
+    <div id="event-undo-notice" class="event-undo-notice" role="status" hidden></div>
+
     <!-- Event Modal (Create / Edit) -->
     <div id="event-modal" class="blocko-modal-backdrop" style="display: none;">
       <div class="blocko-modal">
@@ -91,10 +94,15 @@ export const APP_TEMPLATE_HTML = `
           </button>
         </div>
         <form id="event-form" class="modal-form">
+          <div class="form-group" id="event-scope-group" hidden>
+            <label for="event-scope">修改或删除范围</label>
+            <select id="event-scope" class="form-select"><option value="occurrence">仅本次</option><option value="series">整个系列</option></select>
+          </div>
           <div class="form-group">
             <label for="event-input-title">日程标题 <span class="required">*</span></label>
             <input type="text" id="event-input-title" class="form-input" placeholder="请输入日程标题（最多100字）" maxlength="100" required />
             <div class="field-hint" id="title-hint">0 / 100</div>
+            <div class="event-field-error" id="event-title-error" role="alert"></div>
           </div>
 
           <div class="form-row">
@@ -119,6 +127,8 @@ export const APP_TEMPLATE_HTML = `
             </div>
           </div>
 
+          <div class="event-field-error" id="event-range-error" role="alert"></div>
+
           <div class="form-row form-checkbox-row">
             <label class="checkbox-label">
               <input type="checkbox" id="event-input-all-day" />
@@ -132,6 +142,7 @@ export const APP_TEMPLATE_HTML = `
                 <option value="life">生活日常</option>
                 <option value="dev">研发开发</option>
                 <option value="health">健身健康</option>
+                <option value="study">学习课程</option>
               </select>
             </div>
           </div>
@@ -162,38 +173,64 @@ export const APP_TEMPLATE_HTML = `
             </div>
           </div>
 
+          <div id="event-rule-options" hidden>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="event-rule-interval" id="event-rule-interval-label">重复间隔</label>
+                <input id="event-rule-interval" class="form-input" type="number" min="1" max="9007199254740991" step="1" value="1" required disabled>
+              </div>
+              <div class="form-group flex-1">
+                <label for="event-rule-end">重复结束方式</label>
+                <select id="event-rule-end" class="form-select" disabled>
+                  <option value="never">无截止</option>
+                  <option value="count">按次数</option>
+                  <option value="until">按截止日期</option>
+                </select>
+              </div>
+            </div>
+            <div id="event-rule-count-group" hidden>
+              <div class="form-group">
+                <label for="event-rule-count">总次数（含首次）</label>
+                <input id="event-rule-count" class="form-input" type="number" min="1" max="9007199254740991" step="1" required disabled>
+              </div>
+            </div>
+            <div id="event-rule-until-group" hidden>
+              <div class="form-group">
+                <label for="event-rule-until">截止日期</label>
+                <input id="event-rule-until" class="form-input" type="date" required disabled>
+              </div>
+            </div>
+          </div>
+
           <div class="form-group">
             <label for="event-input-notes">详细备注</label>
             <textarea id="event-input-notes" class="form-textarea" rows="3" placeholder="添加备注或说明（最多2000字）" maxlength="2000"></textarea>
             <div class="field-hint" id="notes-hint">0 / 2000</div>
           </div>
 
-          <div class="modal-actions">
-            <button type="button" id="btn-modal-delete" class="btn btn-danger" style="display: none; margin-right: auto;">删除日程</button>
-            <button type="button" id="btn-modal-cancel" class="btn btn-ghost">取消</button>
-            <button type="submit" id="btn-modal-save" class="btn btn-primary">保存日程</button>
-          </div>
+          <div id="event-modal-conflict-banner" class="event-modal-conflict-banner" role="alert" style="display: none;"></div>
         </form>
+        <div class="modal-actions">
+          <button type="button" id="btn-modal-delete" class="btn btn-danger" style="display: none; margin-right: auto;">删除日程</button>
+          <button type="button" id="btn-modal-cancel" class="btn btn-ghost">取消</button>
+          <button type="submit" form="event-form" id="btn-modal-save" class="btn btn-primary">保存日程</button>
+        </div>
       </div>
     </div>
 
     <!-- DLC Skin Store Modal adhering to SKIN_PROTOCOL_SPEC.md v4.6 -->
     <div id="skin-store-modal" class="blocko-modal-backdrop" style="display: none;">
-      <div class="blocko-modal skin-store-dialog">
+      <div class="blocko-modal skin-store-dialog" role="dialog" aria-modal="true" aria-labelledby="skin-store-title">
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-            <h3>个性化主题与外观装配中心</h3>
+            <h3 id="skin-store-title">个性化主题与外观装配中心</h3>
           </div>
           <button id="btn-skin-modal-close" class="modal-close-btn" title="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
         <div class="skin-store-body">
-          <div class="skin-store-banner">
-            <strong>精心调配的视觉风格与主题色彩</strong>
-            <p>提供多种精美视觉风格与配色方案，随心切换深浅主题与卡片样式，纯离线安全渲染。</p>
-          </div>
           <div id="skin-store-error" class="skin-store-error" role="alert" style="display: none;"></div>
           <div id="skin-store-grid" class="skin-store-grid">
             <!-- Dynamically populated from BUILTIN_SKINS -->
@@ -213,6 +250,11 @@ export const APP_TEMPLATE_HTML = `
           </div>
         </div>
       </div>
+      <div class="skin-trial-controls" role="dialog" aria-modal="true" aria-labelledby="skin-trial-name">
+        <strong id="skin-trial-name"></strong>
+        <button type="button" id="btn-end-skin-trial" class="btn btn-ghost">取消预览</button>
+        <button type="button" id="btn-keep-skin-trial" class="btn btn-primary">应用皮肤</button>
+      </div>
     </div>
 
     <!-- Settings & GDPR Data Privacy Modal -->
@@ -229,15 +271,20 @@ export const APP_TEMPLATE_HTML = `
         </div>
         <div class="modal-form">
           <div class="form-group">
-            <label>数据备份与导出</label>
+            <label>日程备份与导出</label>
+            <small>JSON 可在时块恢复日程，包括起止时间、提醒及重复例外。ICS 供其他日历导入日程和提醒。应用偏好留在本机。</small>
             <div style="display: flex; gap: 10px; margin-top: 4px;">
               <button type="button" id="btn-export-ics" class="btn btn-ghost" style="flex: 1;">
-                导出标准 .ics (Apple/Google 日历)
+                导出 ICS（其他日历）
               </button>
               <button type="button" id="btn-export-json" class="btn btn-ghost" style="flex: 1;">
-                导出全量 JSON 数据
+                导出 JSON 日程备份
               </button>
             </div>
+            <label for="restore-backup-file">恢复 JSON 日程备份（按日程编号合并）</label>
+            <input id="restore-backup-file" type="file" accept=".json,application/json" />
+            <p id="restore-backup-status" role="status"></p>
+            <button type="button" id="btn-confirm-restore" class="btn btn-primary" hidden>确认合并日程</button>
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
@@ -249,6 +296,7 @@ export const APP_TEMPLATE_HTML = `
               清空本地所有数据
             </button>
           </div>
+
         </div>
       </div>
     </div>

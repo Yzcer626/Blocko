@@ -94,6 +94,8 @@
     }
     .blocko-subtitle { font-size: 12px; color: var(--text-sub); margin-top: 1px; }
     .blocko-header-actions {
+      min-width: 0;
+      max-width: 100%;
       display: flex;
       align-items: center;
       flex-wrap: wrap;
@@ -129,6 +131,8 @@
     .blocko-controls {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      max-width: 100%;
       gap: 6px;
     }
     .period-indicator {

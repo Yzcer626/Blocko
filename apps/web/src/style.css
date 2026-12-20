@@ -7,3 +7,34 @@
 @import './styles/skin-protocol.css';
 @import './styles/user-menu.css';
 @import './styles/auth.css';
+
+#settings-modal .blocko-modal {
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#settings-modal .modal-form {
+  overflow-y: auto;
+}
+
+.event-modal-conflict-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--text-main);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.event-modal-conflict-banner strong {
+  display: block;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.event-modal-conflict-banner ul {
+  margin: 0 0 0 18px;
+  padding: 0;
+}

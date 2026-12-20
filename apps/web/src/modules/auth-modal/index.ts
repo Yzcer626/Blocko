@@ -3,7 +3,7 @@ import { createAuthModalController } from './authFlows';
 import { createDeregisterModalController } from './deregister';
 import { createUserMenuController } from './userMenu';
 
-export function initAuthUI(onAuthChanged?: () => void) {
+export function initAuthUI(onAuthChanged?: () => void, openSettings?: () => void) {
   const container = document.getElementById('user-header-container');
   const modalBackdrop = document.getElementById('auth-modal');
   const deregisterBackdrop = document.getElementById('deregister-modal');
@@ -18,6 +18,10 @@ export function initAuthUI(onAuthChanged?: () => void) {
   });
 
   const userMenu = createUserMenuController(container, {
+    onOpenSettings: openSettings ?? (() => {
+      const settings = document.getElementById('settings-modal');
+      if (settings) settings.style.display = 'flex';
+    }),
     onOpenAuthModal: () => authModal.openModal(),
     onOpenDeregisterModal: () => deregisterModal.openDeregisterModal(),
     onAuthChanged

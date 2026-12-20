@@ -1,4 +1,4 @@
-import { generateYearData } from '@blocko/ui';
+import { enableMiniMonthKeyboard, generateYearData } from '@blocko/ui';
 import { CalendarAppContext, getEventsForDay } from '../calendar-state';
 import { resolveViewTopology } from '../skin-settings';
 import {
@@ -53,7 +53,8 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
       }
     });
 
-    const hdr = document.createElement('div');
+    const hdr = document.createElement('button');
+    hdr.type = 'button';
     hdr.className = 'year-month-header';
     const titleSpan = document.createElement('span');
     titleSpan.textContent = `${monthData.month}月`;
@@ -68,7 +69,14 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
     miniGrid.id = `mini-grid-${monthData.month}`;
 
     monthData.cells.forEach((cell) => {
-      const miniDay = document.createElement('div');
+      const miniDay = document.createElement('button');
+      miniDay.type = 'button';
+      miniDay.setAttribute('aria-label', cell.dateKey);
+      miniDay.addEventListener('click', (event) => {
+        event.stopPropagation();
+        handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+        linearGridJumpView(ctx, 'day', handlers);
+      });
       const hasEvents = cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0;
       const isToday = cell.dateKey === todayStr;
 
@@ -77,6 +85,8 @@ export function renderYearView(ctx: CalendarAppContext, handlers: ViewRendererHa
       miniDay.title = `${cell.dateKey} ${cell.lunar.lunarDayChinese}`;
       miniGrid.appendChild(miniDay);
     });
+    const selectedDay = monthData.cells.findIndex((cell) => cell.isCurrentMonth && cell.dateKey === ctx.selectedDateKey);
+    enableMiniMonthKeyboard(miniGrid, selectedDay >= 0 ? selectedDay : monthData.cells.findIndex((cell) => cell.isCurrentMonth));
 
     const inlineMount = document.createElement('div');
     inlineMount.className = 'part-inline-preview-mount';

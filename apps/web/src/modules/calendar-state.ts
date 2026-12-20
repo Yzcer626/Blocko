@@ -6,8 +6,12 @@ export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
 export type ActivePreviewState =
   | { type: 'day'; dateKey: string }
   | { type: 'month'; year: number; month: number }
-  | { type: 'event'; eventId: string }
+  | { type: 'event'; eventId: string; occurrenceStart?: number | undefined }
   | null;
+
+export function eventPreview(event: CalendarEvent): Extract<ActivePreviewState, { type: 'event' }> {
+  return { type: 'event', eventId: event.id, ...(event.rrule && { occurrenceStart: event.start_timestamp }) };
+}
 
 export interface CalendarAppContext {
   currentYear: number;
@@ -21,6 +25,12 @@ export interface CalendarAppContext {
   activePreview: ActivePreviewState;
   activeSkinId?: string | undefined;
   activeSkinManifest?: SkinManifest | undefined;
+}
+
+export const calendarTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function expandCalendarOccurrences(event: CalendarEvent, from: number, through: number) {
+  return expandOccurrences(event, from, through, calendarTimezone);
 }
 
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {
@@ -38,9 +48,9 @@ export function getEventsForDay(events: CalendarEvent[], dateKey: string): Calen
         dayMatches.push(evt);
       }
     } else {
-      const occurrences = expandOccurrences(evt, dayStart, dayEnd);
-      if (occurrences.length > 0) {
-        dayMatches.push(evt);
+      const occurrences = expandCalendarOccurrences(evt, dayStart, dayEnd);
+      for (const occurrence of occurrences) {
+        dayMatches.push({ ...evt, start_timestamp: occurrence.start_timestamp, end_timestamp: occurrence.end_timestamp });
       }
     }
   }
