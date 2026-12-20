@@ -42,9 +42,9 @@
                     ▼                                  ▼
 ┌──────────────────────────────────────┐┌────────────────────────────────┐
 │      Android OS 底层系统机制         ││       iOS 底层系统机制         │
-│  - AlarmManager (setExactAndAllow    ││  - UNUserNotificationCenter    │
-│    WhileIdle) 穿透系统 Doze 待机     ││    本地预先排期                │
-│  - 0 进程后台存活，电量消耗 0%      ││  - 0 进程后台存活，电量消耗 0% │
+│  - AlarmManager + BroadcastReceiver  ││  - UNUserNotificationCenter    │
+│    按触发时刻滚动登记                ││    本地预先排期                │
+│  - 不依赖常驻进程                    ││  - 不依赖常驻进程              │
 └──────────────────────────────────────┘└────────────────────────────────┘
 ```
 
@@ -54,16 +54,12 @@
 
 移动端最大的技术壁垒是：**国内魔改 Android 系统的激进杀后台、iOS 严苛的后台冻结策略，以及用户对电量发热的高度敏感。**
 
-### 2.1 Android 端：硬件级 RTC 闹钟与广播自愈架构
-1. **精确硬件闹钟注册 (`RTC_WAKEUP`)**：
-   - 使用 Android `AlarmManager.setExactAndAllowWhileIdle()`，在预定日程时间到达前精确纳秒级唤醒系统，哪怕设备处于深度省电的 Doze 睡眠模式。
-   - 触发时拉起极轻量的 `NotificationBroadcastReceiver`，仅负责弹出系统 Notification，随后瞬间释放 WakeLock，**无常驻 Service、无前台常驻保活通知、进程完全退出，电量消耗为 0**。
-2. **系统广播自愈机制（解决关机/时区失效顽疾）**：
-   - 静态注册接收以下广播：
-     - `android.intent.action.BOOT_COMPLETED`（系统开机完成）
-     - `android.intent.action.TIME_SET`（用户手动更改系统时间）
-     - `android.intent.action.TIMEZONE_CHANGED`（跨时区切换）
-   - 当捕获这些广播时，启动一个临时轻量后台 Worker（执行时间 $< 2\text{秒}$），从本地 SQLite 重新读取未来的活跃日程，并重新在 `AlarmManager` 注册闹钟队列，确保永不漏提醒。
+### 2.1 Android 端：系统闹钟与持久化提醒队列
+
+1. **提交与续排**：`BlockoAlarm.syncAlarms` 将提醒交给 `ReminderScheduler`。Android 保存所有提醒档位，每个重复档位预计算最多 60 个触发时刻。`AlarmManager` 只登记最近 60 个不同时间，同一时刻共用一次唤醒。到点后 `AlarmReceiver` 按提醒 ID 分别通知，并为后续时刻补位，不依赖 WebView 或常驻服务。重复序列用完前仍需打开应用续排。
+2. **重启与恢复**：首次解锁前可读的设备保护存储只保留提醒 ID、时间和迁移标记，日程内容留在凭据保护存储。`LOCKED_BOOT_COMPLETED` 恢复队列，未解锁时只显示通用文案。解锁开机、应用更新、时间或时区变化、授予精确闹钟权限后重新登记。前台从 IndexedDB 读取日程再核对，移除已删除、已完成或取消的提醒。
+3. **迟到处理**：恢复时只补发队列中仍未消费、迟到不超过 1 小时的提醒。点击通知使用原触发时刻定位场次。已送达的提醒不会因解锁或重新校准再次发送；过期提醒不会改成新的正点提醒。
+4. **权限与限制**：Android 13 起使用日历应用的 `USE_EXACT_ALARM`，并按需请求通知权限；Android 12 / 12L 使用 `SCHEDULE_EXACT_ALARM`。不能精确排期时降级为非精确唤醒。关机期间、系统强行停止应用、通知或通知类别被关闭、厂商限制启动等情况下不能保证准时显示。强行停止后需用户重新打开应用。可在「系统设置与提醒诊断」中检查权限并重新校准。
 
 ### 2.2 iOS 端：64 条滑动窗口本地调度算法（Sliding Window Algorithm）
 1. **iOS 系统硬限制破解**：
@@ -74,7 +70,7 @@
      1. 清理过去已失效的排期通知。
      2. 将未来即将发生的最紧急的 **60 条提醒** 注册进系统。
      3. 预留 **4 个紧急动态槽位** 用于即时创建的短平快日程。
-   - 通过滑动窗口，既完美符合 Apple 系统的 64 条硬性限制，又保障了未来两周内 100% 准确到达。
+   - 此处为设计目标；当前仓库仅包含 `SlidingScheduler.swift`，没有可构建的 iOS 宿主工程。不能将 Android 的验证结果视为 iOS 到达率。
 
 ### 2.3 移动端触控与排版交互适配（UX Adapters）
 - **手势引擎**：针对移动端小屏幕，封装基于 Pointer Events 的弹性手势识别器，支持捏合缩放（Pinch-to-Zoom）调整日历格子密度、长按震动（Haptics）浮起拖拽贴纸便签。
