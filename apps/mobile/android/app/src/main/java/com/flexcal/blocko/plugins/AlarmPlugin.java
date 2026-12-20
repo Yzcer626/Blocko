@@ -1,25 +1,18 @@
 package com.flexcal.blocko.plugins;
 
 import android.Manifest;
-import android.app.AlarmManager;
-import android.app.NotificationChannel;
+import android.app.ActivityManager;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.media.AudioAttributes;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
-import androidx.core.app.NotificationManagerCompat;
 import com.flexcal.blocko.receiver.AlarmReceiver;
+import com.flexcal.blocko.receiver.ReminderScheduler;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -30,8 +23,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import org.json.JSONObject;
+import java.util.Locale;
+import org.json.JSONArray;
 
 @CapacitorPlugin(
     name = "BlockoAlarm",
@@ -44,116 +37,103 @@ import org.json.JSONObject;
 )
 public class AlarmPlugin extends Plugin {
     public static final String TAG = "BlockoAlarm";
-    private static final String PREF_ALARMS = "blocko_alarms_store";
 
     @Override
     public void load() {
         super.load();
-        createNotificationChannel();
+        AlarmReceiver.notificationsEnabled(getContext());
     }
 
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Context context = getContext();
-            if (context != null) {
-                NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null) {
-                    NotificationChannel channel = nm.getNotificationChannel(AlarmReceiver.CHANNEL_ID);
-                    if (channel == null) {
-                        channel = new NotificationChannel(
-                            AlarmReceiver.CHANNEL_ID,
-                            "日程提醒通知",
-                            NotificationManager.IMPORTANCE_HIGH
-                        );
-                        channel.setDescription("时块日程到期提醒");
-                        channel.enableVibration(true);
-                        channel.setVibrationPattern(new long[]{0, 350, 200, 350});
-                        channel.enableLights(true);
-                        channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-                        channel.setBypassDnd(true);
-                        AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .build();
-                        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttributes);
-                        nm.createNotificationChannel(channel);
-                        Log.d(TAG, "Notification channel created: " + AlarmReceiver.CHANNEL_ID);
-                    }
-                }
-            }
-        }
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        if (!AlarmReceiver.ACTION_OPEN_REMINDER.equals(intent.getAction()) || intent.getData() == null) return;
+        String reminderId = intent.getData().getLastPathSegment();
+        if (reminderId == null) return;
+        JSObject target = new JSObject();
+        target.put("reminderId", reminderId);
+        target.put("triggerTimestamp", intent.getLongExtra("trigger_timestamp", System.currentTimeMillis()));
+        notifyListeners("reminderOpened", target, true);
     }
-
-    // ==========================================
-    // 1. 系统通知与权限诊断
-    // ==========================================
 
     @PluginMethod
     public void checkNotificationPermission(PluginCall call) {
-        createNotificationChannel();
-        Context context = getContext();
-        boolean areEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
         JSObject ret = new JSObject();
-        ret.put("granted", areEnabled);
+        ret.put("granted", AlarmReceiver.notificationsEnabled(getContext()));
         call.resolve(ret);
     }
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
-        createNotificationChannel();
-        Context context = getContext();
-        boolean areEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
-        if (!areEnabled) {
-            JSObject ret = new JSObject();
-            ret.put("granted", false);
-            ret.put("needsSettings", true);
-            call.resolve(ret);
+        // On a fresh Android 13+ installation areNotificationsEnabled() is false until
+        // the first runtime request. Checking it first would skip the permission dialog.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "notificationPermCallback");
             return;
         }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (getPermissionState("notifications") != PermissionState.GRANTED) {
-                requestPermissionForAlias("notifications", call, "notificationPermCallback");
-                return;
-            }
-        }
-        JSObject ret = new JSObject();
-        ret.put("granted", true);
-        ret.put("needsSettings", false);
-        call.resolve(ret);
+        resolveNotificationPermission(call);
     }
 
     @PermissionCallback
     private void notificationPermCallback(PluginCall call) {
-        Context context = getContext();
-        boolean areEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
-        boolean permGranted = getPermissionState("notifications") == PermissionState.GRANTED;
-        boolean finalGranted = areEnabled && permGranted;
+        resolveNotificationPermission(call);
+        if (AlarmReceiver.notificationsEnabled(getContext())) {
+            getBridge().execute(() -> {
+                try {
+                    ReminderScheduler.recover(getContext(), true);
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "Cannot restore reminders after permission grant", e);
+                }
+            });
+        }
+    }
+
+    private void resolveNotificationPermission(PluginCall call) {
+        boolean enabled = AlarmReceiver.notificationsEnabled(getContext());
         JSObject ret = new JSObject();
-        ret.put("granted", finalGranted);
-        ret.put("needsSettings", !areEnabled);
-        Log.d(TAG, "Notification permission callback: granted=" + finalGranted);
+        ret.put("granted", enabled);
+        ret.put("needsSettings", !enabled);
         call.resolve(ret);
     }
 
     @PluginMethod
     public void openNotificationSettings(PluginCall call) {
         Context context = getContext();
-        try {
-            Intent intent = new Intent();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
-            } else {
-                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(Uri.fromParts("package", context.getPackageName(), null));
+        Intent intent = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            boolean enabled = context.getSystemService(NotificationManager.class).areNotificationsEnabled();
+            intent = new Intent(enabled ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID, AlarmReceiver.CHANNEL_ID);
+        }
+        openSettings(call, intent);
+    }
+
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        Context context = getContext();
+        Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ? new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.getPackageName())) : null;
+        openSettings(call, intent);
+    }
+
+    private void openSettings(PluginCall call, Intent intent) {
+        Context context = getContext();
+        if (intent != null) {
+            try {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+                return;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Settings screen unavailable, opening app details", e);
             }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+        }
+        try {
+            context.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + context.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             call.resolve();
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to open notification settings", e);
-            call.reject("Cannot open settings: " + e.getMessage());
+        } catch (RuntimeException e) {
+            call.reject("Unable to open settings", e);
         }
     }
 
@@ -171,39 +151,20 @@ public class AlarmPlugin extends Plugin {
     }
 
     private static boolean isBatteryOptimizationIgnored(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-            if (pm != null) {
-                return pm.isIgnoringBatteryOptimizations(context.getPackageName());
-            }
-        }
-        return true;
+        PowerManager pm = context.getSystemService(PowerManager.class);
+        return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
     }
 
     @PluginMethod
     public void requestIgnoreBatteryOptimizations(PluginCall call) {
-        Context context = getContext();
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                if (pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
-                    try {
-                        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                        intent.setData(Uri.parse("package:" + context.getPackageName()));
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        context.startActivity(intent);
-                    } catch (Exception ex) {
-                        Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
-                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        context.startActivity(fallback);
-                    }
-                }
-            }
-            call.resolve();
-        } catch (Exception e) {
-            Log.w(TAG, "requestIgnoreBatteryOptimizations failed or not allowed", e);
-            call.resolve();
-        }
+        // Use the user-controlled settings screen; this app does not request a direct exemption.
+        openSettings(call, isBackgroundRestricted(getContext())
+            ? null : new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+    }
+
+    private static boolean isBackgroundRestricted(Context context) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            context.getSystemService(ActivityManager.class).isBackgroundRestricted();
     }
 
     // ==========================================
@@ -222,8 +183,8 @@ public class AlarmPlugin extends Plugin {
         ret.put("model", model);
         ret.put("sdkVersion", Build.VERSION.SDK_INT);
 
-        String mLower = manufacturer.toLowerCase();
-        String bLower = brand.toLowerCase();
+        String mLower = manufacturer.toLowerCase(Locale.ROOT);
+        String bLower = brand.toLowerCase(Locale.ROOT);
 
         String displayName = "通用安卓设备";
         String guideText = "请在系统设置中找到【时块】，开启【允许自启动】与【允许后台活动】，并将省电策略设为无限制。";
@@ -263,9 +224,8 @@ public class AlarmPlugin extends Plugin {
     @PluginMethod
     public void openAutoStartSetting(PluginCall call) {
         Context context = getContext();
-        PackageManager pm = context.getPackageManager();
-        String mLower = Build.MANUFACTURER != null ? Build.MANUFACTURER.toLowerCase() : "";
-        String bLower = Build.BRAND != null ? Build.BRAND.toLowerCase() : "";
+        String mLower = Build.MANUFACTURER != null ? Build.MANUFACTURER.toLowerCase(Locale.ROOT) : "";
+        String bLower = Build.BRAND != null ? Build.BRAND.toLowerCase(Locale.ROOT) : "";
 
         List<Intent> candidates = new ArrayList<>();
 
@@ -281,7 +241,6 @@ public class AlarmPlugin extends Plugin {
             candidates.add(new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")));
             candidates.add(new Intent().setComponent(new ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")));
             candidates.add(new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")));
-            candidates.add(new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.FakeActivity")));
         } else if (mLower.contains("vivo") || bLower.contains("iqoo")) {
             candidates.add(new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")));
             candidates.add(new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")));
@@ -295,13 +254,10 @@ public class AlarmPlugin extends Plugin {
         for (Intent intent : candidates) {
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                List<ResolveInfo> list = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
-                if (list != null && !list.isEmpty()) {
-                    context.startActivity(intent);
-                    launched = true;
-                    Log.i(TAG, "Launched OEM autostart setting via: " + intent.getComponent());
-                    break;
-                }
+                // Package visibility can hide a valid settings activity from queryIntentActivities.
+                context.startActivity(intent);
+                launched = true;
+                break;
             } catch (Exception e) {
                 Log.w(TAG, "Candidate intent failed: " + intent.getComponent(), e);
             }
@@ -333,259 +289,32 @@ public class AlarmPlugin extends Plugin {
     @PluginMethod
     public void getPermissionDiagnostics(PluginCall call) {
         Context context = getContext();
-        boolean notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
-        boolean batteryOptimizationsIgnored = isBatteryOptimizationIgnored(context);
-
-        boolean canScheduleExact = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (am != null) {
-                canScheduleExact = am.canScheduleExactAlarms();
-            }
-        }
-
-        int pendingCount = 0;
-        try {
-            SharedPreferences sp = context.getSharedPreferences(PREF_ALARMS, Context.MODE_PRIVATE);
-            long now = System.currentTimeMillis();
-            for (Map.Entry<String, ?> entry : sp.getAll().entrySet()) {
-                try {
-                    JSONObject json = new JSONObject((String) entry.getValue());
-                    if (json.getLong("triggerTimestamp") > now) {
-                        pendingCount++;
-                    }
-                } catch (Exception ignored) {}
-            }
-        } catch (Exception ignored) {}
-
         JSObject ret = new JSObject();
-        ret.put("notificationsEnabled", notificationsEnabled);
-        ret.put("batteryOptimizationsIgnored", batteryOptimizationsIgnored);
-        ret.put("canScheduleExactAlarms", canScheduleExact);
-        ret.put("pendingAlarmsCount", pendingCount);
+        ret.put("notificationsEnabled", AlarmReceiver.notificationsEnabled(context));
+        ret.put("batteryOptimizationsIgnored", isBatteryOptimizationIgnored(context));
+        ret.put("backgroundRestricted", isBackgroundRestricted(context));
+        ret.put("canScheduleExactAlarms", ReminderScheduler.canScheduleExact(context));
+        ret.put("pendingAlarmsCount", ReminderScheduler.pendingCount(context));
         ret.put("manufacturer", Build.MANUFACTURER);
         ret.put("brand", Build.BRAND);
         ret.put("model", Build.MODEL);
         call.resolve(ret);
     }
 
-    // ==========================================
-    // 5. 本地硬件时钟调度（AlarmManager）与原生持久化
-    // ==========================================
-
-    private Long getLongCompat(PluginCall call, String name) {
-        Object val = call.getData().opt(name);
-        if (val instanceof Number) {
-            return ((Number) val).longValue();
-        }
-        if (val instanceof String) {
-            try {
-                return Long.parseLong((String) val);
-            } catch (Exception ignored) {}
-        }
-        return null;
-    }
-
     @PluginMethod
-    public void scheduleExactAlarm(PluginCall call) {
-        String eventId = call.getString("id");
-        if (eventId == null) {
-            call.reject("Missing id");
+    public void syncAlarms(PluginCall call) {
+        JSONArray alarms = call.getArray("alarms");
+        JSONArray cancelled = call.getArray("cancelled");
+        if (alarms == null || cancelled == null) {
+            call.reject("Missing alarm batch");
             return;
         }
-        String title = call.getString("title", "日程提醒");
-        String body = call.getString("body", "");
-        Long triggerTimestamp = getLongCompat(call, "triggerTimestamp");
-        if (triggerTimestamp == null) {
-            Log.e(TAG, "scheduleExactAlarm missing triggerTimestamp! data=" + call.getData());
-            call.reject("Missing timestamp");
-            return;
-        }
-
-        Context context = getContext();
-        boolean ok = scheduleExactAlarmInternal(context, eventId, title, body, triggerTimestamp);
-        if (ok) {
-            saveAlarmToPrefs(context, eventId, title, body, triggerTimestamp);
+        try {
+            ReminderScheduler.sync(getContext(), alarms, cancelled, call.getBoolean("replace", false));
             call.resolve();
-        } else {
-            call.reject("Failed to schedule alarm on hardware RTC");
-        }
-    }
-
-    @PluginMethod
-    public void cancelAlarm(PluginCall call) {
-        String eventId = call.getString("id");
-        if (eventId == null) {
-            call.reject("Missing id");
-            return;
-        }
-        Context context = getContext();
-        cancelAlarmInternal(context, eventId);
-        removeAlarmFromPrefs(context, eventId);
-        call.resolve();
-    }
-
-    // ==========================================
-    // 静态底层调度方法（供插件及 BootReceiver 开机/时区自愈调用）
-    // ==========================================
-
-    public static boolean scheduleExactAlarmInternal(
-        Context context,
-        String eventId,
-        String title,
-        String body,
-        long triggerTimestamp
-    ) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarmManager == null) return false;
-
-        long delayMs = triggerTimestamp - System.currentTimeMillis();
-        Log.d(TAG, "scheduleExactAlarmInternal id=" + eventId + ", title=" + title + ", time=" + triggerTimestamp + ", delayMs=" + delayMs);
-
-        Intent intent = new Intent(context, AlarmReceiver.class);
-        intent.setAction("com.flexcal.blocko.ACTION_ALARM_TRIGGER");
-        intent.setPackage(context.getPackageName());
-        intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
-        intent.putExtra("event_id", eventId);
-        intent.putExtra("title", title);
-        intent.putExtra("body", body);
-
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            eventId.hashCode(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        Intent showIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        PendingIntent showPendingIntent = null;
-        if (showIntent != null) {
-            showIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            showPendingIntent = PendingIntent.getActivity(
-                context,
-                eventId.hashCode(),
-                showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-        }
-
-        // 绑定硬件 RTC：使用 setAlarmClock 达到最高硬件优先级，彻底穿透 Doze，锁屏显示系统闹钟小图标
-        try {
-            AlarmManager.AlarmClockInfo alarmClockInfo = new AlarmManager.AlarmClockInfo(triggerTimestamp, showPendingIntent);
-            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent);
-            Log.d(TAG, "Alarm registered to hardware RTC via setAlarmClock, delayMs=" + delayMs);
-            return true;
-        } catch (Exception e1) {
-            Log.w(TAG, "setAlarmClock failed, falling back to setExactAndAllowWhileIdle", e1);
-        }
-
-        try {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerTimestamp,
-                pendingIntent
-            );
-            Log.d(TAG, "Alarm registered via setExactAndAllowWhileIdle, delayMs=" + delayMs);
-            return true;
-        } catch (Exception e2) {
-            Log.w(TAG, "setExactAndAllowWhileIdle failed, falling back to setAndAllowWhileIdle", e2);
-            try {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTimestamp,
-                    pendingIntent
-                );
-                Log.d(TAG, "Alarm registered via setAndAllowWhileIdle");
-                return true;
-            } catch (Exception e3) {
-                Log.e(TAG, "All alarm schedule attempts failed", e3);
-                return false;
-            }
-        }
-    }
-
-    public static void cancelAlarmInternal(Context context, String eventId) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarmManager == null) return;
-
-        Intent intent = new Intent(context, AlarmReceiver.class);
-        intent.setAction("com.flexcal.blocko.ACTION_ALARM_TRIGGER");
-        intent.setPackage(context.getPackageName());
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            eventId.hashCode(),
-            intent,
-            PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        if (pendingIntent != null) {
-            alarmManager.cancel(pendingIntent);
-            pendingIntent.cancel();
-            Log.d(TAG, "Alarm cancelled for id=" + eventId);
-        }
-    }
-
-    public static void saveAlarmToPrefs(Context context, String id, String title, String body, long triggerTimestamp) {
-        try {
-            SharedPreferences sp = context.getSharedPreferences(PREF_ALARMS, Context.MODE_PRIVATE);
-            JSONObject json = new JSONObject();
-            json.put("id", id);
-            json.put("title", title);
-            json.put("body", body);
-            json.put("triggerTimestamp", triggerTimestamp);
-            sp.edit().putString(id, json.toString()).apply();
-            Log.d(TAG, "Persisted alarm record: " + id + ", time=" + triggerTimestamp);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to persist alarm record", e);
-        }
-    }
-
-    public static void removeAlarmFromPrefs(Context context, String id) {
-        try {
-            SharedPreferences sp = context.getSharedPreferences(PREF_ALARMS, Context.MODE_PRIVATE);
-            sp.edit().remove(id).apply();
-            Log.d(TAG, "Removed alarm record: " + id);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to remove alarm record", e);
-        }
-    }
-
-    /**
-     * 系统事件自愈：开机或时区变化时，瞬间扫描所有未过期日程，重新向系统硬件 AlarmManager 批量注册
-     */
-    public static void rescheduleAllAlarms(Context context) {
-        try {
-            SharedPreferences sp = context.getSharedPreferences(PREF_ALARMS, Context.MODE_PRIVATE);
-            Map<String, ?> all = sp.getAll();
-            long now = System.currentTimeMillis();
-            int rescheduled = 0;
-            int expired = 0;
-            SharedPreferences.Editor editor = sp.edit();
-
-            for (Map.Entry<String, ?> entry : all.entrySet()) {
-                try {
-                    String raw = (String) entry.getValue();
-                    JSONObject json = new JSONObject(raw);
-                    long triggerTimestamp = json.getLong("triggerTimestamp");
-                    String id = json.getString("id");
-                    String title = json.optString("title", "日程提醒");
-                    String body = json.optString("body", "");
-
-                    if (triggerTimestamp > now) {
-                        scheduleExactAlarmInternal(context, id, title, body, triggerTimestamp);
-                        rescheduled++;
-                    } else {
-                        editor.remove(entry.getKey());
-                        expired++;
-                    }
-                } catch (Exception e) {
-                    Log.w(TAG, "Failed parsing stored alarm: " + entry.getKey(), e);
-                }
-            }
-            editor.apply();
-            Log.i(TAG, "Self-healing: rescheduled " + rescheduled + " active alarms, cleaned " + expired + " expired alarms");
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to self-heal alarms", e);
+            Log.e(TAG, "Cannot sync reminders", e);
+            call.reject("Cannot sync reminders", e);
         }
     }
 }

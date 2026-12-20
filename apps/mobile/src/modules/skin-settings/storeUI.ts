@@ -197,7 +197,7 @@ export function bindSettingsModalAndDiagnostics(
   });
 
   document.getElementById('btn-export-ics')?.addEventListener('click', () => {
-    const icsContent = CalendarExporter.exportToIcs(ctx.events);
+    const icsContent = CalendarExporter.exportToIcs(ctx.events, Intl.DateTimeFormat().resolvedOptions().timeZone);
     triggerFileDownload(
       icsContent,
       'text/calendar;charset=utf-8',
@@ -247,23 +247,34 @@ export function bindSettingsModalAndDiagnostics(
         }
       }
 
+      const exactCard = document.getElementById('card-perm-exact');
+      if (exactCard) exactCard.hidden = diag.manufacturer === 'Web';
+      const exact = diag.canScheduleExactAlarms;
+      const dotExact = document.getElementById('dot-perm-exact');
+      dotExact?.classList.toggle('ok', exact);
+      dotExact?.classList.toggle('warn', !exact);
+      const statusExact = document.getElementById('status-perm-exact');
+      if (statusExact) statusExact.textContent = exact ? '已允许' : '可能延迟';
+      const btnExact = document.getElementById('btn-fix-perm-exact') as HTMLButtonElement | null;
+      if (btnExact) btnExact.hidden = exact;
+
       const dotBattery = document.getElementById('dot-perm-battery');
       const statusBattery = document.getElementById('status-perm-battery');
       const btnFixBattery = document.getElementById('btn-fix-perm-battery') as HTMLButtonElement | null;
-      if (diag.batteryOptimizationsIgnored) {
+      if (diag.batteryOptimizationsIgnored && !diag.backgroundRestricted) {
         dotBattery?.classList.add('ok');
         dotBattery?.classList.remove('warn', 'error');
-        if (statusBattery) statusBattery.textContent = '已加白 (高可靠)';
+        if (statusBattery) statusBattery.textContent = '已忽略电池优化';
         if (btnFixBattery) {
-          btnFixBattery.textContent = '已加白';
+          btnFixBattery.textContent = '已允许';
           btnFixBattery.disabled = true;
         }
       } else {
         dotBattery?.classList.add('warn');
         dotBattery?.classList.remove('ok');
-        if (statusBattery) statusBattery.textContent = '受省电限制';
+        if (statusBattery) statusBattery.textContent = diag.backgroundRestricted ? '后台已受限' : '系统自动优化';
         if (btnFixBattery) {
-          btnFixBattery.textContent = '一键申请加白';
+          btnFixBattery.textContent = '查看电池设置';
           btnFixBattery.disabled = false;
         }
       }
@@ -275,7 +286,7 @@ export function bindSettingsModalAndDiagnostics(
 
       const statusRtc = document.getElementById('status-perm-rtc');
       if (statusRtc) {
-        statusRtc.textContent = `${diag.pendingAlarmsCount} 个待响闹钟`;
+        statusRtc.textContent = `已记录 ${diag.pendingAlarmsCount} 条`;
       }
     } catch (err) {
       console.warn('[Diagnostics] Failed refreshing diagnostics:', err);
@@ -284,6 +295,10 @@ export function bindSettingsModalAndDiagnostics(
 
   document.getElementById('btn-fix-perm-notify')?.addEventListener('click', async () => {
     await BlockoAlarm.openNotificationSettings();
+  });
+
+  document.getElementById('btn-fix-perm-exact')?.addEventListener('click', async () => {
+    await BlockoAlarm.openExactAlarmSettings();
   });
 
   document.getElementById('btn-fix-perm-battery')?.addEventListener('click', async () => {
@@ -295,10 +310,10 @@ export function bindSettingsModalAndDiagnostics(
     await openAutoStartSetting();
   });
 
-  document.getElementById('btn-resync-alarms')?.addEventListener('click', () => {
-    syncAllEventsToScheduler(ctx.events);
-    alert('已根据最新日程重新向系统硬件 RTC 注册所有未来闹钟！');
-    setTimeout(refreshDiagnostics, 400);
+  document.getElementById('btn-resync-alarms')?.addEventListener('click', async () => {
+    const ok = await syncAllEventsToScheduler(ctx.events);
+    await refreshDiagnostics();
+    alert(ok ? '已按最新日程更新提醒队列。请检查上方通知权限和后台设置。' : '提醒校准失败，请检查系统权限后重试。');
   });
 
   if (typeof MutationObserver !== 'undefined') {
@@ -326,7 +341,7 @@ export function bindSettingsModalAndDiagnostics(
     try {
       await wipeAllLocalData();
       ctx.events = [];
-      syncAllEventsToScheduler([]);
+      if (!await syncAllEventsToScheduler([])) throw new Error('无法清空系统提醒');
       if (settingsModal) settingsModal.style.display = 'none';
       onSkinOrDataChanged?.();
       alert('本地数据已物理粉碎擦除，应用已恢复初始状态。');
@@ -335,4 +350,5 @@ export function bindSettingsModalAndDiagnostics(
       alert('本地数据擦除过程中发生异常，请重试。');
     }
   });
+
 }

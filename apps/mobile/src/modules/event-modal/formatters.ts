@@ -13,17 +13,11 @@ export function getReminderLabel(values: string | string[]): string {
   const nonNegative = arr.filter((v) => v !== '-1' && v !== '');
   if (nonNegative.length === 0) return '不提醒';
 
-  if (nonNegative.length === 1) {
-    const opt = REMINDER_OPTIONS.find((o) => o.value === nonNegative[0]);
-    if (!opt) return '提醒';
-    return opt.label.replace(/\s*（.*?）|\s*\(.*?\)/g, '');
-  }
-
   nonNegative.sort((a, b) => Number(a) - Number(b));
   const shortNames = nonNegative.map((v) => {
     const opt = REMINDER_OPTIONS.find((o) => o.value === v);
-    if (!opt) return v;
-    return opt.label.replace('提前 ', '').replace(/\s*（.*?）|\s*\(.*?\)/g, '');
+    if (!opt) return v === '0' ? '正点' : `提前 ${v} 分钟`;
+    return opt.label.replace(/\s*（.*?）|\s*\(.*?\)/g, '');
   });
 
   if (shortNames.length <= 2) {
@@ -33,8 +27,9 @@ export function getReminderLabel(values: string | string[]): string {
 }
 
 export function getRruleLabel(val: string): string {
+  if (!val) return '不重复';
   const found = RRULE_OPTIONS.find((o) => o.value === val);
-  return found ? found.label : '不重复';
+  return found ? found.label : `自定义 (${val})`;
 }
 
 export function formatDateInputValue(d: Date): string {

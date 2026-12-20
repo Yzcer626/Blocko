@@ -1,10 +1,15 @@
-import { CalendarEvent, CalendarEventSchema, EventStatus, generateUUID } from '@blocko/core';
+import {
+  CalendarEvent,
+  CalendarEventSchema,
+  detectConflicts,
+  generateUUID
+} from '@blocko/core';
 import { CalendarAppContext, formatMinutesToTime } from '../calendar-state';
-import { saveStoredEvents } from '../event-store';
+import { CalendarEditConflict, commitEventChanges } from '../event-store';
 import {
   checkAndPromptRemindersExemptionIfNeeded,
   ensureNotificationPermission,
-  mobileScheduler
+  syncAllEventsToScheduler
 } from '../services';
 import { createCustomPickerController } from './customPicker';
 import {
@@ -17,13 +22,10 @@ import {
 import { createTimeControls } from './timeControls';
 import { MobileModalController, REMINDER_OPTIONS, RRULE_OPTIONS } from './types';
 
-function cancelEventReminders(eventId: string) {
-  for (const opt of REMINDER_OPTIONS) {
-    if (opt.value !== '-1') {
-      mobileScheduler.cancel(`remind-${eventId}-${opt.value}`).catch(() => {});
-    }
-  }
-  mobileScheduler.cancel(`remind-${eventId}`).catch(() => {});
+function promptReminderSettings(interactive: boolean) {
+  void ensureNotificationPermission(interactive)
+    .then(granted => granted ? checkAndPromptRemindersExemptionIfNeeded() : undefined)
+    .catch(err => console.warn('无法检查提醒权限', err));
 }
 
 export function initMobileEventModal(
@@ -68,8 +70,8 @@ export function initMobileEventModal(
   const presetChips = document.querySelectorAll<HTMLButtonElement>('#m-preset-chips .m-preset-chip');
   const durationButtons = document.querySelectorAll<HTMLButtonElement>('#m-duration-bar .m-dur-btn');
 
-  let initialTitle = '';
-  let initialNotes = '';
+  let initialValues = '';
+  let closingTimer: ReturnType<typeof setTimeout> | undefined;
 
   function blurActiveInput() {
     if (document.activeElement === titleInput || document.activeElement === notesInput) {
@@ -77,11 +79,12 @@ export function initMobileEventModal(
     }
   }
 
-  function isDirty(): boolean {
-    return (
-      (titleInput?.value || '').trim() !== initialTitle ||
-      (notesInput?.value || '').trim() !== initialNotes
-    );
+  function formValues(): string {
+    return JSON.stringify([
+      titleInput?.value, notesInput?.value, categoryInput?.value, allDayCheckbox?.checked,
+      startDateInput?.value, startTimeInput?.value, endDateInput?.value, endTimeInput?.value,
+      reminderInput?.value, rruleInput?.value
+    ]);
   }
 
   function syncCategoryUI(cat: string) {
@@ -140,40 +143,123 @@ export function initMobileEventModal(
     blurActiveInput
   });
 
-  function closeModal(force = false) {
-    blurActiveInput();
-    if (!force && isDirty()) {
-      const confirmDiscard = confirm('当前有未保存的日程内容，确定要退出吗？');
-      if (!confirmDiscard) return;
+  function getConflictBanner(): HTMLElement | null {
+    let banner = document.getElementById('m-event-conflict-banner');
+    if (!banner && form && typeof document.createElement === 'function') {
+      banner = document.createElement('div');
+      banner.id = 'm-event-conflict-banner';
+      banner.className = 'm-event-conflict-banner';
+      banner.setAttribute('role', 'alert');
+      banner.style.display = 'none';
+      form.appendChild?.(banner);
+    }
+    return banner;
+  }
+
+  function clearConflictBanner(): void {
+    const banner = document.getElementById('m-event-conflict-banner');
+    if (banner) {
+      banner.style.display = 'none';
+      banner.replaceChildren?.();
+    }
+  }
+
+  function renderConflictBanner(
+    startTimestamp: number,
+    endTimestamp: number,
+    excludeEventId?: string
+  ): void {
+    const banner = getConflictBanner();
+    if (!banner) return;
+
+    if (!Number.isFinite(startTimestamp) || !Number.isFinite(endTimestamp) || endTimestamp <= startTimestamp) {
+      clearConflictBanner();
+      return;
     }
 
+    const conflicts = detectConflicts(ctx.events, startTimestamp, endTimestamp, excludeEventId);
+    if (conflicts.length === 0) {
+      clearConflictBanner();
+      return;
+    }
+
+    banner.replaceChildren?.();
+    const strong = document.createElement('strong');
+    strong.textContent = `检测到 ${conflicts.length} 项日程时间冲突（仍可继续保存）：`;
+    banner.appendChild(strong);
+
+    const list = document.createElement('ul');
+    list.className = 'm-event-conflict-list';
+    for (const conflict of conflicts) {
+      const li = document.createElement('li');
+      li.textContent = `${conflict.event.title}（重叠 ${conflict.overlapMinutes} 分钟）`;
+      list.appendChild(li);
+    }
+    banner.appendChild(list);
+    banner.style.display = 'block';
+  }
+
+  function refreshLiveConflicts(): void {
+    const startTs = timeControls.getStartMillis();
+    const endTs = timeControls.getEndMillis();
+    renderConflictBanner(startTs, endTs, ctx.editingEventId ?? undefined);
+  }
+
+  let returnToChat: ((saved?: CalendarEvent) => void) | undefined;
+  let restoreSource: CalendarEvent | undefined;
+  let savedForChat: CalendarEvent | undefined;
+  let openGeneration = 0;
+  let saving = false;
+
+  function closeModal(force = false) {
+    blurActiveInput();
+    if (!force && initialValues !== formValues()) {
+      const confirmDiscard = confirm('当前有未保存的日程内容，确定要退出吗？');
+      if (!confirmDiscard) return false;
+    }
+
+    customPicker.closeCustomPicker();
+    clearConflictBanner();
     if (modal) {
       modal.classList.remove('is-open');
-      setTimeout(() => {
+      clearTimeout(closingTimer);
+      closingTimer = setTimeout(() => {
         modal.style.display = 'none';
         form?.reset();
         ctx.editingEventId = null;
-        initialTitle = '';
-        initialNotes = '';
       }, 260);
     }
+    const done = returnToChat;
+    const saved = savedForChat;
+    returnToChat = undefined;
+    restoreSource = undefined;
+    savedForChat = undefined;
+    done?.(saved);
+    return true;
   }
 
   function showModal() {
-    modal.style.display = 'flex';
-    requestAnimationFrame(() => {
-      modal.classList.add('is-open');
-    });
+    clearTimeout(closingTimer);
+    initialValues = formValues();
+    if (modal) {
+      modal.style.display = 'flex';
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          modal.classList.add('is-open');
+        });
+      } else {
+        modal.classList.add('is-open');
+      }
+    }
   }
 
   function openForDate(dateKey: string, initialMinute?: number) {
+    openGeneration += 1;
+    saving = false;
     ctx.editingEventId = null;
     modalTitle.textContent = '新建日程';
     deleteBtn.style.display = 'none';
     form.reset();
-
-    initialTitle = '';
-    initialNotes = '';
 
     startDateInput.value = dateKey;
     endDateInput.value = dateKey;
@@ -204,18 +290,12 @@ export function initMobileEventModal(
     timeControls.updateAllDayState();
     updateTitleClearBtn();
     updateNotesCounter();
+    refreshLiveConflicts();
     showModal();
   }
 
-  function openForEdit(evt: CalendarEvent) {
-    ctx.editingEventId = evt.id;
-    modalTitle.textContent = '编辑日程';
-    deleteBtn.style.display = 'flex';
-
-    initialTitle = evt.title;
-    initialNotes = evt.notes || '';
-
-    titleInput.value = evt.title;
+  function populateFromEvent(evt: CalendarEvent) {
+    titleInput.value = evt.title || '';
     notesInput.value = evt.notes || '';
 
     const s = new Date(evt.start_timestamp);
@@ -243,7 +323,35 @@ export function initMobileEventModal(
     timeControls.updateAllDayState();
     updateTitleClearBtn();
     updateNotesCounter();
+  }
+
+  function openForEdit(evt: CalendarEvent, onClose?: (saved?: CalendarEvent) => void) {
+    openGeneration += 1;
+    saving = false;
+    returnToChat = onClose;
+    restoreSource = undefined;
+    ctx.editingEventId = evt.id;
+    modalTitle.textContent = '编辑日程';
+    deleteBtn.style.display = 'flex';
+
+    populateFromEvent(evt);
+    renderConflictBanner(evt.start_timestamp, evt.end_timestamp, evt.id);
     showModal();
+  }
+
+  function openForDraft(draft: CalendarEvent, onClose?: (saved?: CalendarEvent) => void, manual?: boolean) {
+    openGeneration += 1;
+    saving = false;
+    returnToChat = onClose;
+    restoreSource = onClose ? draft : undefined;
+    ctx.editingEventId = null;
+    modalTitle.textContent = '新建日程';
+    deleteBtn.style.display = 'none';
+
+    populateFromEvent(draft);
+    renderConflictBanner(draft.start_timestamp, draft.end_timestamp);
+    showModal();
+    if (restoreSource) modalTitle.textContent = manual ? '手动填写日程' : '恢复并编辑日程';
   }
 
   titleInput?.addEventListener('input', updateTitleClearBtn);
@@ -255,6 +363,16 @@ export function initMobileEventModal(
   });
 
   notesInput?.addEventListener('input', updateNotesCounter);
+  startDateInput?.addEventListener('change', refreshLiveConflicts);
+  startTimeInput?.addEventListener('change', refreshLiveConflicts);
+  endDateInput?.addEventListener('change', refreshLiveConflicts);
+  endTimeInput?.addEventListener('change', refreshLiveConflicts);
+  allDayCheckbox?.addEventListener('change', refreshLiveConflicts);
+  durationButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      refreshLiveConflicts();
+    });
+  });
 
   presetChips.forEach((chip) => {
     chip.addEventListener('click', (e) => {
@@ -263,6 +381,8 @@ export function initMobileEventModal(
       const pTitle = chip.getAttribute('data-title');
       const pCat = chip.getAttribute('data-cat');
       if (pTitle) {
+        if (titleInput.value.trim() && titleInput.value !== pTitle &&
+            !confirm(`将现有标题替换为「${pTitle}」？`)) return;
         titleInput.value = pTitle;
         updateTitleClearBtn();
       }
@@ -283,8 +403,7 @@ export function initMobileEventModal(
     e.preventDefault();
     e.stopPropagation();
     blurActiveInput();
-    ensureNotificationPermission(true).catch(() => {});
-    checkAndPromptRemindersExemptionIfNeeded().catch(() => {});
+    promptReminderSettings(true);
     customPicker.openCustomPicker(
       '事件提醒 (可多选)',
       REMINDER_OPTIONS,
@@ -328,22 +447,37 @@ export function initMobileEventModal(
     }
   });
 
-  deleteBtn?.addEventListener('click', () => {
+  deleteBtn?.addEventListener('click', async () => {
     blurActiveInput();
-    if (!ctx.editingEventId) return;
+    if (!ctx.editingEventId || saving) return;
     if (!confirm('确定要删除此日程吗？删除后无法恢复。')) return;
 
+    const gen = openGeneration;
     const delId = ctx.editingEventId;
-    ctx.events = ctx.events.filter((e) => e.id !== delId);
-    saveStoredEvents(ctx.events);
-    cancelEventReminders(delId);
-    closeModal(true);
+    const before = ctx.events;
+    const edited = before.filter((e) => e.id !== delId);
+    saving = true;
+    try {
+      await commitEventChanges(ctx, before, edited);
+      if (!await syncAllEventsToScheduler(ctx.events)) alert('日程已删除，但提醒未能更新，请在系统设置中重新校准。');
+    } catch (error) {
+      alert(
+        error instanceof CalendarEditConflict
+          ? '日程已在其他位置变更，本次未删除。请重新打开最新日程。'
+          : '删除失败，请重试。'
+      );
+      return;
+    } finally {
+      saving = false;
+    }
+    if (gen === openGeneration) closeModal(true);
     onEventSavedOrDeleted();
   });
 
-  form?.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     blurActiveInput();
+    if (saving) return;
     const title = titleInput.value.trim();
     if (!title) {
       alert('请输入日程标题');
@@ -366,8 +500,17 @@ export function initMobileEventModal(
       minutes_before: parseInt(val, 10)
     }));
 
+    const gen = openGeneration;
+    const before = ctx.events;
+    const edited = structuredClone(before);
+    const previous = restoreSource ?? edited.find(e => e.id === ctx.editingEventId);
+    if (ctx.editingEventId && !previous || restoreSource && edited.some(e => e.id === restoreSource!.id)) {
+      alert('日程已变更，请重新打开编辑器。');
+      return;
+    }
     const eventPayload: CalendarEvent = {
-      id: ctx.editingEventId || generateUUID(),
+      ...previous,
+      id: previous?.id ?? generateUUID(),
       title,
       notes: notesInput.value.trim() || undefined,
       start_timestamp: startTimestamp,
@@ -375,8 +518,8 @@ export function initMobileEventModal(
       is_all_day: isAllDay,
       category_id: categoryInput?.value || 'work',
       rrule: rruleInput?.value || undefined,
-      status: 'CONFIRMED' as EventStatus,
-      created_at: Date.now(),
+      status: previous?.status ?? 'CONFIRMED',
+      created_at: previous?.created_at ?? Date.now(),
       updated_at: Date.now(),
       is_deleted: 0,
       reminders
@@ -389,50 +532,42 @@ export function initMobileEventModal(
     }
 
     if (ctx.editingEventId) {
-      const idx = ctx.events.findIndex((x) => x.id === ctx.editingEventId);
-      if (idx !== -1) ctx.events[idx] = parseResult.data;
+      const idx = edited.findIndex((x) => x.id === ctx.editingEventId);
+      if (idx !== -1) edited[idx] = parseResult.data;
     } else {
-      ctx.events.push(parseResult.data);
+      edited.push(parseResult.data);
     }
 
-    saveStoredEvents(ctx.events);
-
-    if (ctx.editingEventId) {
-      cancelEventReminders(ctx.editingEventId);
+    saving = true;
+    try {
+      await commitEventChanges(ctx, before, edited);
+      // Commit the whole replacement before dismissing the form. There is no cancel-then-add gap.
+      if (!await syncAllEventsToScheduler(ctx.events)) alert('日程已保存，但提醒未能更新，请在系统设置中重新校准。');
+    } catch (error) {
+      alert(
+        error instanceof CalendarEditConflict
+          ? '日程已在其他位置变更，本次未保存。输入已保留，请重新打开最新日程编辑。'
+          : '保存失败，输入已保留，请重试。'
+      );
+      return;
+    } finally {
+      saving = false;
     }
 
-    if (reminders.length > 0) {
-      ensureNotificationPermission(false).catch(() => {});
-      checkAndPromptRemindersExemptionIfNeeded().catch(() => {});
-      const now = Date.now();
-      for (const r of reminders) {
-        let triggerTime = startTimestamp - r.minutes_before * 60 * 1000;
-        if (triggerTime <= now && startTimestamp > now) {
-          triggerTime = startTimestamp;
-        }
-        if (triggerTime > now) {
-          mobileScheduler
-            .schedule({
-              id: `remind-${eventPayload.id}-${r.minutes_before}`,
-              title: `日程提醒: ${eventPayload.title}`,
-              body:
-                triggerTime === startTimestamp
-                  ? '您的日程时间已到'
-                  : `即将于 ${new Date(startTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 开始`,
-              triggerTimestamp: triggerTime
-            })
-            .catch(() => {});
-        }
-      }
+    savedForChat = parseResult.data;
+
+    if (reminders.length > 0 && eventPayload.status !== 'CANCELLED' && eventPayload.status !== 'COMPLETED') {
+      promptReminderSettings(false);
     }
 
-    closeModal(true);
+    if (gen === openGeneration) closeModal(true);
     onEventSavedOrDeleted();
   });
 
   return {
     openForDate,
     openForEdit,
+    openForDraft,
     close: closeModal,
     isOpen: () => modal.style.display === 'flex'
   };

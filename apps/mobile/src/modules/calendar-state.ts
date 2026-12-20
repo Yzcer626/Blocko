@@ -6,7 +6,7 @@ export type CalendarViewType = 'day' | 'week' | 'month' | 'year';
 export type ActivePreviewState =
   | { type: 'day'; dateKey: string }
   | { type: 'month'; year: number; month: number }
-  | { type: 'event'; eventId: string }
+  | { type: 'event'; eventId: string; occurrenceStart?: number | undefined }
   | null;
 
 export interface CalendarAppContext {
@@ -23,6 +23,8 @@ export interface CalendarAppContext {
   activeSkinManifest?: SkinManifest | undefined;
 }
 
+export const calendarTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function getEventsForDay(events: CalendarEvent[], dateKey: string): CalendarEvent[] {
   const [y, m, d] = dateKey.split('-').map(Number);
   if (!y || !m || !d) return [];
@@ -38,7 +40,7 @@ export function getEventsForDay(events: CalendarEvent[], dateKey: string): Calen
         dayMatches.push(evt);
       }
     } else {
-      const occurrences = expandOccurrences(evt, dayStart, dayEnd);
+      const occurrences = expandOccurrences(evt, dayStart, dayEnd, calendarTimezone);
       if (occurrences.length > 0) dayMatches.push(evt);
     }
   }

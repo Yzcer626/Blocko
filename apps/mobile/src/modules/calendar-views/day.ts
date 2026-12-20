@@ -142,7 +142,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
         chip.addEventListener('click', (e) => {
           e.stopPropagation();
           if (document.getElementById('blocko-global-preview-host')) {
-            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id }, handlers);
+            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id, occurrenceStart: adItem.occurrenceStart }, handlers);
           } else {
             handlers.onOpenEditModal(adItem.event);
           }
@@ -217,7 +217,7 @@ export function renderDayView(ctx: CalendarAppContext, handlers: MobileViewHandl
     evtBlock.addEventListener('click', (e) => {
       e.stopPropagation();
       if (document.getElementById('blocko-global-preview-host')) {
-        openMobilePreview(ctx, { type: 'event', eventId: item.id }, handlers);
+        openMobilePreview(ctx, { type: 'event', eventId: item.id, occurrenceStart: timedMeta.occurrenceStart }, handlers);
       } else if (evtRaw) {
         handlers.onOpenEditModal(evtRaw);
       }

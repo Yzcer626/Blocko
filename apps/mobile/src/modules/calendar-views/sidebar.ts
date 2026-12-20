@@ -1,6 +1,6 @@
 import { getLunarDateInfo } from '@blocko/core';
-import { CalendarAppContext, getEventsForDay } from '../calendar-state';
-import { MobileViewHandlers, isRadialRingSkin } from './shared';
+import { CalendarAppContext, formatMinutesToTime } from '../calendar-state';
+import { MobileViewHandlers, isRadialRingSkin, partitionDayTimelineEvents } from './shared';
 import { getMonthMatrix, renderCollapsedAdjacentWeekGrids } from './month-matrix';
 import { openMobilePreview } from './preview';
 
@@ -118,20 +118,23 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
   }
 
   if (eventsList) {
-    const dayEvts = getEventsForDay(ctx.events, ctx.selectedDateKey);
+    const { allDay, timed } = partitionDayTimelineEvents(ctx.selectedDateKey, ctx.events);
+    const agenda = [
+      ...allDay.map((item) => ({ ...item, time: '全天' })),
+      ...timed.sort((a, b) => a.startMinute - b.startMinute)
+        .map((item) => ({ ...item, time: formatMinutesToTime(item.startMinute) }))
+    ];
     eventsList.replaceChildren();
-    if (dayEvts.length === 0) {
+    if (agenda.length === 0) {
       const emptyMsg = document.createElement('div');
       emptyMsg.style.cssText = 'color: var(--m-sub); font-size: 11px; padding: 10px 0; text-align: center;';
       emptyMsg.textContent = '当日暂无日程安排';
       eventsList.appendChild(emptyMsg);
     } else {
-      dayEvts.forEach((evt) => {
+      agenda.forEach(({ event: evt, time, occurrenceStart }) => {
         const item = document.createElement('div');
         item.className = 'm-agenda-item blocko-slice';
         item.setAttribute('data-entity-id', evt.id);
-        const sDate = new Date(evt.start_timestamp);
-        const timeStr = evt.is_all_day ? '全天' : `${sDate.getHours()}:${String(sDate.getMinutes()).padStart(2, '0')}`;
 
         const catNameMap: Record<string, string> = {
           work: '工作',
@@ -148,7 +151,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
         titleEl.textContent = evt.title;
         const timeEl = document.createElement('div');
         timeEl.className = 'm-agenda-time';
-        timeEl.textContent = timeStr;
+        timeEl.textContent = time;
         infoDiv.appendChild(titleEl);
         infoDiv.appendChild(timeEl);
 
@@ -160,7 +163,7 @@ export function renderSidebarDetails(ctx: CalendarAppContext, handlers: MobileVi
         item.appendChild(tagEl);
         item.addEventListener('click', () => {
           if (document.getElementById('blocko-global-preview-host')) {
-            openMobilePreview(ctx, { type: 'event', eventId: evt.id }, handlers);
+            openMobilePreview(ctx, { type: 'event', eventId: evt.id, occurrenceStart }, handlers);
           } else {
             handlers.onOpenEditModal(evt);
           }

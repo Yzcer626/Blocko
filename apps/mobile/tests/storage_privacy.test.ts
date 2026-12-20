@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { CalendarEvent, CanvasBlock } from '@blocko/core';
 import { localDB, INDEXEDDB_VERSION } from '../src/adapters/indexeddb-storage.adapter';
-import { STORAGE_KEY, initStorageEngine } from '../src/modules/event-store';
+import { STORAGE_KEY, initStorageEngine, loadStoredEvents } from '../src/modules/event-store';
 import type { CalendarAppContext } from '../src/modules/calendar-state';
 
 interface MockStore {
@@ -173,6 +173,27 @@ describe('Mobile IndexedDB canvas_blocks & GDPR Physical Wipe', () => {
     await localDB.close();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('opens an existing calendar without rewriting its event cache or database', async () => {
+    const events = loadStoredEvents();
+    await localDB.init();
+    await localDB.replaceEvents(events.map(event => ({ ...event, rrule: undefined })));
+    localMap.set(STORAGE_KEY, JSON.stringify([...events].reverse()));
+    const cacheWrite = vi.spyOn(localStorage, 'setItem');
+    const dbWrite = vi.spyOn(localDB, 'replaceEvents');
+
+    expect(loadStoredEvents()).toEqual([...events].reverse());
+    await initStorageEngine();
+    expect(cacheWrite).not.toHaveBeenCalled();
+    expect(dbWrite).not.toHaveBeenCalled();
+
+    const stale = events.map(event => ({ ...event, title: '旧缓存' }));
+    localMap.set(STORAGE_KEY, JSON.stringify(stale));
+    await initStorageEngine();
+    expect(loadStoredEvents()).toEqual(await localDB.getAllEvents());
+    expect(cacheWrite).toHaveBeenCalledTimes(1);
+    expect(dbWrite).not.toHaveBeenCalled();
   });
 
   it('persists canvas_blocks in BlockoMobileDB v2 and shreds IndexedDB + localStorage via #btn-wipe-data', async () => {

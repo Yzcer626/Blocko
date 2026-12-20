@@ -1,10 +1,11 @@
 import '@blocko/ui/theme.css';
 import './style.css';
-import { mobileScheduler, initNotificationSystem, syncAllEventsToScheduler } from './modules/services';
+import { formatZonedDate, getNextOccurrenceStart } from '@blocko/core';
+import { mobileScheduler, initNotificationSystem, syncAllEventsToScheduler, onReminderOpened } from './modules/services';
 import { loadStoredEvents, initStorageEngine } from './modules/event-store';
 import { CalendarAppContext, CalendarViewType } from './modules/calendar-state';
 import { MOBILE_TEMPLATE_HTML } from './modules/template';
-import { retractMobilePreview } from './modules/calendar-views';
+import { openMobilePreview, retractMobilePreview } from './modules/calendar-views';
 import { initMobileEventModal, MobileModalController } from './modules/event-modal';
 import { initMobileSkinStore } from './modules/skin-settings';
 import { initAuthUI } from './modules/auth-modal';
@@ -18,17 +19,9 @@ import {
 } from './modules/app/view-renderer';
 import { attachTouchGestures } from './modules/app/touch-gestures';
 import { attachWheelGestures } from './modules/app/wheel-gestures';
+import { bindMobileCourseDialog } from './modules/course-dialog';
 
 export { mobileScheduler };
-
-// Listen to native app state transition
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      mobileScheduler.rebalance();
-    }
-  });
-}
 
 function initMobileApp() {
   const app = document.getElementById('app');
@@ -50,15 +43,6 @@ function initMobileApp() {
 
   app.innerHTML = MOBILE_TEMPLATE_HTML;
   initNotificationSystem().catch(() => {});
-  syncAllEventsToScheduler(state.events);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      mobileScheduler.rebalance();
-    } else if (document.visibilityState === 'visible') {
-      syncAllEventsToScheduler(state.events);
-    }
-  });
 
   let eventModal: MobileModalController | null = null;
   const checkNonLinear = () => isNonLinearMonthSkin(state);
@@ -75,6 +59,7 @@ function initMobileApp() {
     renderActiveView(state, handlers, collapseCtrl);
   }
 
+  const courseDialog = bindMobileCourseDialog(state, handlers, refreshView);
   eventModal = initMobileEventModal(state, refreshView);
 
   const skinSettings = initMobileSkinStore(state, () => {
@@ -89,13 +74,52 @@ function initMobileApp() {
   // Listen to remote changes pulled by sync manager
   syncManager.onSyncUpdated((syncedEvents) => {
     state.events = syncedEvents;
+    void syncAllEventsToScheduler(state.events);
     refreshView();
   });
 
   // Initialize IndexedDB offline-first storage and auto-migrate legacy data
-  initStorageEngine((loadedEvents) => {
+  let storageLoaded = false;
+  const storageReady = initStorageEngine((loadedEvents) => {
     state.events = loadedEvents;
+    storageLoaded = true;
+    void syncAllEventsToScheduler(state.events);
     refreshView();
+  });
+
+  // Don't replace a valid native queue with a stale localStorage cache before IndexedDB loads.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (storageLoaded) void syncAllEventsToScheduler(state.events);
+    } else if (!mobileScheduler.hasNativeQueue) {
+      void mobileScheduler.rebalance().catch(err => console.warn('提醒窗口更新失败', err));
+    }
+  });
+
+  onReminderOpened(async ({ reminderId, triggerTimestamp }) => {
+    await storageReady;
+    const match = /^remind-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:-(\d+))?$/i.exec(reminderId);
+    const event = state.events.find(e => e.id === match?.[1] && !e.is_deleted);
+    if (!event) {
+      window.alert('提醒对应的日程已删除或不存在。');
+      return;
+    }
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const expectedStart = triggerTimestamp + Number(match?.[2] ?? 0) * 60000;
+    const start = event.rrule ? getNextOccurrenceStart(event, expectedStart - 1, timezone) : event.start_timestamp;
+    if (start === undefined || (event.rrule && match?.[2] !== undefined && start !== expectedStart)) {
+      window.alert('提醒对应的场次已改期或取消。');
+      return;
+    }
+    if (eventModal?.isOpen() && !eventModal.close()) return;
+    const dateKey = formatZonedDate(start, timezone);
+    const date = new Date(start);
+    state.currentYear = date.getFullYear();
+    state.currentMonth = date.getMonth() + 1;
+    state.currentDay = date.getDate();
+    state.selectedDateKey = dateKey;
+    refreshView();
+    openMobilePreview(state, { type: 'event', eventId: event.id, occurrenceStart: start }, handlers, { explicitNavigation: true });
   });
 
   // Bottom-Left FAB: Morphs between circle button and segmented selection box
@@ -154,7 +178,8 @@ function initMobileApp() {
     isNonLinearMonthSkin: checkNonLinear,
     isModalOpen: () =>
       Boolean(
-        eventModal?.isOpen() ||
+        courseDialog.isOpen() ||
+          eventModal?.isOpen() ||
           skinSettings.isSkinModalOpen() ||
           skinSettings.isSettingsModalOpen() ||
           authUI?.isOpen() ||

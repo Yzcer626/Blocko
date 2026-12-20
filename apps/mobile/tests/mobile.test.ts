@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MobileSlidingWindowScheduler } from '../src/adapters/mobile-sliding-scheduler';
 
+function reminderFixture() {
+  return {
+    id: '11111111-1111-4111-8111-111111111101', title: 'Weekly review',
+    start_timestamp: 1800000000000, end_timestamp: 1800001800000,
+    is_all_day: false, reminders: [{ minutes_before: 10 }], category_id: 'work',
+    status: 'CONFIRMED' as const, created_at: 1700000000000, updated_at: 1700000000000, is_deleted: 0 as const
+  };
+}
+
 describe('Mobile Notification Engine (CP 5.3)', () => {
   let mockBridge: {
     scheduleNative: ReturnType<typeof vi.fn>;
@@ -14,6 +23,56 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       cancelNative: vi.fn().mockResolvedValue(undefined),
       cancelAllNative: vi.fn().mockResolvedValue(undefined)
     };
+  });
+
+  describe('Android durable alarm queue', () => {
+    it('sends all configured reminders to native, repairs unchanged slots and removes obsolete ones on full sync', async () => {
+      const { syncAllEventsToScheduler } = await import('../src/modules/services');
+      const syncNative = vi.fn().mockResolvedValue(undefined);
+      const scheduler = new MobileSlidingWindowScheduler({ syncNative });
+      const start = Date.now() + 3600000;
+      const template = reminderFixture();
+      const events = Array.from({ length: 75 }, (_, i) => ({
+        ...template, id: String(i), rrule: undefined,
+        start_timestamp: start + i * 60000, end_timestamp: start + (i + 1) * 60000,
+        status: 'CONFIRMED' as const, reminders: [{ minutes_before: 0 }]
+      }));
+      await syncAllEventsToScheduler(events, scheduler);
+      await syncAllEventsToScheduler(events, scheduler);
+      expect(syncNative).toHaveBeenCalledTimes(2);
+      expect(syncNative.mock.calls[1]![0]).toHaveLength(75);
+      expect(syncNative.mock.calls[1]![2]).toBe(true);
+      await syncAllEventsToScheduler([{ ...events[0]!, reminders: [] }], scheduler);
+      expect(syncNative).toHaveBeenLastCalledWith([], [], true);
+      expect(await scheduler.getPending()).toHaveLength(0);
+    });
+
+    it('keeps a recent trigger for native deduplication without replacing it by a new start-time alert', async () => {
+      const { syncAllEventsToScheduler } = await import('../src/modules/services');
+      const syncNative = vi.fn().mockResolvedValue(undefined);
+      const scheduler = new MobileSlidingWindowScheduler({ syncNative });
+      const start = Date.now() + 2 * 60000;
+      const event = { ...reminderFixture(), start_timestamp: start,
+        end_timestamp: start + 3600000, status: 'CONFIRMED' as const, rrule: undefined, reminders: [{ minutes_before: 5 }] };
+      await syncAllEventsToScheduler([event], scheduler);
+      expect(syncNative).toHaveBeenCalledWith([
+        expect.objectContaining({ triggerTimestamp: start - 5 * 60000 })
+      ], [], true);
+      expect(await scheduler.getPending()).toHaveLength(0);
+    });
+
+    it('does not acknowledge failed native writes and serializes retries, cancellation and clearing on cold launch', async () => {
+      const syncNative = vi.fn().mockRejectedValueOnce(new Error('registration failed')).mockResolvedValue(undefined);
+      const scheduler = new MobileSlidingWindowScheduler({ syncNative });
+      const item = { id: 'item', title: 'Wake', body: '', triggerTimestamp: Date.now() + 60000 };
+      await expect(scheduler.schedule(item)).rejects.toThrow('registration failed');
+      expect(await scheduler.getPending()).toHaveLength(0);
+      await Promise.all([scheduler.schedule(item), scheduler.cancel(item.id)]);
+      expect(syncNative).toHaveBeenNthCalledWith(2, [item], [], false);
+      expect(syncNative).toHaveBeenNthCalledWith(3, [], ['item'], false);
+      await new MobileSlidingWindowScheduler({ syncNative }).cancelAll();
+      expect(syncNative).toHaveBeenLastCalledWith([], [], true);
+    });
   });
 
   describe('iOS 64-Slot Sliding Window Scheduling', () => {
@@ -81,6 +140,88 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
       expect(mockBridge.scheduleNative).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'notif-61' })
       );
+    });
+
+    it('reconciles completed alarms on foreground, cold launch and reactivation', async () => {
+      const { syncAllEventsToScheduler } = await import('../src/modules/services');
+      const now = Date.parse('2026-12-02T10:00:00+08:00');
+      vi.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        const template = reminderFixture();
+        const live = { ...template, id: 'active', start_timestamp: now + 3600000,
+          end_timestamp: now + 7200000, rrule: undefined, reminders: [{ minutes_before: 5 }], status: 'CONFIRMED' as const };
+        const completed = { ...live, id: 'done', status: 'COMPLETED' as const };
+        const cancelled = { ...live, id: 'cancelled', status: 'CANCELLED' as const };
+        const deleted = { ...live, id: 'deleted', is_deleted: 1 as const };
+        const past = { ...live, id: 'past', start_timestamp: now - 86400000, end_timestamp: now - 82800000 };
+        const series = { ...live, id: 'series', rrule: 'FREQ=WEEKLY;COUNT=3',
+          recurrence: { excluded_starts: [live.start_timestamp] } };
+        const records = [completed, live, cancelled, deleted, series, past];
+        const registered = new Map<string, number>([['remind-done-5', live.start_timestamp - 300000]]);
+        mockBridge.scheduleNative.mockImplementation(async item => registered.set(item.id, item.triggerTimestamp));
+        mockBridge.cancelNative.mockImplementation(async id => registered.delete(id));
+        let scheduler = new MobileSlidingWindowScheduler(mockBridge);
+        // Repeated foreground refreshes may arrive while native calls are still in flight.
+        await Promise.all([syncAllEventsToScheduler(records, scheduler), syncAllEventsToScheduler(records, scheduler)]);
+        expect([...registered.keys()].sort()).toEqual(['remind-active-5', 'remind-series-5']);
+        expect(registered.get('remind-series-5')).toBe(live.start_timestamp + 7 * 86400000 - 300000);
+        expect(mockBridge.scheduleNative).toHaveBeenCalledTimes(2);
+        scheduler = new MobileSlidingWindowScheduler(mockBridge);
+        await syncAllEventsToScheduler(records, scheduler);
+        expect([...registered.keys()].sort()).toEqual(['remind-active-5', 'remind-series-5']);
+        mockBridge.scheduleNative.mockClear();
+        const reopened = [{ ...completed, status: 'CONFIRMED' as const }, ...records.slice(1)];
+        await Promise.all([syncAllEventsToScheduler(reopened, scheduler), syncAllEventsToScheduler(reopened, scheduler)]);
+        expect(mockBridge.scheduleNative).toHaveBeenCalledTimes(1);
+        expect(registered.get('remind-done-5')).toBe(live.start_timestamp - 300000);
+        await syncAllEventsToScheduler(records, scheduler);
+        expect(registered.has('remind-done-5')).toBe(false);
+      } finally { vi.restoreAllMocks(); }
+    });
+
+    it('never converts an elapsed advance reminder into a start-time notification on resume', async () => {
+      const { syncAllEventsToScheduler } = await import('../src/modules/services');
+      const start = Date.parse('2026-12-02T12:24:00+08:00');
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start - 6 * 60000);
+      try {
+        const event = { ...reminderFixture(), id: 'one', rrule: undefined,
+          start_timestamp: start, end_timestamp: start + 3600000, status: 'CONFIRMED' as const, reminders: [{ minutes_before: 5 }] };
+        const scheduler = new MobileSlidingWindowScheduler(mockBridge);
+        const items = [event, { ...event, id: 'zero', reminders: [{ minutes_before: 0 }] },
+          { ...event, id: 'multi', reminders: [5, 2, 0].map(minutes_before => ({ minutes_before })) },
+          { ...event, id: 'weekly', rrule: 'FREQ=WEEKLY;COUNT=3', recurrence: { excluded_starts: [start + 7 * 86400000] } }];
+        await syncAllEventsToScheduler(items, scheduler);
+        expect(await scheduler.getPending()).toContainEqual(expect.objectContaining({ id: 'remind-one-5', triggerTimestamp: start - 5 * 60000 }));
+        clock.mockReturnValue(start - 5 * 60000);
+        mockBridge.scheduleNative.mockClear();
+        await syncAllEventsToScheduler(items, scheduler);
+        const pending = (await scheduler.getPending()).map(n => [n.id, n.triggerTimestamp]);
+        expect(pending).toEqual(expect.arrayContaining([['remind-zero-0', start], ['remind-multi-0', start],
+          ['remind-multi-2', start - 2 * 60000], ['remind-weekly-5', start + 14 * 86400000 - 5 * 60000]]));
+        expect(pending).toHaveLength(4);
+        const cold = new MobileSlidingWindowScheduler(mockBridge);
+        await syncAllEventsToScheduler(items, cold);
+        expect((await cold.getPending()).map(n => [n.id, n.triggerTimestamp])).toEqual(pending);
+        expect(mockBridge.scheduleNative.mock.calls.some(([n]) => n.id === 'remind-one-5')).toBe(false);
+      } finally { clock.mockRestore(); }
+    });
+
+    it('replaces the native continuation when the first trigger stays the same, and skips exclusions', async () => {
+      const { nextConfiguredReminder } = await import('../src/modules/reminder-time');
+      const day = 86400000;
+      const start = Date.UTC(2036, 0, 1, 12);
+      const series = { ...reminderFixture(), start_timestamp: start, end_timestamp: start + 3600000,
+        rrule: 'FREQ=DAILY;COUNT=4', recurrence: { excluded_starts: [start + day] } };
+      const item = nextConfiguredReminder(series, 5, start - day, 'UTC')!;
+      const later = [2, 3].map(days => start + days * day - 300000);
+      expect(item.extra?.following).toEqual(later.map(triggerTimestamp => expect.objectContaining({ triggerTimestamp })));
+      const scheduler = new MobileSlidingWindowScheduler(mockBridge);
+      await scheduler.schedule(item);
+      const shortened = nextConfiguredReminder({ ...series, rrule: 'FREQ=DAILY;COUNT=3' }, 5, start - day, 'UTC')!;
+      await scheduler.schedule(shortened);
+      expect(mockBridge.scheduleNative).toHaveBeenCalledTimes(2);
+      await scheduler.rebalance(start);
+      expect((await scheduler.getPending()).map(n => n.triggerTimestamp)).toEqual([later[0]]);
     });
 
     it('clears all events and native registrations upon cancelAll', async () => {
@@ -1159,5 +1300,3 @@ describe('Mobile Notification Engine (CP 5.3)', () => {
     });
   });
 });
-
-

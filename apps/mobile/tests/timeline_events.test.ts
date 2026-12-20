@@ -617,6 +617,7 @@ describe('Mobile BUG-04: Week, Day & Radial View All-Day Banner and Clipped Mult
     const weekCols = rootNode.querySelectorAll('.m-week-c');
     const thuBlocks = weekCols[3]!.querySelectorAll('.m-event-b');
     expect(thuBlocks).toHaveLength(3);
+    expect(weekCols[3]!.querySelector('.m-overlap-summary')?.textContent).toBe('3项');
     expect(weekCols[3]!.querySelector('[data-entity-id="wk-allday"]')).toBeNull();
 
     // Expanding Thursday cluster expands matching all-day cell and collapses siblings

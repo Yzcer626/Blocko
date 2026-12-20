@@ -281,3 +281,25 @@
       opacity: 0 !important;
       pointer-events: none !important;
     }
+.m-overlap-summary { display: none; }
+
+@media (max-width: 600px) {
+  .m-week-c:not(.day-expanded) .m-overlap-member { display: none; }
+  .m-week-c:not(.day-expanded) .m-overlap-summary {
+    position: absolute;
+    display: block;
+    left: 1px;
+    width: calc(100% - 2px);
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    background-color: var(--m-card, white);
+    color: var(--m-primary, #2563eb);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: pointer;
+    z-index: 2;
+  }
+}

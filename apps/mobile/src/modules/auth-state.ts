@@ -8,7 +8,7 @@ export interface UserProfile {
   createdAt: number;
 }
 
-export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'offline' | 'conflict';
 
 export interface AuthState {
   isAuthenticated: boolean;

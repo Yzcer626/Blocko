@@ -1,3 +1,6 @@
+import { COURSE_SETTINGS_KEY } from '@blocko/ui/courses';
+import { createClientOperationStore, commitStoredEventChanges } from '@blocko/ui';
+export { CalendarEditConflict } from '@blocko/ui';
 import {
   CalendarEvent,
   CalendarEventSchema,
@@ -12,6 +15,7 @@ export const STORAGE_KEY = 'blocko_mobile_events_v1';
 
 export const MOBILE_LOCAL_STORAGE_KEYS = [
   STORAGE_KEY,
+  COURSE_SETTINGS_KEY,
   'blocko_mobile_active_skin_id',
   'blocko_mobile_downloaded_skin_ids',
   'blocko_mobile_custom_skins',
@@ -19,7 +23,8 @@ export const MOBILE_LOCAL_STORAGE_KEYS = [
   'blocko_auth_token_v1',
   'blocko_auth_user_v1',
   'blocko_last_sync_v1',
-  'blocko_prompted_battery_exemption'
+  'blocko_prompted_battery_exemption',
+  'blocko_custom_api_base',
 ] as const;
 
 export function getDefaultSeedEvents(): CalendarEvent[] {
@@ -58,8 +63,16 @@ export function getDefaultSeedEvents(): CalendarEvent[] {
       reminders: [{ minutes_before: 10 }]
     }
   ];
-  saveStoredEvents(seed);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); }
+  catch (error) { console.warn('[EventStore] Cannot cache sample events', error); }
   return seed;
+}
+
+function sameStoredEvent(a: CalendarEvent | undefined, b: CalendarEvent): boolean {
+  if (!a) return false;
+  // IndexedDB keeps undefined optional fields that the JSON cache omits.
+  const keys = Object.keys({ ...a, ...b }) as (keyof CalendarEvent)[];
+  return keys.every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 }
 
 export function loadStoredEvents(): CalendarEvent[] {
@@ -70,15 +83,23 @@ export function loadStoredEvents(): CalendarEvent[] {
     if (Array.isArray(list)) {
       if (list.length === 0) return [];
       const validEvents: CalendarEvent[] = [];
+      let needsMigration = false;
       for (const item of list) {
         if (!item.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)) {
           item.id = generateUUID();
+          needsMigration = true;
         }
         const parseRes = CalendarEventSchema.safeParse(item);
-        if (parseRes.success) validEvents.push(parseRes.data);
+        if (parseRes.success) {
+          validEvents.push(parseRes.data);
+          if (!sameStoredEvent(item, parseRes.data)) needsMigration = true;
+        }
       }
       if (validEvents.length > 0) {
-        saveStoredEvents(validEvents);
+        if (needsMigration || validEvents.length !== list.length) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(validEvents)); }
+          catch (error) { console.warn('[EventStore] Cannot cache migrated events', error); }
+        }
         return validEvents;
       }
     }
@@ -103,6 +124,21 @@ export function saveStoredEvents(events: CalendarEvent[]) {
 
   // 3. Trigger cloud sync if authenticated
   syncManager.triggerSync();
+}
+
+export async function commitEventChanges(ctx: { events: CalendarEvent[] }, before: CalendarEvent[], after: CalendarEvent[],
+  validateCurrent?: (events: CalendarEvent[]) => boolean): Promise<void> {
+  await commitStoredEventChanges(STORAGE_KEY, edit => localDB.editEvents(edit), ctx, before, after, validateCurrent);
+  syncManager.triggerSync();
+}
+
+export function createOperationStore(ctx: { events: CalendarEvent[] }) {
+  return createClientOperationStore({
+    storageKey: STORAGE_KEY,
+    db: localDB,
+    ctx,
+    onCommitted: () => syncManager.triggerSync()
+  });
 }
 
 /**
@@ -130,13 +166,21 @@ export async function initStorageEngine(onEventsLoaded?: (events: CalendarEvent[
     await localDB.init();
     const idbEvents = await localDB.getAllEvents();
     if (idbEvents.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(idbEvents));
+      let cached: CalendarEvent[] = [];
+      try { cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { /* Replace unreadable cache. */ }
+      const cachedById = new Map(Array.isArray(cached) ? cached.map(event => [event?.id, event]) : []);
+      if (cachedById.size !== idbEvents.length || cached.length !== idbEvents.length ||
+          idbEvents.some(event => !sameStoredEvent(cachedById.get(event.id), event))) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(idbEvents));
+      }
       if (onEventsLoaded) onEventsLoaded(idbEvents);
     } else {
       // Migrate from localStorage to IndexedDB
       const migrated = await localDB.migrateFromLocalStorage(STORAGE_KEY);
-      if (migrated.length > 0 && onEventsLoaded) {
-        onEventsLoaded(migrated);
+      if (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) !== null) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); }
+        catch (error) { console.warn('[EventStore] Cannot cache migrated events', error); }
+        onEventsLoaded?.(migrated);
       }
     }
   } catch (err) {

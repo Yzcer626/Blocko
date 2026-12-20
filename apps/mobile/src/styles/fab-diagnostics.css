@@ -233,6 +233,9 @@
       flex-direction: column;
       gap: 5px;
     }
+    .m-diag-card[hidden] {
+      display: none;
+    }
     .m-diag-card-top {
       display: flex;
       align-items: center;

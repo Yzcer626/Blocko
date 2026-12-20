@@ -2,8 +2,9 @@ import { CalendarEvent } from '@blocko/core';
 
 export interface MobileModalController {
   openForDate: (dateKey: string, initialMinute?: number) => void;
-  openForEdit: (evt: CalendarEvent) => void;
-  close: (force?: boolean) => void;
+  openForEdit: (evt: CalendarEvent, onClose?: (saved?: CalendarEvent) => void) => void;
+  openForDraft: (draft: CalendarEvent, onClose?: (saved?: CalendarEvent) => void, manual?: boolean) => void;
+  close: (force?: boolean) => boolean;
   isOpen: () => boolean;
 }
 

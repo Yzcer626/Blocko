@@ -1,6 +1,6 @@
 import { getLunarDateInfo, getHolidayStatus } from '@blocko/core';
-import { CalendarAppContext, getEventsForDay, getCategoryColor } from '../calendar-state';
-import { MobileViewHandlers } from './shared';
+import { CalendarAppContext, getCategoryColor } from '../calendar-state';
+import { MobileViewHandlers, partitionDayTimelineEvents } from './shared';
 import { openMobilePreview } from './preview';
 
 export function renderAstrolabeAgendaCard(
@@ -45,7 +45,8 @@ export function renderAstrolabeAgendaCard(
     header.appendChild(subEl);
     cardEl.appendChild(header);
 
-    const evts = getEventsForDay(ctx.events, dateKey);
+    const { allDay, timed } = partitionDayTimelineEvents(dateKey, ctx.events);
+    const evts = [...allDay, ...timed];
     if (evts.length === 0) {
       const emptyEl = document.createElement('div');
       emptyEl.className = 'astrolabe-agenda-empty';
@@ -54,14 +55,14 @@ export function renderAstrolabeAgendaCard(
     } else {
       const listEl = document.createElement('div');
       listEl.className = 'astrolabe-agenda-list';
-      evts.forEach((evt) => {
+      evts.forEach(({ event: evt, occurrenceStart }) => {
         const itemEl = document.createElement('div');
         itemEl.className = 'astrolabe-agenda-item';
         const catColor = getCategoryColor(evt.category_id || 'work');
         itemEl.style.borderLeftColor = catColor.border;
 
-        const sD = new Date(evt.start_timestamp);
-        const eD = new Date(evt.end_timestamp);
+        const sD = new Date(occurrenceStart);
+        const eD = new Date(occurrenceStart + evt.end_timestamp - evt.start_timestamp);
         const sTime = evt.is_all_day ? '全天' : `${String(sD.getHours()).padStart(2, '0')}:${String(sD.getMinutes()).padStart(2, '0')}`;
         const eTime = evt.is_all_day ? '' : ` - ${String(eD.getHours()).padStart(2, '0')}:${String(eD.getMinutes()).padStart(2, '0')}`;
 
@@ -85,7 +86,7 @@ export function renderAstrolabeAgendaCard(
         itemEl.addEventListener('click', (e) => {
           e.stopPropagation();
           if (document.getElementById('blocko-global-preview-host')) {
-            openMobilePreview(ctx, { type: 'event', eventId: evt.id }, handlers);
+            openMobilePreview(ctx, { type: 'event', eventId: evt.id, occurrenceStart }, handlers);
           } else {
             handlers.onOpenEditModal(evt);
           }

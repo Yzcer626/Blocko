@@ -1,3 +1,4 @@
+import { appendSyncConflictPanels } from '@blocko/ui';
 import { authState, type AuthState } from '../auth-state';
 import { syncManager } from '../sync-manager';
 import { escapeHtml, formatLastSyncTime, getErrorMessage, maskPhone } from './helpers';
@@ -96,6 +97,9 @@ export function createUserMenu(options: UserMenuOptions) {
         <span>注销账号</span>
       </button>
     `;
+    appendSyncConflictPanels(actionsBox, syncManager.getConflicts(), resolution => {
+      void syncManager.sync(resolution);
+    });
   }
 
   function renderHeaderUser() {
@@ -127,7 +131,7 @@ export function createUserMenu(options: UserMenuOptions) {
         ? 'sync-dot-syncing'
         : state.syncStatus === 'synced'
           ? 'sync-dot-synced'
-          : state.syncStatus === 'error'
+          : state.syncStatus === 'error' || state.syncStatus === 'conflict'
             ? 'sync-dot-error'
             : 'sync-dot-offline';
 
@@ -136,9 +140,11 @@ export function createUserMenu(options: UserMenuOptions) {
         ? '正在同步...'
         : state.syncStatus === 'synced'
           ? '云端数据已同步'
-          : state.syncStatus === 'error'
-            ? '同步遇到问题，点击重试'
-            : '当前处于离线模式';
+          : state.syncStatus === 'conflict'
+            ? '有同步冲突，请选择版本'
+            : state.syncStatus === 'error'
+              ? '同步遇到问题，点击重试'
+              : '当前处于离线模式';
 
     const initial = state.user.nickname ? state.user.nickname.charAt(0).toUpperCase() : '时';
 

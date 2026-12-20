@@ -196,6 +196,22 @@ describe('Mobile Preview Callbacks & Recurring Month Expansion (BUG-02 & BUG-03)
     vi.restoreAllMocks();
   });
 
+  it('shows the chosen recurring instance without changing the stored series', () => {
+    const series = makeEvent({ rrule: 'FREQ=DAILY;COUNT=4' });
+    const saved = structuredClone(series);
+    const occurrenceStart = new Date(2026, 11, 12, 10).getTime();
+    const ctx: CalendarAppContext = {
+      currentYear: 2026, currentMonth: 12, currentDay: 12, currentView: 'month',
+      selectedDateKey: '2026-12-12', expandedWeekDayKey: null, editingEventId: null,
+      events: [series], activePreview: { type: 'event', eventId: series.id, occurrenceStart }
+    };
+    renderMobilePreviewHost(ctx, {
+      onSelectDate: vi.fn(), onOpenCreateModal: vi.fn(), onOpenEditModal: vi.fn(), onRefreshView: vi.fn()
+    });
+    expect(previewHost.querySelector('.preview-time-bar')?.getTextTree()).toContain('2026-12-12 10:00 - 11:00');
+    expect(ctx.events).toEqual([saved]);
+  });
+
   it('wires day preview onToggleStatus and event preview onPostpone with mobileScheduler sync and drawer re-render', () => {
     const cancelSpy = vi.spyOn(mobileScheduler, 'cancel').mockResolvedValue();
     const scheduleSpy = vi.spyOn(mobileScheduler, 'schedule').mockResolvedValue();

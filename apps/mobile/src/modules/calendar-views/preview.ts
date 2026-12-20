@@ -13,11 +13,13 @@ import {
   expandOccurrences
 } from '@blocko/core';
 import {
+  calendarTimezone,
   CalendarAppContext,
   ActivePreviewState
 } from '../calendar-state';
 import { saveStoredEvents } from '../event-store';
-import { mobileScheduler } from '../services';
+import { nextConfiguredReminder } from '../reminder-time';
+import { mobileScheduler, syncAllEventsToScheduler } from '../services';
 import { MobileViewHandlers, getActiveSkinManifest, toTemporalEntity } from './shared';
 
 let mobilePreviewOpenTimer: ReturnType<typeof setTimeout> | null = null;
@@ -109,13 +111,14 @@ function getMobilePreviewSpec(
 export function openMobilePreview(
   ctx: CalendarAppContext,
   preview: NonNullable<ActivePreviewState>,
-  handlers: MobileViewHandlers
+  handlers: MobileViewHandlers,
+  options?: { explicitNavigation: boolean }
 ) {
   const host = typeof document !== 'undefined' ? document.getElementById('blocko-global-preview-host') : null;
   if (!host) return;
   const manifest = getActiveSkinManifest(ctx);
   const cfg = getMobilePreviewSpec(manifest, ctx.currentView, preview.type);
-  if (cfg?.enabled === false) return;
+  if (cfg?.enabled === false && !options?.explicitNavigation) return;
 
   if (mobilePreviewOpenTimer) clearTimeout(mobilePreviewOpenTimer);
   if (mobilePreviewCloseTimer) clearTimeout(mobilePreviewCloseTimer);
@@ -182,7 +185,7 @@ function expandEventsInRange(
   for (const evt of events) {
     if (evt.is_deleted === 1) continue;
     try {
-      const occurrences = expandOccurrences(evt, windowStart, windowEnd);
+      const occurrences = expandOccurrences(evt, windowStart, windowEnd, calendarTimezone);
       for (const occ of occurrences) {
         expanded.push({
           event: evt,
@@ -216,46 +219,20 @@ function cancelEventReminders(evt: CalendarEvent) {
   }
 }
 
-function getNextReminderStartTimestamp(evt: CalendarEvent, now: number): number {
-  if (!evt.rrule || evt.start_timestamp > now) {
-    return evt.start_timestamp;
+function syncEventReminders(evt: CalendarEvent, allEvents: CalendarEvent[]) {
+  if (mobileScheduler.hasNativeQueue) {
+    void syncAllEventsToScheduler(allEvents);
+    return;
   }
-  try {
-    const upcoming = expandOccurrences(evt, now, now + 31 * 86_400_000);
-    if (upcoming.length > 0 && upcoming[0]) {
-      return upcoming[0].start_timestamp;
-    }
-  } catch {
-    // Fallback to base event start timestamp
-  }
-  return evt.start_timestamp;
-}
-
-function syncEventReminders(evt: CalendarEvent) {
   cancelEventReminders(evt);
   if (evt.is_deleted === 1 || evt.status !== 'CONFIRMED' || !evt.reminders || evt.reminders.length === 0) {
     return;
   }
   const now = Date.now();
-  const nextStart = getNextReminderStartTimestamp(evt, now);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   for (const r of evt.reminders) {
-    let triggerTime = nextStart - r.minutes_before * 60 * 1000;
-    if (triggerTime <= now && nextStart > now) {
-      triggerTime = nextStart;
-    }
-    if (triggerTime > now) {
-      mobileScheduler
-        .schedule({
-          id: `remind-${evt.id}-${r.minutes_before}`,
-          title: `日程提醒: ${evt.title}`,
-          body:
-            triggerTime === nextStart
-              ? '您的日程时间已到'
-              : `即将于 ${new Date(nextStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 开始`,
-          triggerTimestamp: triggerTime
-        })
-        .catch(() => {});
-    }
+    const next = nextConfiguredReminder(evt, r.minutes_before, now, timezone);
+    if (next) mobileScheduler.schedule(next).catch(() => {});
   }
 }
 
@@ -270,7 +247,7 @@ function toggleEventStatus(
   targetEvt.status = targetEvt.status === 'COMPLETED' ? 'CONFIRMED' : 'COMPLETED';
   targetEvt.updated_at = Date.now();
   saveStoredEvents(ctx.events);
-  syncEventReminders(targetEvt);
+  syncEventReminders(targetEvt, ctx.events);
   renderMobilePreviewHost(ctx, handlers);
   handlers.onRefreshView();
 }
@@ -291,7 +268,7 @@ function postponeEvent(
   targetEvt.end_timestamp = targetEvt.start_timestamp + duration;
   targetEvt.updated_at = Date.now();
   saveStoredEvents(ctx.events);
-  syncEventReminders(targetEvt);
+  syncEventReminders(targetEvt, ctx.events);
   renderMobilePreviewHost(ctx, handlers);
   handlers.onRefreshView();
 }
@@ -317,15 +294,18 @@ export function renderMobilePreviewHost(ctx: CalendarAppContext, handlers: Mobil
       retractMobilePreview(ctx, handlers, { immediate: true });
       return;
     }
-    const sDate = new Date(evt.start_timestamp);
-    const eDate = new Date(evt.end_timestamp);
+    const start = (evt.rrule && ctx.activePreview.occurrenceStart !== undefined)
+      ? ctx.activePreview.occurrenceStart : evt.start_timestamp;
+    const end = start + (evt.end_timestamp - evt.start_timestamp);
+    const sDate = new Date(start);
+    const eDate = new Date(end);
     const timeStr = evt.is_all_day
       ? `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} 全天`
       : `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')} ${String(sDate.getHours()).padStart(2, '0')}:${String(sDate.getMinutes()).padStart(2, '0')} - ${String(eDate.getHours()).padStart(2, '0')}:${String(eDate.getMinutes()).padStart(2, '0')}`;
 
     const slice: EventSlice = {
       slice_id: `${evt.id}_slice`,
-      entity: toTemporalEntity(evt),
+      entity: toTemporalEntity({ ...evt, start_timestamp: start, end_timestamp: end }),
       phase: 'single',
       is_main: true,
       tense: 'now',
@@ -352,9 +332,10 @@ export function renderMobilePreviewHost(ctx: CalendarAppContext, handlers: Mobil
         postponeEvent(ctx, clickedSlice.entity.id || evt.id, minutes, handlers);
       },
       onDelete: () => {
-        cancelEventReminders(evt);
         ctx.events = ctx.events.filter((x) => x.id !== evt.id);
         saveStoredEvents(ctx.events);
+        if (mobileScheduler.hasNativeQueue) void syncAllEventsToScheduler(ctx.events);
+        else cancelEventReminders(evt);
         retractMobilePreview(ctx, handlers);
       }
     });

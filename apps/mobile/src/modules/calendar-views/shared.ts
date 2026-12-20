@@ -9,6 +9,7 @@ import {
   expandOccurrences
 } from '@blocko/core';
 import {
+  calendarTimezone,
   CalendarAppContext,
   getCategoryColor,
   getWeekRange
@@ -92,6 +93,7 @@ export type TimelineSlicePhase = 'single' | 'start' | 'middle' | 'end';
 
 export interface TimelineTimedItem extends TimelineEventItem {
   event: CalendarEvent;
+  occurrenceStart: number;
   phase: TimelineSlicePhase;
   isMultiDay: boolean;
   isZeroDuration: boolean;
@@ -101,6 +103,7 @@ export interface TimelineAllDayItem {
   id: string;
   title: string;
   event: CalendarEvent;
+  occurrenceStart: number;
   phase: TimelineSlicePhase;
   isMultiDay: boolean;
   /** True when rendered in the all-day banner because a timed multi-day/24h event covers the entire day */
@@ -146,7 +149,7 @@ function resolveEventIntervalsForDay(
   const windowEnd = nextDayStart - 1;
 
   try {
-    const occurrences = expandOccurrences(evt, windowStart, windowEnd);
+    const occurrences = expandOccurrences(evt, windowStart, windowEnd, calendarTimezone);
     const seen = new Set<string>();
     const result: Array<{ start: number; end: number }> = [];
     for (const occ of occurrences) {
@@ -213,6 +216,7 @@ export function partitionDayTimelineEvents(
           id: evt.id,
           title: evt.title,
           event: evt,
+          occurrenceStart: evStart,
           phase,
           isMultiDay,
           isSpanBanner: !isExplicitAllDay
@@ -253,6 +257,7 @@ export function partitionDayTimelineEvents(
         startMinute: startMin,
         endMinute: endMin,
         event: evt,
+        occurrenceStart: evStart,
         phase,
         isMultiDay,
         isZeroDuration: isZeroOrNegative

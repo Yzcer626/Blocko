@@ -1,6 +1,8 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { CalendarEvent } from '@blocko/core';
+import { nextConfiguredReminder } from './reminder-time';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { NotificationItem } from '@blocko/pal';
-import { MobileSlidingWindowScheduler, type MobilePlatformBridge } from '../adapters/mobile-sliding-scheduler';
+import { MobileSlidingWindowScheduler, type NativeAlarmQueue } from '../adapters/mobile-sliding-scheduler';
 
 export interface DeviceBrandInfo {
   manufacturer: string;
@@ -15,6 +17,7 @@ export interface DeviceBrandInfo {
 export interface PermissionDiagnostics {
   notificationsEnabled: boolean;
   batteryOptimizationsIgnored: boolean;
+  backgroundRestricted?: boolean;
   canScheduleExactAlarms: boolean;
   pendingAlarmsCount: number;
   manufacturer: string;
@@ -23,8 +26,13 @@ export interface PermissionDiagnostics {
 }
 
 interface BlockoAlarmPlugin {
-  scheduleExactAlarm(options: { id: string; title: string; body: string; triggerTimestamp: number }): Promise<void>;
-  cancelAlarm(options: { id: string }): Promise<void>;
+  addListener(name: 'reminderOpened', handler: (target: { reminderId: string; triggerTimestamp: number }) => void): Promise<PluginListenerHandle>;
+  syncAlarms(options: {
+    alarms: Array<{ id: string; title: string; body: string; triggerTimestamp: number; following?: unknown[] | undefined }>;
+    cancelled: string[];
+    replace: boolean;
+  }): Promise<void>;
+  openExactAlarmSettings(): Promise<void>;
   checkNotificationPermission(): Promise<{ granted: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean; needsSettings?: boolean }>;
   openNotificationSettings(): Promise<void>;
@@ -36,6 +44,12 @@ interface BlockoAlarmPlugin {
 }
 
 export const BlockoAlarm = registerPlugin<BlockoAlarmPlugin>('BlockoAlarm');
+
+export function onReminderOpened(handler: (target: { reminderId: string; triggerTimestamp: number }) => void): void {
+  if (Capacitor.getPlatform() === 'android') {
+    void BlockoAlarm.addListener('reminderOpened', handler).catch(err => console.warn('无法接收提醒点击', err));
+  }
+}
 
 export async function ensureNotificationPermission(interactive = false): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return true;
@@ -154,11 +168,17 @@ export async function checkAndPromptRemindersExemptionIfNeeded(): Promise<void> 
   }
 
   try {
-    const isIgnored = await checkBatteryOptimizationStatus();
-    if (!isIgnored) {
+    const diag = await getPermissionDiagnostics();
+    if (!diag.notificationsEnabled) return;
+    if (!diag.canScheduleExactAlarms) {
+      localStorage.setItem(HAS_PROMPTED_EXEMPTION_KEY, '1');
+      if (confirm('当前未允许「闹钟和提醒」，系统可能延迟提醒。是否前往设置开启精确提醒？')) {
+        await BlockoAlarm.openExactAlarmSettings();
+      }
+    } else if (!diag.batteryOptimizationsIgnored || diag.backgroundRestricted) {
       localStorage.setItem(HAS_PROMPTED_EXEMPTION_KEY, '1');
       const confirmExemption = confirm(
-        '【日程到期必达保障】\n为了确保在应用划掉关闭、锁屏待机或极度省电状态下依然能够准时唤醒硬件响铃提醒，建议允许忽略系统电池优化。\n\n是否立即一键开启？'
+        '【后台提醒】\n省电策略可能延迟提醒，部分手机还需在系统设置中允许自启动。\n\n是否查看电池优化设置？'
       );
       if (confirmExemption) {
         await requestBatteryOptimizationExemption();
@@ -178,63 +198,50 @@ export async function initNotificationSystem(): Promise<void> {
   }
 }
 
-const nativeBridge: MobilePlatformBridge = {
-  async scheduleNative(item: NotificationItem): Promise<void> {
-    console.log('[services.ts] scheduleNative called:', item.id, item.title, new Date(item.triggerTimestamp).toLocaleString());
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await BlockoAlarm.scheduleExactAlarm({
-          id: item.id,
-          title: item.title,
-          body: item.body,
-          triggerTimestamp: item.triggerTimestamp
-        });
-        console.log('[services.ts] BlockoAlarm.scheduleExactAlarm resolved for:', item.id);
-      } catch (err) {
-        console.warn('[BlockoAlarm] schedule failed:', err);
-      }
-    }
-  },
-
-  async cancelNative(id: string): Promise<void> {
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await BlockoAlarm.cancelAlarm({ id });
-      } catch {
-        // Ignore
-      }
-    }
-  },
-
-  async cancelAllNative(): Promise<void> {
-    // Cancelled per item
+const androidQueue: NativeAlarmQueue = {
+  syncNative(items, cancelled, replace) {
+    return BlockoAlarm.syncAlarms({
+      alarms: items.map(({ id, title, body, triggerTimestamp, extra }) => ({
+        id, title, body, triggerTimestamp,
+        following: Array.isArray(extra?.following) ? extra.following : undefined
+      })),
+      cancelled,
+      replace
+    });
   }
 };
 
-export const mobileScheduler = new MobileSlidingWindowScheduler(nativeBridge);
+export const mobileScheduler = new MobileSlidingWindowScheduler(
+  Capacitor.getPlatform() === 'android' ? androidQueue : undefined
+);
 
-export function syncAllEventsToScheduler(events: { id: string; title: string; start_timestamp: number; is_deleted?: number; reminders?: { minutes_before: number }[] }[]) {
-  const now = Date.now();
+export async function syncAllEventsToScheduler(events: CalendarEvent[], scheduler = mobileScheduler): Promise<boolean> {
+  try {
+    await restoreReminders(events, scheduler);
+    return true;
+  } catch (err) {
+    console.warn('[MobileScheduler] restore failed:', err);
+    return false;
+  }
+}
+
+function restoreReminders(events: CalendarEvent[], scheduler: MobileSlidingWindowScheduler): Promise<void> {
+  const notifications: NotificationItem[] = [];
+  const inactiveIds: string[] = [];
+  // Keep recent candidates in Android snapshots only. AlarmQueue checks the durable
+  // timeline before recovering anything elapsed, including a tick racing this refresh.
+  const now = Date.now() - (scheduler.hasNativeQueue ? 60 * 60 * 1000 : 0);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   for (const evt of events) {
-    if (evt.is_deleted) continue;
-    if (evt.reminders && evt.reminders.length > 0) {
-      for (const r of evt.reminders) {
-        let triggerTime = evt.start_timestamp - r.minutes_before * 60 * 1000;
-        // 如果提前提醒时刻已落在过去，但事件本身还在未来，自动以事件开始时间触发，确保不错过提醒
-        if (triggerTime <= now && evt.start_timestamp > now) {
-          triggerTime = evt.start_timestamp;
-        }
-        if (triggerTime > now) {
-          mobileScheduler.schedule({
-            id: `remind-${evt.id}-${r.minutes_before}`,
-            title: `日程提醒: ${evt.title}`,
-            body: triggerTime === evt.start_timestamp
-              ? '您的日程时间已到'
-              : `即将于 ${new Date(evt.start_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 开始`,
-            triggerTimestamp: triggerTime
-          }).catch(() => {});
-        }
-      }
+    if (evt.is_deleted || evt.status === 'CANCELLED' || evt.status === 'COMPLETED') {
+      inactiveIds.push('remind-' + evt.id, ...evt.reminders.map(r => 'remind-' + evt.id + '-' + r.minutes_before));
+      continue;
+    }
+    for (const reminder of evt.reminders) {
+      const next = nextConfiguredReminder(evt, reminder.minutes_before, now, timezone);
+      if (next) notifications.push(next);
+      else if (evt.rrule || evt.start_timestamp > now) inactiveIds.push(`remind-${evt.id}-${reminder.minutes_before}`);
     }
   }
+  return scheduler.restore(notifications, inactiveIds);
 }

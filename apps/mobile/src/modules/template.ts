@@ -6,6 +6,7 @@ export const MOBILE_TEMPLATE_HTML = `
             <span id="m-period-label" class="m-month-text"></span>
           </div>
           <div class="m-bar-right">
+            <button type="button" id="m-btn-course" class="m-btn" aria-label="课程排课">课程</button>
             <button id="m-btn-skin" class="m-btn m-btn-circle" title="皮肤商店与外观">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
             </button>
@@ -302,6 +303,8 @@ export const MOBILE_TEMPLATE_HTML = `
               ></textarea>
             </section>
 
+            <div id="m-event-conflict-banner" class="m-event-conflict-banner" role="alert" style="display: none;"></div>
+
             <!-- 6. Delete Action (shown in edit mode) -->
             <div class="m-editor-danger-zone">
               <button type="button" id="m-btn-delete" class="m-page-btn-delete" style="display: none;">
@@ -378,7 +381,7 @@ export const MOBILE_TEMPLATE_HTML = `
                 <span id="m-diag-device-badge" class="m-diag-badge">检测中...</span>
               </div>
               <p class="m-diag-intro">
-                为确保多任务划掉、锁屏待机或断网时系统硬件闹钟依然准时唤醒，请确认以下关键权限：
+                提醒由手机系统调度，不需要保持应用打开。若系统强行停止应用、限制后台运行或禁止自启动，提醒可能延迟或漏发。强行停止后请重新打开时块。
               </p>
 
               <!-- Diagnostic Item 1: 系统通知权限 -->
@@ -390,9 +393,23 @@ export const MOBILE_TEMPLATE_HTML = `
                   </div>
                   <span class="m-diag-status-text" id="status-perm-notify">检测中</span>
                 </div>
-                <div class="m-diag-card-desc">到期弹出系统横幅、通知栏横幅和锁屏声音震动</div>
+                <div class="m-diag-card-desc">请同时开启应用通知和「日程提醒通知」类别，声音和锁屏显示受系统设置影响。</div>
                 <div class="m-diag-card-act">
                   <button type="button" id="btn-fix-perm-notify" class="m-diag-btn">去开启通知</button>
+                </div>
+              </div>
+
+              <div class="m-diag-card" id="card-perm-exact" hidden>
+                <div class="m-diag-card-top">
+                  <div class="m-diag-card-label">
+                    <span class="m-diag-status-dot" id="dot-perm-exact"></span>
+                    <span class="m-diag-item-name">精确提醒</span>
+                  </div>
+                  <span class="m-diag-status-text" id="status-perm-exact">检测中</span>
+                </div>
+                <div class="m-diag-card-desc">未允许「闹钟和提醒」时仍会安排提醒，但系统可能延迟送达。</div>
+                <div class="m-diag-card-act">
+                  <button type="button" id="btn-fix-perm-exact" class="m-diag-btn">去开启精确提醒</button>
                 </div>
               </div>
 
@@ -401,13 +418,13 @@ export const MOBILE_TEMPLATE_HTML = `
                 <div class="m-diag-card-top">
                   <div class="m-diag-card-label">
                     <span class="m-diag-status-dot" id="dot-perm-battery"></span>
-                    <span class="m-diag-item-name">忽略电池优化 (白名单)</span>
+                    <span class="m-diag-item-name">后台电池策略</span>
                   </div>
                   <span class="m-diag-status-text" id="status-perm-battery">检测中</span>
                 </div>
-                <div class="m-diag-card-desc">穿透 Android 原生 Doze 深度休眠，保障待机准时响铃</div>
+                <div class="m-diag-card-desc">如锁屏或重启后收不到提醒，请检查是否限制了时块的后台活动。</div>
                 <div class="m-diag-card-act">
-                  <button type="button" id="btn-fix-perm-battery" class="m-diag-btn">一键申请加白</button>
+                  <button type="button" id="btn-fix-perm-battery" class="m-diag-btn">查看电池设置</button>
                 </div>
               </div>
 
@@ -416,12 +433,12 @@ export const MOBILE_TEMPLATE_HTML = `
                 <div class="m-diag-card-top">
                   <div class="m-diag-card-label">
                     <span class="m-diag-status-dot" id="dot-perm-autostart"></span>
-                    <span class="m-diag-item-name">厂商自启动与后台驻留</span>
+                    <span class="m-diag-item-name">厂商自启动与后台活动</span>
                   </div>
                   <span class="m-diag-status-text" id="status-perm-autostart">需确认</span>
                 </div>
                 <div class="m-diag-card-desc" id="desc-perm-autostart">
-                  识别手机品牌，防止从多任务卡片划掉后被系统强行终止。
+                  请检查系统是否允许时块在重启后接收提醒。
                 </div>
                 <div class="m-diag-card-act">
                   <button type="button" id="btn-fix-perm-autostart" class="m-diag-btn m-diag-btn-primary">前往自启动管理</button>
@@ -433,12 +450,12 @@ export const MOBILE_TEMPLATE_HTML = `
                 <div class="m-diag-card-top">
                   <div class="m-diag-card-label">
                     <span class="m-diag-status-dot ok" id="dot-perm-rtc"></span>
-                    <span class="m-diag-item-name">本地硬件 RTC 调度</span>
+                    <span class="m-diag-item-name">本机提醒队列</span>
                   </div>
-                  <span class="m-diag-status-text" id="status-perm-rtc">0 个待响闹钟</span>
+                  <span class="m-diag-status-text" id="status-perm-rtc">检测中</span>
                 </div>
                 <div class="m-diag-card-desc">
-                  绑定系统底层硬件芯片与关机自愈服务，不常驻后台，零额外电量消耗。
+                  重启后自动恢复，首次解锁前仅显示通用提示。恢复时可补发最近 1 小时内的未送达提醒。重复日程每档预排最多 60 次，请定期打开应用续排。
                 </div>
                 <div class="m-diag-card-act">
                   <button type="button" id="btn-resync-alarms" class="m-diag-btn">重新校准所有提醒</button>
@@ -448,14 +465,16 @@ export const MOBILE_TEMPLATE_HTML = `
 
             <div style="border-top: 1px solid var(--card-border, rgba(0,0,0,0.06)); margin: 4px 0;"></div>
 
+
             <div class="form-group">
-              <label>数据备份与导出</label>
+              <label>日程备份与导出</label>
+              <small>JSON 可在时块 Web 或 Windows 端恢复日程，包括起止时间、提醒及重复例外。ICS 供其他日历导入日程和提醒。应用偏好留在本机。</small>
               <div style="display: flex; gap: 10px; margin-top: 4px;">
                 <button type="button" id="btn-export-ics" class="btn btn-ghost" style="flex: 1;">
-                  导出标准 .ics (Apple/Google 日历)
+                  导出 ICS（其他日历）
                 </button>
                 <button type="button" id="btn-export-json" class="btn btn-ghost" style="flex: 1;">
-                  导出全量 JSON 数据
+                  导出 JSON 日程备份
                 </button>
               </div>
             </div>

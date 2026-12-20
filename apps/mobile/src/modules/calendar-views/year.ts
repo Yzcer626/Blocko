@@ -1,4 +1,4 @@
-import type { MonthMatrixCell } from '@blocko/ui';
+import { enableMiniMonthKeyboard, type MonthMatrixCell } from '@blocko/ui';
 import { CalendarAppContext, CalendarViewType, getEventsForDay } from '../calendar-state';
 import { MobileViewHandlers, getActiveSkinManifest, isRadialRingSkin } from './shared';
 import { getMonthMatrix } from './month-matrix';
@@ -34,7 +34,8 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
     card.className = `m-year-card blocko-month-cluster ${isCurrentMonth ? 'current-month' : ''}`;
     card.setAttribute('data-month', String(m));
 
-    const headerDiv = document.createElement('div');
+    const headerDiv = document.createElement('button');
+    headerDiv.type = 'button';
     headerDiv.className = 'm-year-h';
     headerDiv.textContent = `${m}月`;
     const wdDiv = document.createElement('div');
@@ -82,7 +83,16 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
       // Use getMonthMatrix so months with 5 weeks only render 5 rows without empty trailing rows
       const cells = getMonthMatrix(ctx.currentYear, m);
       cells.forEach((cell: MonthMatrixCell) => {
-        const miniDay = document.createElement('div');
+        const miniDay = document.createElement('button');
+        miniDay.type = 'button';
+        miniDay.setAttribute('aria-label', cell.dateKey);
+        miniDay.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (ctx.activePreview) retractMobilePreview(ctx, handlers, { immediate: true });
+          handlers.onSelectDate(cell.dateKey, cell.year, cell.month, cell.day);
+          ctx.currentView = 'day';
+          handlers.onRefreshView();
+        });
         const hasEvents = cell.isCurrentMonth && getEventsForDay(ctx.events, cell.dateKey).length > 0;
         const isToday = cell.dateKey === todayStr;
 
@@ -90,6 +100,8 @@ export function renderYearView(ctx: CalendarAppContext, handlers: MobileViewHand
         miniDay.textContent = String(cell.day);
         miniGrid.appendChild(miniDay);
       });
+      const selectedDay = cells.findIndex((cell) => cell.isCurrentMonth && cell.dateKey === ctx.selectedDateKey);
+      enableMiniMonthKeyboard(miniGrid, selectedDay >= 0 ? selectedDay : cells.findIndex((cell) => cell.isCurrentMonth));
     }
 
     container.appendChild(card);

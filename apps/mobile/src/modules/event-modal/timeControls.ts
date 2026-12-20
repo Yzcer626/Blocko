@@ -116,7 +116,9 @@ export function createTimeControls(opts: TimeControlsOptions) {
     if (!allDayCheckbox.checked && lastDurationMinutes > 0) {
       setEndMillis(getStartMillis() + lastDurationMinutes * 60 * 1000);
     } else {
-      endDateInput.value = startDateInput.value;
+      if (!endDateInput.value || endDateInput.value < startDateInput.value) {
+        endDateInput.value = startDateInput.value;
+      }
       updateDurationDisplay();
     }
   });

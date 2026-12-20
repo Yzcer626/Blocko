@@ -180,7 +180,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
           e.stopPropagation();
           handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
           if (document.getElementById('blocko-global-preview-host')) {
-            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id }, handlers);
+            openMobilePreview(ctx, { type: 'event', eventId: adItem.event.id, occurrenceStart: adItem.occurrenceStart }, handlers);
           } else {
             handlers.onOpenEditModal(adItem.event);
           }
@@ -236,6 +236,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       colEl.appendChild(nowLine);
     }
 
+    const overlaps = new Map<string, ColumnAllocatedItem[]>();
     allocated.forEach((item) => {
       const timedMeta = item as ColumnAllocatedItem & Partial<TimelineTimedItem>;
       const evtRaw = timedMeta.event ?? dayEvts.find((x) => x.id === item.id);
@@ -291,6 +292,12 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
       }
 
       evtBlock.className = blockClasses;
+      if (item.totalColumns > 1 && item.clusterId) {
+        const group = overlaps.get(item.clusterId) ?? [];
+        group.push(item);
+        overlaps.set(item.clusterId, group);
+        evtBlock.classList.add('m-overlap-member');
+      }
       if (isMultiDay) {
         evtBlock.setAttribute('data-multiday-phase', phase);
       }
@@ -343,7 +350,7 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
         } else {
           handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
           if (document.getElementById('blocko-global-preview-host')) {
-            openMobilePreview(ctx, { type: 'event', eventId: item.id }, handlers);
+            openMobilePreview(ctx, { type: 'event', eventId: item.id, occurrenceStart: timedMeta.occurrenceStart }, handlers);
           } else if (evtRaw) {
             handlers.onOpenEditModal(evtRaw);
           }
@@ -352,6 +359,24 @@ export function renderWeekView(ctx: CalendarAppContext, handlers: MobileViewHand
 
       colEl.appendChild(evtBlock);
     });
+
+    for (const group of overlaps.values()) {
+      const start = Math.min(...group.map((item) => item.startMinute));
+      const end = Math.max(...group.map((item) => item.endMinute));
+      const summary = document.createElement('button');
+      summary.type = 'button';
+      summary.className = 'm-overlap-summary';
+      summary.style.top = `${TIMELINE_PAD_TOP + start * 48 / 60}px`;
+      summary.style.height = `${Math.max(24, (end - start) * 48 / 60)}px`;
+      summary.textContent = `${group.length}项`;
+      summary.setAttribute('aria-label', `${dKey} ${formatMinutesToTime(start)} 至 ${formatMinutesToTime(end)} 有 ${group.length} 项重叠日程，查看当天安排`);
+      summary.addEventListener('click', (event) => {
+        event.stopPropagation();
+        handlers.onSelectDate(dKey, dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+        openMobilePreview(ctx, { type: 'day', dateKey: dKey }, handlers);
+      });
+      colEl.appendChild(summary);
+    }
 
     attachClusterHoverListeners(colEl, crowdedBlocks);
 
