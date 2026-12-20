@@ -1,11 +1,15 @@
 import type { IStorageDriver } from '@blocko/pal';
 import type { CalendarEvent, Reminder } from '../models/event';
+import { expandOccurrences } from '../rrule/expander';
 
 export interface EventFilter {
   start_timestamp?: number;
   end_timestamp?: number;
   category_id?: string;
   include_deleted?: boolean;
+  keyword?: string;
+  exclude_cancelled?: boolean;
+  expand_rrule?: boolean;
 }
 
 interface EventRow {
@@ -16,6 +20,7 @@ interface EventRow {
   end_timestamp: number;
   is_all_day: number;
   rrule: string | null;
+  recurrence: string | null;
   category_id: string;
   status: string;
   created_at: number;
@@ -46,8 +51,8 @@ export class EventRepository {
       const sql = `
         INSERT INTO events (
           id, title, notes, start_timestamp, end_timestamp, 
-          is_all_day, rrule, category_id, status, created_at, updated_at, is_deleted
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          is_all_day, rrule, recurrence, category_id, status, created_at, updated_at, is_deleted
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           title = excluded.title,
           notes = excluded.notes,
@@ -55,6 +60,7 @@ export class EventRepository {
           end_timestamp = excluded.end_timestamp,
           is_all_day = excluded.is_all_day,
           rrule = excluded.rrule,
+          recurrence = excluded.recurrence,
           category_id = excluded.category_id,
           status = excluded.status,
           updated_at = excluded.updated_at,
@@ -69,6 +75,7 @@ export class EventRepository {
         event.end_timestamp,
         event.is_all_day ? 1 : 0,
         event.rrule ?? null,
+        event.recurrence ? JSON.stringify(event.recurrence) : null,
         event.category_id,
         event.status,
         event.created_at,
@@ -119,13 +126,29 @@ export class EventRepository {
       conditions.push('is_deleted = 0');
     }
 
+    if (filter.exclude_cancelled) {
+      conditions.push("status != 'CANCELLED'");
+    }
+
     if (filter.category_id) {
       conditions.push('category_id = ?');
       params.push(filter.category_id);
     }
 
+    const keyword = filter.keyword?.trim();
+    if (keyword) {
+      const escaped = keyword.replace(/[\\%_]/g, '\\$&');
+      const pattern = `%${escaped}%`;
+      conditions.push("(title LIKE ? ESCAPE '\\' OR COALESCE(notes, '') LIKE ? ESCAPE '\\')");
+      params.push(pattern, pattern);
+    }
+
     if (filter.start_timestamp !== undefined) {
-      conditions.push('end_timestamp >= ?');
+      if (filter.expand_rrule) {
+        conditions.push("(end_timestamp >= ? OR (rrule IS NOT NULL AND rrule != ''))");
+      } else {
+        conditions.push('end_timestamp >= ?');
+      }
       params.push(filter.start_timestamp);
     }
 
@@ -142,6 +165,29 @@ export class EventRepository {
     for (const row of rows) {
       const reminders = await this.getRemindersForEvent(row.id);
       results.push(this.rowToEvent(row, reminders));
+    }
+
+    if (
+      filter.expand_rrule &&
+      filter.start_timestamp !== undefined &&
+      filter.end_timestamp !== undefined
+    ) {
+      if (filter.start_timestamp > filter.end_timestamp) {
+        return [];
+      }
+      const expanded: CalendarEvent[] = [];
+      for (const ev of results) {
+        const occs = expandOccurrences(ev, filter.start_timestamp, filter.end_timestamp);
+        for (const occ of occs) {
+          expanded.push({
+            ...ev,
+            start_timestamp: occ.start_timestamp,
+            end_timestamp: occ.end_timestamp
+          });
+        }
+      }
+      expanded.sort((a, b) => a.start_timestamp - b.start_timestamp);
+      return expanded;
     }
 
     return results;
@@ -208,6 +254,7 @@ export class EventRepository {
       end_timestamp: row.end_timestamp,
       is_all_day: row.is_all_day === 1,
       rrule: row.rrule ?? undefined,
+      ...(row.recurrence && { recurrence: JSON.parse(row.recurrence) }),
       category_id: row.category_id,
       status: row.status as CalendarEvent['status'],
       reminders,

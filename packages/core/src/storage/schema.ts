@@ -73,4 +73,8 @@ export const INITIAL_SCHEMA_MIGRATION: Migration = {
   ]
 };
 
-export const ALL_MIGRATIONS: Migration[] = [INITIAL_SCHEMA_MIGRATION];
+export const ALL_MIGRATIONS: Migration[] = [INITIAL_SCHEMA_MIGRATION, {
+  version: 2,
+  description: 'Persist per-occurrence calendar changes',
+  up: ['ALTER TABLE events ADD COLUMN recurrence TEXT;']
+}];

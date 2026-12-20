@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { BetterSqliteDriver } from './betterSqliteDriver';
 import { MigrationRunner } from '../src/storage/migration';
-import { ALL_MIGRATIONS } from '../src/storage/schema';
+import { ALL_MIGRATIONS, INITIAL_SCHEMA_MIGRATION } from '../src/storage/schema';
 import { EventRepository } from '../src/storage/eventRepository';
 import type { CalendarEvent } from '../src/models/event';
 
@@ -22,19 +22,19 @@ describe('Storage Engine & PAL - Module 3 Quality Gate Tests', () => {
   });
 
   describe('CP 3.2 数据库 Schema 与平滑迁移', () => {
-    it('DDL 建表与版本追踪: 初始化后 PRAGMA user_version 为 1', async () => {
+    it('DDL 建表与版本追踪: 初始化后 PRAGMA user_version 对应最新迁移', async () => {
       const initialVersion = await runner.getCurrentVersion();
       expect(initialVersion).toBe(0);
 
       const newVersion = await runner.runMigrations(ALL_MIGRATIONS);
-      expect(newVersion).toBe(1);
+      expect(newVersion).toBe(ALL_MIGRATIONS.at(-1)!.version);
 
       const checkedVersion = await runner.getCurrentVersion();
-      expect(checkedVersion).toBe(1);
+      expect(checkedVersion).toBe(newVersion);
     });
 
     it('模拟多版本增量升级 (V1 -> V2 -> V3)', async () => {
-      await runner.runMigrations(ALL_MIGRATIONS); // V1
+      await runner.runMigrations([INITIAL_SCHEMA_MIGRATION]); // V1
 
       const v2Migration = {
         version: 2,
@@ -49,7 +49,7 @@ describe('Storage Engine & PAL - Module 3 Quality Gate Tests', () => {
       };
 
       const finalVersion = await runner.runMigrations([
-        ...ALL_MIGRATIONS,
+        INITIAL_SCHEMA_MIGRATION,
         v2Migration,
         v3Migration
       ]);
@@ -65,7 +65,7 @@ describe('Storage Engine & PAL - Module 3 Quality Gate Tests', () => {
     });
 
     it('迁移失败事务自动回滚与版本号保持不变', async () => {
-      await runner.runMigrations(ALL_MIGRATIONS); // V1
+      await runner.runMigrations([INITIAL_SCHEMA_MIGRATION]); // V1
 
       const brokenMigration = {
         version: 2,
@@ -76,7 +76,7 @@ describe('Storage Engine & PAL - Module 3 Quality Gate Tests', () => {
         ]
       };
 
-      await expect(runner.runMigrations([...ALL_MIGRATIONS, brokenMigration])).rejects.toThrow();
+      await expect(runner.runMigrations([INITIAL_SCHEMA_MIGRATION, brokenMigration])).rejects.toThrow();
 
       // user_version must remain 1
       expect(await runner.getCurrentVersion()).toBe(1);
@@ -113,6 +113,15 @@ describe('Storage Engine & PAL - Module 3 Quality Gate Tests', () => {
       updated_at: 1774100000000,
       is_deleted: 0
     };
+
+    it('keeps an excluded occurrence after a database round trip', async () => {
+      const start = mockEvent.start_timestamp;
+      const recurrence = { excluded_starts: [start] };
+      await repo.upsert({ ...mockEvent, rrule: 'FREQ=DAILY', recurrence });
+      expect((await repo.findById(mockEvent.id))?.recurrence).toEqual(recurrence);
+      const occurrences = await repo.find({ start_timestamp: start, end_timestamp: start + 86400000, expand_rrule: true });
+      expect(occurrences.map(e => e.start_timestamp)).toEqual([start + 86400000]);
+    });
 
     it('事件插入与外键级联关联提醒', async () => {
       await repo.upsert(mockEvent);

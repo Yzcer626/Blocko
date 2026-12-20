@@ -20,9 +20,9 @@ export const CalendarEventSchema = z.object({
   id: z.string().uuid(),
   title: z
     .string()
+    .trim()
     .min(1, '标题不能为空')
-    .max(100, '标题不能超过100字符')
-    .transform(val => val.trim()),
+    .max(100, '标题不能超过100字符'),
   notes: z
     .string()
     .max(2000, '备注不能超过2000字符')
@@ -31,6 +31,12 @@ export const CalendarEventSchema = z.object({
   end_timestamp: z.number().int().positive(),
   is_all_day: z.boolean().default(false),
   rrule: z.string().optional(),
+  recurrence: z.object({
+    excluded_starts: z.array(z.number().int().positive()).optional(),
+    predecessor_id: z.string().uuid().optional(),
+    parent_id: z.string().uuid().optional(),
+    original_start: z.number().int().positive().optional()
+  }).optional(),
   reminders: z.array(ReminderSchema).default([]),
   category_id: z.string().min(1),
   status: EventStatusSchema.default('CONFIRMED'),

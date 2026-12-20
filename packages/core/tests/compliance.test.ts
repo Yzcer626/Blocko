@@ -55,6 +55,97 @@ describe('CP 8.1 GDPR Data Sovereignty, Portability & Remote Config', () => {
       expect(parsed.events[0].id).toBe('ev-1111-2222-3333-4444');
       expect(parsed.exportedAt).toBeDefined();
     });
+
+    it('exports a moved occurrence under its series UID and excludes only skipped dates', () => {
+      const moved = Date.UTC(2026, 11, 10, 6);
+      const skipped = Date.UTC(2026, 11, 17, 6);
+      const series = { ...mockEvents[0]!, start_timestamp: Date.UTC(2026, 11, 3, 6),
+        end_timestamp: Date.UTC(2026, 11, 3, 7), rrule: 'FREQ=WEEKLY',
+        recurrence: { excluded_starts: [moved, skipped] } };
+      const child = { ...series, id: 'guest-session', rrule: undefined,
+        start_timestamp: Date.UTC(2026, 11, 11, 8, 20), end_timestamp: Date.UTC(2026, 11, 11, 9, 20),
+        recurrence: { parent_id: series.id, original_start: moved } };
+      const deleted = { ...child, id: 'skipped-session', is_deleted: 1 as const,
+        recurrence: { parent_id: series.id, original_start: skipped } };
+
+      const lines = CalendarExporter.exportToIcs([child, deleted, series]).split('\r\n');
+      expect(lines.filter(line => line.startsWith('UID:'))).toEqual([`UID:${series.id}`, `UID:${series.id}`]);
+      expect(lines.filter(line => line.startsWith('RECURRENCE-ID:'))).toEqual(['RECURRENCE-ID:20261210T060000Z']);
+      expect(lines).toContain('DTSTART:20261211T082000Z');
+      expect(lines).toContain('DTEND:20261211T092000Z');
+      expect(lines.filter(line => line.startsWith('EXDATE:'))).toEqual(['EXDATE:20261217T060000Z']);
+    });
+
+    it('keeps independent UIDs for missing, deleted or nonrecurring parents and unusable original starts', () => {
+      const series = mockEvents[0]!;
+      const ordinary = { ...series, id: 'ordinary', rrule: undefined };
+      const deleted = { ...series, id: 'removed', is_deleted: 1 as const };
+      const child = { ...ordinary, id: 'orphan', recurrence: { parent_id: 'missing', original_start: series.start_timestamp } };
+      const events = [series, ordinary, deleted, child,
+        { ...child, id: 'deleted-parent', recurrence: { ...child.recurrence, parent_id: deleted.id } },
+        { ...child, id: 'ordinary-parent', recurrence: { ...child.recurrence, parent_id: ordinary.id } },
+        { ...child, id: 'missing-start', recurrence: { parent_id: series.id } },
+        { ...child, id: 'invalid-start', recurrence: { parent_id: series.id, original_start: 1e20 } }];
+
+      const lines = CalendarExporter.exportToIcs(events).split('\r\n');
+      expect(lines.filter(line => line.startsWith('UID:'))).toEqual(
+        events.filter(event => !event.is_deleted).map(event => `UID:${event.id}`));
+      expect(lines.some(line => line.startsWith('RECURRENCE-ID:'))).toBe(false);
+    });
+
+    it('exports one wall-clock zone for the rule, skip and moved instance across New York DST', () => {
+      const start = Date.parse('2026-03-05T14:30Z');
+      const skipped = Date.parse('2026-03-19T13:30Z');
+      const moved = Date.parse('2026-03-26T13:30Z');
+      const series = { ...mockEvents[0]!, start_timestamp: start, end_timestamp: start + 3600000,
+        rrule: 'FREQ=WEEKLY;UNTIL=20260409T093000', recurrence: { excluded_starts: [skipped, moved] } };
+      const actual = Date.parse('2026-03-27T15:15Z');
+      const child = { ...series, id: 'override', rrule: undefined, start_timestamp: actual, end_timestamp: actual + 3600000,
+        recurrence: { parent_id: series.id, original_start: moved } };
+      const rows = [child, series];
+      const lines = CalendarExporter.exportToIcs(rows, 'America/New_York').split('\r\n');
+      expect(lines.filter(line => line === 'BEGIN:VTIMEZONE')).toHaveLength(1);
+      expect(lines).toContain('TZID:America/New_York');
+      expect(lines).toContain('BEGIN:DAYLIGHT');
+      expect(lines.filter(line => line === 'UID:' + series.id)).toHaveLength(2);
+      expect(lines).toContain('DTSTART;TZID=America/New_York:20260305T093000');
+      expect(lines).toContain('EXDATE;TZID=America/New_York:20260319T093000');
+      expect(lines).toContain('RECURRENCE-ID;TZID=America/New_York:20260326T093000');
+      expect(lines).toContain('DTSTART;TZID=America/New_York:20260327T111500');
+      expect(lines).toContain('DTEND;TZID=America/New_York:20260327T121500');
+      expect(lines).toContain('RRULE:FREQ=WEEKLY;UNTIL=20260409T133000Z');
+      expect(CalendarExporter.exportToIcs(rows, 'Invalid/Source')).toBe(CalendarExporter.exportToIcs(rows));
+      expect(CalendarExporter.exportToIcs(rows, 'UTC')).not.toContain('BEGIN:VTIMEZONE');
+    });
+
+    it('retains local weekdays across the UTC date boundary and normalizes legacy all-numeric cutoffs', () => {
+      const start = Date.parse('2026-09-24T00:15:00+12:45');
+      const series = { ...mockEvents[0]!, start_timestamp: start, end_timestamp: start + 3600000,
+        rrule: 'FREQ=WEEKLY;BYDAY=TH;UNTIL=20261015' };
+      const lines = CalendarExporter.exportToIcs([series], 'Pacific/Chatham').split('\r\n');
+      expect(lines).toContain('DTSTART;TZID=Pacific/Chatham:20260924T001500');
+      expect(lines).toContain('RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20261014T101500Z');
+      expect(CalendarExporter.exportToIcs([{ ...series, rrule: undefined }], 'Pacific/Chatham')).not.toContain('VTIMEZONE');
+    });
+
+    it('preserves prefixed recurrence, skipped dates, all alerts and literal text in ICS', () => {
+      const ics = CalendarExporter.exportToIcs([{
+        ...mockEvents[0]!,
+        title: '周会,中;文\\',
+        notes: '备注\r\n下一行',
+        rrule: 'RRULE:FREQ=WEEKLY',
+        recurrence: { excluded_starts: [Date.UTC(2026, 11, 8, 2)] },
+        reminders: [{ minutes_before: 0 }, { minutes_before: 15 }]
+      }]);
+      const lines = ics.split('\r\n');
+      expect(lines).toContain('SUMMARY:周会\\,中\\;文\\\\');
+      expect(lines).toContain('DESCRIPTION:备注\\n下一行');
+      expect(lines).toContain('RRULE:FREQ=WEEKLY');
+      expect(lines).toContain('EXDATE:20261208T020000Z');
+      expect(lines.filter((line) => line === 'BEGIN:VALARM')).toHaveLength(2);
+      expect(lines).toContain('TRIGGER:PT0M');
+      expect(lines).toContain('TRIGGER:-PT15M');
+    });
   });
 
   describe('DataPrivacyManager (Right to be Forgotten & Physical Shredding)', () => {

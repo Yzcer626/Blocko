@@ -21,6 +21,7 @@
     "@blocko/pal": "workspace:*",
     "lunar-javascript": "^1.7.7",
     "rrule": "^2.8.1",
+    "timezones-ical-library": "3.0.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
